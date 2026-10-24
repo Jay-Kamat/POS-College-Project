@@ -61,39 +61,65 @@ export const whatsappService = {
   },
 
   sendInvoiceReceipt: async (invoice) => {
-    if (!invoice.MobileNumber) {
-      return { success: false, reason: 'No mobile number provided' };
+    if (!invoice) {
+      return { success: false, reason: 'No invoice data provided' };
     }
 
-    const itemsList = (invoice.Items || []).map((item, idx) => 
-      `${idx + 1}. ${item.ProductName} x ${item.Quantity} = ₹${(item.Total || 0).toFixed(2)}`
-    ).join('\n');
+    const rawMobile = invoice.mobileNumber || invoice.MobileNumber || '';
+    const cleanMobile = rawMobile.replace(/[^0-9]/g, '');
+    if (!cleanMobile || cleanMobile.length < 10) {
+      return { success: false, reason: 'No valid 10-digit mobile number provided' };
+    }
+
+    const items = Array.isArray(invoice.items) ? invoice.items : (Array.isArray(invoice.Items) ? invoice.Items : []);
+    const itemsList = items.map((item, idx) => {
+      const name = item.productName || item.ProductName || item.name || item.Name || 'Item';
+      const qty = item.quantity ?? item.Quantity ?? 1;
+      const rate = Number(item.rate ?? item.Rate ?? item.cost ?? item.Cost ?? 0);
+      const total = Number(item.total ?? item.Total ?? (rate * qty));
+      return `${idx + 1}. ${name} x ${qty} = ₹${total.toFixed(2)}`;
+    }).join('\n');
+
+    const storeName = invoice.storeName || invoice.StoreName || 'DailyMart Express';
+    const storeAddress = invoice.storeAddress || invoice.StoreAddress || 'Plot 12, MG Road, Mumbai';
+    const storeGst = invoice.storeGst || invoice.StoreGst || '27AABCU9603R1ZM';
+    const storeFssai = invoice.storeFssai || invoice.StoreFssai || '11522001000123';
+    const docNumber = invoice.documentNumber || invoice.DocumentNumber || 'INV-000000';
+    const customerName = invoice.customerName || invoice.CustomerName || 'Customer';
+    const invDate = invoice.date || invoice.Date ? new Date(invoice.date || invoice.Date).toLocaleString('en-IN') : new Date().toLocaleString('en-IN');
+    const paymentMode = invoice.modeOfPayment !== undefined ? invoice.modeOfPayment : (invoice.ModeOfPayment !== undefined ? invoice.ModeOfPayment : 0);
+    const subtotal = Number(invoice.subtotal ?? invoice.Subtotal ?? 0);
+    const cgst = Number(invoice.cgst ?? invoice.Cgst ?? 0);
+    const sgst = Number(invoice.sgst ?? invoice.Sgst ?? 0);
+    const igst = Number(invoice.igst ?? invoice.Igst ?? 0);
+    const roundOff = Number(invoice.roundOff ?? invoice.RoundOff ?? 0);
+    const amount = Number(invoice.amount ?? invoice.Amount ?? 0);
+    const invoiceId = invoice.id || invoice.Id;
 
     const formattedMessage = 
-`*${invoice.StoreName || 'DailyMart Express'}*
-${invoice.StoreAddress || 'Plot 12, MG Road, Mumbai'}
-GSTIN: ${invoice.StoreGst || '27AABCU9603R1ZM'} | FSSAI: ${invoice.StoreFssai || '11522001000123'}
+`*${storeName}*
+${storeAddress}
+GSTIN: ${storeGst} | FSSAI: ${storeFssai}
 --------------------------------
-*INVOICE: ${invoice.DocumentNumber}*
-Date: ${new Date(invoice.Date).toLocaleString('en-IN')}
-Customer: ${invoice.CustomerName} (+91${invoice.MobileNumber})
-Payment Mode: ${invoice.ModeOfPayment === 0 ? 'Cash' : 'UPI'} (Paid)
+*INVOICE: ${docNumber}*
+Date: ${invDate}
+Customer: ${customerName} (+91${cleanMobile.slice(-10)})
+Payment Mode: ${paymentMode === 0 ? 'Cash' : 'UPI'} (Paid)
 --------------------------------
 ${itemsList}
 --------------------------------
-Subtotal: ₹${(invoice.Subtotal || 0).toFixed(2)}
-CGST: ₹${(invoice.Cgst || 0).toFixed(2)}
-SGST: ₹${(invoice.Sgst || 0).toFixed(2)}
-${(invoice.Igst || 0) > 0 ? `IGST: ₹${invoice.Igst.toFixed(2)}\n` : ''}Round-off: ₹${(invoice.RoundOff || 0).toFixed(2)}
-*GRAND TOTAL: ₹${(invoice.Amount || 0).toFixed(2)}*
+Subtotal: ₹${subtotal.toFixed(2)}
+CGST: ₹${cgst.toFixed(2)}
+SGST: ₹${sgst.toFixed(2)}
+${igst > 0 ? `IGST: ₹${igst.toFixed(2)}\n` : ''}${roundOff !== 0 ? `Round-off: ₹${roundOff.toFixed(2)}\n` : ''}*GRAND TOTAL: ₹${amount.toFixed(2)}*
 --------------------------------
 Thank you for shopping with us!
 Visit again: https://dailymart.in`;
 
     return await apiClient.post('/api/whatsapp/send', {
-      to: `+91${invoice.MobileNumber}`,
+      to: `+91${cleanMobile.slice(-10)}`,
       message: formattedMessage,
-      invoiceId: invoice.Id
+      invoiceId: invoiceId
     });
   },
 

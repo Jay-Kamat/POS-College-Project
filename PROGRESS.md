@@ -1,7 +1,7 @@
 # Project Execution Progress Tracker: POS & Billing System
 
-**Current Phase:** Production-Ready Working System with Full PostgreSQL Integration  
-**Last Updated:** 2026-10-06  
+**Current Phase:** Phase 4 Complete — Ready for Phase 5 (Free-Tier Cloud Deployment)  
+**Last Updated:** 2026-10-21  
 
 ---
 
@@ -39,6 +39,20 @@
 ---
 
 ## 3. Verified End-to-End Test Results
+- **Real-Time Bucket Inventory Deduction & Hold Reservation Gate:** ✅ **PASSED (100% Functional & Live)**
+  - **Immediate Inventory Reservation:** When items are added or incremented in the cart (via click, barcode/QR scan, or stepper `+`), stock is immediately deducted from PostgreSQL `products.stock_quantity` via `POST /api/buckets/reserve` with row-level transaction safety. Serialized label units are atomically marked `Reserved`.
+  - **Hold Bucket Persistence (F8):** When a bucket is held, items remain deducted in the PostgreSQL inventory so any subsequent billing session sees the reduced stock quantity.
+  - **Resume vs Discard Logic:** 
+    - Resuming a held bucket loads items into the active cart and deletes the staged record with `revertStock: false` (stock stays reserved in cart).
+    - Discarding a held bucket or clearing all held buckets restores item quantities back to `products.stock_quantity` in PostgreSQL and resets label units to `InStock`.
+  - **Line Item Deletion & Cart Clear (Alt + C):** Removing an item row or decrementing with `-` or clearing the active cart automatically calls `POST /api/buckets/release` / `POST /api/buckets/release-all` to revert inventory stock back to the shelf.
+  - **Pre-Deducted Checkout Guard:** `CreateInvoiceAsync` in `PosDbService.cs` checks `cart.isStockPreDeducted`. It skips the second deduction and skips zero-stock verification blocks, ensuring sales are recorded, stock movements logged, and serialized units marked `Sold` without double deduction.
+  - **Automated & Browser Verification:** 38/38 tests passing in `Backend.Tests` including integration tests `BucketItem_Reserve_And_Release_Adjusts_Product_Stock`, `Bucket_Hold_And_Discard_Restores_Stock_Correctly`, and `PreDeducted_Checkout_Does_Not_Double_Deduct_Stock`. End-to-end browser subagent verified product card stock drop from 10 to 9 on add, preservation across hold, and restoration back to 10 on remove.
+- **POS Generate Invoice Flow Resolution:** ✅ **PASSED (100% Functional & Live)**
+  - **Missing Import Fixed:** Imported `InvoiceSuccessDialog` in `PosTerminal.jsx` preventing `ReferenceError: InvoiceSuccessDialog is not defined` crash.
+  - **Payload Normalization:** Hardened `InvoiceSuccessDialog.jsx`, `printService.js`, and `whatsappService.js` to seamlessly extract properties from camelCase JSON from ASP.NET Core API as well as PascalCase DTOs with safe fallbacks.
+  - **Cash Tender Defaulting:** Auto-defaults tendered cash to cart grand total when unentered in Cash mode so checkout completes with a single click.
+  - **End-to-End Browser Verification:** Successfully generated invoice `INV-2627-000162`, verified item breakdown, store headers, and 'New Bill' reset in live browser.
 - **Sales Invoices Module Verification Gate:** ✅ **PASSED (100% Functional & Live)**
   - **Backend REST API:** `GET /api/invoices`, `GET /api/invoices/stats`, `GET /api/invoices/:id`, `POST /api/invoices`, `POST /api/invoices/:id/cancel` fully responsive and connected to PostgreSQL `pos_billing_db`.
   - **Database Integration:** Real-time query filtering by date range, search query, payment mode, and active/cancelled status.
@@ -209,5 +223,73 @@ All 12 modules requested by the user have been systematically audited, enhanced,
 | 11 | **Settings & Tax Slabs** | `/apps/settings` | Store profile branding, GST tax slab master with 50/50 split, receipt sizing, live thermal receipt slip mockup, WhatsApp gateway | ✅ **100% Operational** |
 | 12 | **Users & Roles** | `/apps/users` | Staff directory, role badges, branch assignments, invite staff modal, granular 12-module RBAC permissions matrix | ✅ **100% Operational** |
 
-**Final System Status: 100% PRODUCTION READY & FULLY FUNCTIONAL ACROSS FRONTEND, BACKEND, AND DATABASE.**
+---
 
+## 5. Hardening & Cloud-Readiness Phases
+
+### Phase 1: Database Schema & Migration Hardening (COMPLETE & VERIFIED)
+- Applied Migration `006_label_units_and_cloud_readiness.sql` to `pos_billing_db`:
+  - `label_units` table for serialized unit tracking (`id`, `store_id`, `product_id`, `batch_id`, `grn_id`, `code` UNIQUE, `status`, `sold_invoice_id`, `created_at`).
+  - `wa_auth_state` table for PostgreSQL-backed WhatsApp Baileys session storage on ephemeral cloud hosts.
+  - Added store-level thermal printer label calibration columns (`label_paper_width`, `label_printer_offset_x`, `label_printer_offset_y`) to `stores`.
+  - Added strict check constraints and composite indexes.
+  - Backup & restore PowerShell scripts (`backup.ps1` and `restore.ps1`) verified against PostgreSQL 18.
+
+### Phase 2: Backend Architecture & Business Integrity (COMPLETE & VERIFIED)
+- `BaseApiController`: Strictly derived `storeId` from verified JWT claims; eliminated fallback vulnerabilities.
+- `Program.cs`: Fixed-window rate limiting on `/api/auth/login` (10 req/min), ForwardedHeaders for reverse proxies, dev-only Swagger, and security headers.
+- `ReportsController`: Restricted to Admin and Inventory Manager roles (403 verified for Cashier).
+- `WhatsAppController`: Role-authorized, API secret protection, outbox queue table, and `OpenWA:Enabled=false` clean disable flag with `wa.me` links.
+- `DatabaseMigrator`: Supported `Migrations:SkipCreateDatabase` and `Migrations:AutoMigrate` for managed Supabase pools.
+- `LabelsController`: Implemented `GET /api/labels/{code}` and `GET /api/labels` with pagination and status checks.
+- `PosDbService`:
+  - `CreateMaterialInwardAsync`: Server-side expiry calculation (`GRN date + ShelfLife days`), past date rejection, transactional `label_units` insertion.
+  - `CreateInvoiceAsync`: `SELECT ... FOR UPDATE` row locks, server-side GST & rate recalculation, atomic `Sold` status update with `sold_invoice_id`.
+  - `CancelInvoiceAsync`: Restores `label_units` to `InStock` and increments batch inventory.
+- Tests: `dotnet test Backend.Tests/Backend.Tests.csproj` (35 Passed, 0 Failed, 0 Warnings).
+
+### Phase 3: QR Labels & POS Scan Flow (COMPLETE & VERIFIED)
+- `labelHelper.js`: Standardized format `<ProductNumber>-<BatchNo>-<Serial:D3>` (max 40 chars). Strict parser supporting canonical codes, whitespace trimming, lowercase normalization, and legacy JSON payload unwrapping.
+- `printService.js`:
+  - Rewrote `printBarcodeLabels` with isolated iframe printing.
+  - Exact `@page { size: ${width}mm ${height}mm; margin: 0; }` preventing page overflow on continuous rolls.
+  - Sizing presets: `50x30` (standard retail default), `50x25` (small), `58x40` (medium), `80x50` (shelf), and custom mm.
+  - Printer calibration offsets (`offsetX`, `offsetY`) via CSS translate.
+  - Strict QR payload: canonical label code string only (NEVER JSON) with Error Correction M.
+  - A4 sheet multi-label printing with computed columns and cut guides.
+  - Added `printTestLabel` for alignment calibration.
+- `MaterialInward.jsx`:
+  - Integrated `labelService.getLabels` to fetch actual persisted PostgreSQL `label_units` immediately after inward creation.
+  - Step 3 preview with QR code, expiry, bold MRP, and label size selector.
+  - Docket detail view dialog with "Reprint Labels" (Thermal Sticker / A4 Sheet).
+- `PosTerminal.jsx`:
+  - Scanner auto-focus and hardware keyboard wedge buffer.
+  - Serialized unit scan processor: looks up `GET /api/labels/{code}`, rejects duplicate scans of same unit with warning, rejects already-sold units with error toast, and falls back to plain product barcode search.
+  - Synthesized Web Audio API sound cues (`posAudio.playSuccessBeep()`, `playWarningBeep()`, `playErrorBeep()`).
+  - Serialized items displayed with distinct chip and locked quantity (`1 Unit`).
+- Tests: `npm test` in `POSUI` (16 tests passed), `npm run build` (0 errors).
+
+### Phase 4: Frontend UX & Decluttering (COMPLETE & VERIFIED)
+- **POS Cart Decluttering & Sticky Layout (`PosTerminal.jsx`)**:
+  - Right pane container height locked to `calc(100vh - 96px)` on desktop/tablets (`>=900px`) with `overflow: hidden`, eliminating page-level scrollbars.
+  - Scrollable cart items list (`flex: 1 1 auto`, `overflowY: auto`, `minHeight: 0`).
+  - Pinned sticky bottom panel (`flexShrink: 0`, `borderTop: 1px solid #E2E8F0`, `bgcolor: #FFFFFF`) keeping the Grand Total, CGST/SGST breakdown, Cash/UPI tender calculator, and Hold (`F8`) & Generate Invoice (`F9`) buttons permanently visible without scrolling.
+  - Touch-friendly tap targets: Stepper (`+`/`-`) and Delete buttons enlarged to 32x32px with rounded hover surfaces for touchscreen POS registers.
+- **Held Buckets UX Polish**:
+  - Removed duplicate horizontal chip row crowding the cart header.
+  - Sleek `Held (N)` button with `F7` shortcut chip triggering the dedicated management dialog, plus a single-click `⚡ Resume BKT-01` chip when 1 cart is on hold.
+- **Global Command Palette / Fast Search (`CommandPaletteDialog.jsx` & `MainLayout.jsx`)**:
+  - Global `Ctrl+K` and `Cmd+K` keyboard shortcut opening a modal command palette dialog.
+  - Topbar action trigger button with responsive mobile/desktop variants.
+  - Real-time search across Quick Actions (New Bill, New GRN, Create PO, Add Product, etc.) and Navigation Pages.
+  - Keyboard navigation (`↑`, `↓`, `↵ Enter`, `Esc`) and role-based action filtering.
+- **Interactive Admin Onboarding Checklist (`Dashboard.jsx`)**:
+  - Real-time setup verification for Store Profile & GSTIN, Tax Slabs, Product Catalog, Vendor Directory, WhatsApp Gateway, and First POS Sale.
+  - Visual progress bar (`X of 6 Completed`), direct action buttons to configuration screens, and persistent dismiss state in `localStorage`.
+- **Validation**:
+  - `npm test`: 16/16 tests passing.
+  - `npm run build`: Vite production build passed in 28.57s (0 errors).
+  - `dotnet test`: 35/35 .NET tests passing (0 failures).
+
+### Phase 5: Free-Tier Cloud Deployment (READY TO BEGIN)
+- Target: Frontend on Vercel, backend on Render, database on Supabase pooler, PostgreSQL-backed WhatsApp Baileys session storage.

@@ -32,16 +32,30 @@ import {
   Visibility as ViewIcon,
   AccountBalanceWallet as CashIcon,
   QrCode2 as UpiIcon,
-  Inventory2 as ProductIcon
+  Inventory2 as ProductIcon,
+  CheckCircle as CheckCircleIcon,
+  RadioButtonUnchecked as UncheckedIcon,
+  RocketLaunch as RocketIcon,
+  ExpandMore as ExpandMoreIcon,
+  ExpandLess as ExpandLessIcon,
+  Close as CloseIcon
 } from '@mui/icons-material';
 import invoiceService from '../../../_api/invoiceService';
 import productService from '../../../_api/productService';
 import reportService from '../../../_api/reportService';
+import vendorService from '../../../_api/vendorService';
+import whatsappService from '../../../_api/whatsappService';
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const { activeStore } = useSelector(state => state.auth);
+  const { user, activeStore } = useSelector(state => state.auth);
   const [loading, setLoading] = useState(true);
+  const [vendorCount, setVendorCount] = useState(0);
+  const [isWaConnected, setIsWaConnected] = useState(false);
+  const [onboardingDismissed, setOnboardingDismissed] = useState(
+    localStorage.getItem('dailymart_onboarding_dismissed') === 'true'
+  );
+  const [onboardingCollapsed, setOnboardingCollapsed] = useState(false);
   const [kpis, setKpis] = useState({
     totalSales: 0,
     cashSales: 0,
@@ -61,11 +75,16 @@ export default function Dashboard() {
   const loadDashboardData = async () => {
     setLoading(true);
     try {
-      const [kpiData, invList, prodList] = await Promise.all([
+      const [kpiData, invList, prodList, vendors, waStatus] = await Promise.all([
         reportService.getDashboardKPIs(),
         invoiceService.getInvoices({ status: 'all' }),
-        productService.getProducts()
+        productService.getProducts(),
+        vendorService.getVendors().catch(() => []),
+        whatsappService.checkStatus().catch(() => ({ isConnected: false }))
       ]);
+
+      setVendorCount(Array.isArray(vendors) ? vendors.length : (vendors?.data?.length || 0));
+      setIsWaConnected(Boolean(waStatus?.isConnected || waStatus?.isReady));
 
       // Set Recent Invoices (top 6 latest)
       const topInvoices = (invList || []).slice(0, 6);
@@ -120,6 +139,74 @@ export default function Dashboard() {
   const cashShare = totalSalesVal > 0 ? Math.round((kpis.cashSales / totalSalesVal) * 100) : 50;
   const upiShare = totalSalesVal > 0 ? Math.round((kpis.upiSales / totalSalesVal) * 100) : 50;
 
+  const isSetupManager = !user?.role || user?.role === 'Admin' || user?.role === 'Store Manager';
+
+  const checklistTasks = [
+    {
+      id: 'store-profile',
+      title: 'Store Profile & GSTIN',
+      desc: Boolean(activeStore?.gstin && activeStore?.address)
+        ? `Active: ${activeStore.name} • GSTIN: ${activeStore.gstin}`
+        : 'Set store address, contact phone, and official GSTIN.',
+      isCompleted: Boolean(activeStore?.name && activeStore?.gstin && activeStore?.address),
+      link: '/apps/settings',
+      actionLabel: 'Configure'
+    },
+    {
+      id: 'tax-slabs',
+      title: 'Tax Slabs & GST Rules',
+      desc: Boolean(activeStore?.gstin)
+        ? 'CGST / SGST intra-state & IGST inter-state slabs active.'
+        : 'Verify 0%, 5%, 12%, 18%, 28% GST tax categories.',
+      isCompleted: Boolean(activeStore?.gstin),
+      link: '/apps/settings',
+      actionLabel: 'Review Slabs'
+    },
+    {
+      id: 'product-catalog',
+      title: 'Catalog & Inventory Stock',
+      desc: kpis.totalProducts > 0
+        ? `${kpis.totalProducts} product(s) registered with barcodes and prices.`
+        : 'Add grocery items, FMCG products, UoMs and sale rates.',
+      isCompleted: kpis.totalProducts > 0,
+      link: '/apps/product',
+      actionLabel: 'Manage Items'
+    },
+    {
+      id: 'vendors',
+      title: 'Register Vendors & Suppliers',
+      desc: vendorCount > 0
+        ? `${vendorCount} registered supplier(s) available for PO & GRN.`
+        : 'Add distributor contacts, GST numbers, and payment terms.',
+      isCompleted: vendorCount > 0,
+      link: '/apps/vendor',
+      actionLabel: 'Add Vendor'
+    },
+    {
+      id: 'whatsapp',
+      title: 'Connect WhatsApp Gateway',
+      desc: isWaConnected
+        ? 'OpenWA Gateway is paired and sending instant e-invoices.'
+        : 'Pair WhatsApp Baileys service for instant digital invoices.',
+      isCompleted: isWaConnected,
+      link: '/apps/settings',
+      actionLabel: 'Pair OpenWA'
+    },
+    {
+      id: 'first-sale',
+      title: 'Generate First POS Invoice',
+      desc: kpis.totalInvoices > 0
+        ? `${kpis.totalInvoices} invoice(s) generated with inventory auto-deduction.`
+        : 'Test POS counter billing with barcode/QR scanning.',
+      isCompleted: kpis.totalInvoices > 0,
+      link: '/apps/bucket',
+      actionLabel: 'Open POS'
+    }
+  ];
+
+  const completedTasksCount = checklistTasks.filter(t => t.isCompleted).length;
+  const isAllComplete = completedTasksCount === checklistTasks.length;
+
   return (
     <Box>
       {/* Top Header & Fast Action Launchpad */}
@@ -136,11 +223,25 @@ export default function Dashboard() {
             />
           </Box>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            DailyMart Express Store #01 — Real-time revenue telemetry, counter sales, and FEFO inventory alerts.
+            {activeStore?.name || 'DailyMart Express'} — Real-time revenue telemetry, counter sales, and FEFO inventory alerts.
           </Typography>
         </Box>
 
-        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+          {onboardingDismissed && isSetupManager && (
+            <Button
+              size="small"
+              variant="text"
+              startIcon={<RocketIcon sx={{ fontSize: 16, color: '#3B5BDB' }} />}
+              onClick={() => {
+                setOnboardingDismissed(false);
+                localStorage.removeItem('dailymart_onboarding_dismissed');
+              }}
+              sx={{ textTransform: 'none', fontSize: 12, fontWeight: 700, color: '#3B5BDB' }}
+            >
+              Checklist ({completedTasksCount}/{checklistTasks.length})
+            </Button>
+          )}
           <Button
             variant="outlined"
             startIcon={<RefreshIcon />}
@@ -168,6 +269,178 @@ export default function Dashboard() {
           </Button>
         </Box>
       </Box>
+
+      {/* Interactive Admin Onboarding Checklist */}
+      {isSetupManager && !onboardingDismissed && (
+        <Card
+          sx={{
+            mb: 3,
+            borderRadius: 2.5,
+            border: '1px solid #E2E8F0',
+            bgcolor: '#FFFFFF',
+            boxShadow: '0 2px 10px rgba(0,0,0,0.03)',
+            overflow: 'hidden'
+          }}
+        >
+          <Box
+            sx={{
+              p: 2,
+              px: 2.5,
+              bgcolor: isAllComplete ? '#F0FDF4' : '#F8FAFC',
+              borderBottom: '1px solid #E2E8F0',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 1.5
+            }}
+          >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+              <Box
+                sx={{
+                  bgcolor: isAllComplete ? '#DCFCE7' : '#EEF2FF',
+                  color: isAllComplete ? '#10B981' : '#3B5BDB',
+                  p: 0.8,
+                  borderRadius: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <RocketIcon sx={{ fontSize: 22 }} />
+              </Box>
+              <Box>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                    Store Launch & Onboarding Checklist
+                  </Typography>
+                  <Chip
+                    label={isAllComplete ? '100% Launch Ready' : `${completedTasksCount} of ${checklistTasks.length} Completed (${Math.round((completedTasksCount / checklistTasks.length) * 100)}%)`}
+                    size="small"
+                    color={isAllComplete ? 'success' : 'primary'}
+                    sx={{ fontWeight: 700, fontSize: 11 }}
+                  />
+                </Box>
+                <Typography variant="caption" sx={{ color: '#64748B' }}>
+                  {isAllComplete
+                    ? 'All essential store setup requirements are fulfilled! Your outlet is fully prepared for counter billing.'
+                    : 'Complete these key retail setup steps to configure tax rates, stock records, and connected services.'}
+                </Typography>
+              </Box>
+            </Box>
+
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => setOnboardingCollapsed(!onboardingCollapsed)}
+                endIcon={onboardingCollapsed ? <ExpandMoreIcon /> : <ExpandLessIcon />}
+                sx={{ textTransform: 'none', fontWeight: 600, color: '#475569' }}
+              >
+                {onboardingCollapsed ? 'Show Steps' : 'Collapse'}
+              </Button>
+              <Tooltip title="Dismiss Checklist">
+                <IconButton
+                  size="small"
+                  onClick={() => {
+                    setOnboardingDismissed(true);
+                    localStorage.setItem('dailymart_onboarding_dismissed', 'true');
+                  }}
+                  sx={{ color: '#94A3B8', '&:hover': { color: '#EF4444' } }}
+                >
+                  <CloseIcon sx={{ fontSize: 18 }} />
+                </IconButton>
+              </Tooltip>
+            </Box>
+          </Box>
+
+          <LinearProgress
+            variant="determinate"
+            value={(completedTasksCount / checklistTasks.length) * 100}
+            sx={{
+              height: 4,
+              bgcolor: '#F1F5F9',
+              '& .MuiLinearProgress-bar': {
+                bgcolor: isAllComplete ? '#10B981' : '#3B5BDB'
+              }
+            }}
+          />
+
+          {!onboardingCollapsed && (
+            <CardContent sx={{ p: 2, px: 2.5 }}>
+              <Grid container spacing={1.5}>
+                {checklistTasks.map((task) => (
+                  <Grid item xs={12} sm={6} md={4} key={task.id}>
+                    <Paper
+                      variant="outlined"
+                      sx={{
+                        p: 1.5,
+                        borderRadius: 2,
+                        height: '100%',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'space-between',
+                        borderColor: task.isCompleted ? '#D1FAE5' : '#E2E8F0',
+                        bgcolor: task.isCompleted ? '#F0FDF4' : '#FFFFFF',
+                        transition: 'all 0.15s ease',
+                        '&:hover': {
+                          borderColor: task.isCompleted ? '#10B981' : '#3B5BDB',
+                          boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+                        }
+                      }}
+                    >
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.2, mb: 1 }}>
+                        {task.isCompleted ? (
+                          <CheckCircleIcon sx={{ color: '#10B981', fontSize: 20, mt: 0.2, flexShrink: 0 }} />
+                        ) : (
+                          <UncheckedIcon sx={{ color: '#94A3B8', fontSize: 20, mt: 0.2, flexShrink: 0 }} />
+                        )}
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography
+                            variant="body2"
+                            sx={{
+                              fontWeight: 700,
+                              color: task.isCompleted ? '#065F46' : '#1E293B',
+                              lineHeight: 1.3
+                            }}
+                          >
+                            {task.title}
+                          </Typography>
+                          <Typography variant="caption" sx={{ color: '#64748B', display: 'block', mt: 0.3, lineHeight: 1.3 }}>
+                            {task.desc}
+                          </Typography>
+                        </Box>
+                      </Box>
+                      <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: 'auto', pt: 0.5 }}>
+                        <Button
+                          size="small"
+                          variant={task.isCompleted ? 'text' : 'outlined'}
+                          color={task.isCompleted ? 'inherit' : 'primary'}
+                          onClick={() => navigate(task.link)}
+                          endIcon={<ArrowForwardIcon sx={{ fontSize: '13px !important' }} />}
+                          sx={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            py: 0.2,
+                            px: 1,
+                            textTransform: 'none',
+                            borderRadius: 1.5,
+                            color: task.isCompleted ? '#059669' : '#2563EB',
+                            borderColor: task.isCompleted ? 'transparent' : '#BFDBFE',
+                            '&:hover': { bgcolor: task.isCompleted ? '#D1FAE5' : '#EFF6FF' }
+                          }}
+                        >
+                          {task.actionLabel}
+                        </Button>
+                      </Box>
+                    </Paper>
+                  </Grid>
+                ))}
+              </Grid>
+            </CardContent>
+          )}
+        </Card>
+      )}
 
       {/* 4 Core Financial & Inventory KPI Cards */}
       <Grid container spacing={2.5} sx={{ mb: 3 }}>

@@ -1,87 +1,77 @@
 # System Audit Report: POS & Billing System (DailyMart)
 
 **Date:** 2026-10-20  
+**Project:** POS & Billing System (DailyMart) - College Project  
+**Stack:** POSUI (React 18 + Vite + MUI + Redux Toolkit + Formik/Yup), Backend (ASP.NET Core .NET 10 + Dapper + Npgsql), PostgreSQL (`pos_billing_db`), OpenWA (Node + Baileys WhatsApp microservice).  
 **Auditor:** Senior Full-Stack Engineer & PostgreSQL DBA  
-**Scope:** Full-stack codebase audit across Database (PostgreSQL `pos_billing_db`), Backend (ASP.NET Core .NET 10 + Dapper), Frontend (React 18 + Vite + MUI), WhatsApp Microservice (OpenWA), and DevOps configuration.
 
 ---
 
 ## 1. Executive Summary
-The system has a rich, functional UI and working basic backend CRUD endpoints. However, it currently relies on demo authentication, mock tokens, client-side fallback data in localStorage, unconstrained database tables without batch tracking or sequence locking, and zero endpoint authorization. To achieve production readiness, the codebase requires structural hardening across database integrity, server-authoritative security, transactional FEFO inventory, and frontend API binding.
+
+A comprehensive end-to-end audit was conducted across the database schema, .NET 10 backend, React 18 frontend, and OpenWA WhatsApp microservice with focus on three primary goals:
+1. **End-to-End QR Label Flow & POS Scanner Integration**: Transitioning from ad-hoc JSON QR generation to serialized `label_units` tracking, thermal sticker and A4 sheet printing without page overflows, server-calculated expiry dates, and POS barcode/camera scanning.
+2. **Frontend UX & Workflow Hardening**: Decluttering the POS terminal cart, providing keyboard shortcuts, sticky footers, bucket drawer chips, unified navigation grouping, and an admin onboarding checklist.
+3. **Free-Tier Production Deployment Architecture**: Configuring Supabase (PostgreSQL pooler), Render (Dockerized .NET 10 Web API), Vercel (React SPA with API rewrite proxy), and PostgreSQL-backed session persistence for Baileys on ephemeral containers.
 
 ---
 
-## 2. Database Audit (`schema_full.sql` & Migrations)
+## 2. Detailed Audit by Subsystem
 
-| Area | Current Implementation | Identified Problem | Production Requirement |
+### 2.1 Database & Migrations
+
+| Area | Current State | Identified Problem | Solution Required |
 | :--- | :--- | :--- | :--- |
-| **Authentication & Users** | `users` table lacks `password_hash`, `store_id`, `failed_attempts`, `locked_until`. | Passwords are not hashed; demo auth uses mock user IDs. No refresh tokens. | Add `password_hash` (BCrypt), `store_id` (FK to stores), `failed_attempts`, `locked_until`. Create `refresh_tokens` table. |
-| **Invoice Numbering** | `SELECT COUNT(*) FROM invoices WHERE store_id = @StoreId` | High race-condition risk. Duplicate numbers or gaps occur during concurrent billing or cancellation. | Create `document_sequences` table with `UPDATE ... RETURNING` row lock for gapless numbering per financial year (April 1 rollover). |
-| **Batch Inventory & FEFO** | Perishable fields (`is_exp_date`, `days`) exist on `products`, but no batch table exists. | Cannot track distinct inward consignments, batch numbers, or batch-specific remaining quantities. FEFO is impossible. | Create `stock_batches` table (`id`, `product_id`, `store_id`, `grn_id`, `batch_no`, `expiry_date`, `qty_received`, `qty_remaining`). Deduct sales using FEFO. |
-| **Stock Ledger & Audit** | Updates overwrite `products.stock_quantity` directly without a log. | No audit trail for inventory variance, shrinkage, or audit inspection. | Create immutable `stock_movements` ledger table and `audit_log` table for cancellations, price modifications, and role reassignments. |
-| **Constraints & Foreign Keys** | Missing check constraints and several loose foreign keys (`invoices.store_id`, `staged_buckets.store_id`). | Negative stock quantities possible; invalid GSTIN or amounts can be stored. | Add CHECK constraints (`stock_quantity >= 0`, `cost >= 0`, `amount >= 0`, valid statuses). Add NOT NULL & FK constraints. |
-| **Indexing** | Basic primary keys and store indexes exist. | Missing composite indexes for high-frequency queries like `(store_id, date DESC)` and `(store_id, status)`. | Add targeted composite B-Tree indexes for all report and listing filter criteria. |
-| **Customers Store Scoping** | `customers` table lacks `store_id` or consistent scoping policy. | Ambiguous whether customer mobile lookup is global across chains or store-specific. | Enforce `customers` as global across outlets with default branch association and indexing on `mobile_number`. |
+| **Label Units Tracking** | Table does not exist in database. | GRN generates barcodes on-the-fly in frontend without persistent individual unit serial tracking or status lifecycle. Cannot detect duplicate scans or track sold vs in-stock packets. | Create `label_units` table (`id`, `store_id`, `product_id`, `batch_id`, `grn_id`, `code` UNIQUE, `status` InStock\|Sold\|Returned\|Void, `sold_invoice_id`, `created_at`). |
+| **Baileys Auth Storage** | Auth keys saved to disk in `auth_info_baileys/`. | Ephemeral container platforms (like Render free tier) discard disk changes on restart, invalidating WhatsApp sessions and requiring QR re-scan. | Create `wa_auth_state` table (`session_name`, `key`, `value` JSONB, `updated_at`) with encryption at rest. |
+| **Supabase Compatibility** | `DatabaseMigrator.cs` connects to `postgres` database and executes `CREATE DATABASE pos_billing_db`. | Supabase does not permit creating arbitrary databases via pooled connections. Auto-migration crashes on startup on managed DBs. | Add `Migrations__SkipCreateDatabase=true` configuration flag and provide manual standalone migration execution scripts. |
+| **Document Sequences** | `document_sequences` created in 005 migration. | Functioning for INV, GRN, MRN, but needs verification for PO document series and label serial prefixes. | Ensure sequence allocation covers `LBL`, `PO`, `INV`, `GRN`, `MRN` under row-lock transactions. |
+| **Expiry Calculation** | Expiry dates passed directly from frontend payload. | Inwarding allows dates in the past (e.g. `2026-10-09` when current date is `2026-10-20`). | Enforce server-side expiry: `Expiry = GRN Date + Product Shelf Life (days)`. Reject past expiry dates with HTTP 400. |
 
----
+### 2.2 QR Label Generation & Thermal Print Layout
 
-## 3. Backend Audit (ASP.NET Core .NET 10 + Dapper)
-
-| Area | Current Implementation | Identified Problem | Production Requirement |
+| Area | Current State | Identified Problem | Solution Required |
 | :--- | :--- | :--- | :--- |
-| **Authentication** | `AuthController.cs` returns hardcoded `jwt_mock_token_for_college_pos_demo`. | Any login attempt succeeds without credential verification. | Implement real JWT authentication with short-lived access tokens (15m) + rotated refresh tokens (7d), password hashing via BCrypt, and account lockout. |
-| **Authorization & RBAC** | Zero `[Authorize]` attributes on ANY controller. All endpoints are public. | Cashiers can delete products, view cost prices, modify stores, and alter staff roles. | Enforce `[Authorize]` across all controllers with role/permission policies mapped to `permissions_matrix`. Derive `store_id` from JWT claims. |
-| **Transactional Checkout** | `CreateInvoiceAsync` performs stock check in a separate query before update. | Concurrency vulnerability: two cashiers selling the last unit concurrently can cause stock drift. | Enforce row-level locks (`SELECT ... FOR UPDATE`) or atomic `UPDATE products SET stock_quantity = stock_quantity - @Qty WHERE stock_quantity >= @Qty`. Return HTTP 409 Conflict if stock is insufficient. |
-| **Idempotency** | No idempotency validation on `POST /api/invoices`. | Network retries can duplicate invoice issuance and double-bill customers. | Add `Idempotency-Key` header handling with cached response verification. |
-| **Input Validation** | Ad-hoc manual `if` checks in controllers. | Missing structured validation for email, GSTIN, phone format, and numeric bounds. | Implement server-side validation with clean standard error responses. |
-| **Error Handling** | Unhandled exceptions bubble up as 500 with stack traces in development. | Inconsistent error responses; security risk in production. | Global exception handler returning standard RFC 7807 `ProblemDetails` JSON. |
-| **Health Checks** | `HealthController.cs` only inspects GC memory and uptime. | Does not verify database connectivity or OpenWA microservice health. | Implement comprehensive health check testing PostgreSQL connection pool and OpenWA ping. |
-| **CORS & Security Headers** | `AllowAnyOrigin()`, `AllowAnyMethod()`, `AllowAnyHeader()`. | Cross-Site Scripting (XSS) and CSRF exposure in production. | Restrict CORS to configured client origin; add HSTS, `X-Content-Type-Options: nosniff`, and frame protection. |
-| **WhatsApp Resilience** | Synchronous HTTP call to OpenWA with 2-second timeout and silent catch. | If OpenWA is restarting or phone is offline, message is permanently lost. | Implement `whatsapp_outbox` table in database. If direct send fails, queue message for background retry and expose retry button in UI. |
+| **QR Code Payload** | Encodes full JSON object with product name, batch, expiry, store, and price. | The QR code is extremely dense (over 180 characters), making it hard to print at 203 dpi and slow to scan with budget 2D scanners. | Standardize to concise format: `<ProductNumber>-<BatchNo>-<Serial>` (e.g., `200100008401-B0007-001`, max 40 chars). |
+| **Thermal Print Preview** | Renders 1 tiny label at top of full A4 portrait page; printing 100 labels emits 100 full pages. | Missing CSS `@page { size: <W>mm <H>mm; margin: 0 }`. Page breaks cause massive paper waste. | Implement isolated thermal printing window with exact `@page` rules for standard thermal dimensions (50x25, 50x30, 58x40, 80x50 mm). Exactly N labels = N thermal pages. |
+| **Label Content Layout** | Store name truncated, huge black "Packet X of Y" badge occupies ~35% of label height. | Critical information (MRP incl. GST, Packed Date, Expiry) is cramped or clipped. | Redesign label layout: short brand header, 2-line product name, 45% QR with 2mm quiet zone, compact MRP, batch, packed/exp dates, and small "1/100" serial text. |
+| **A4 Sheet Printing** | No grid alignment for standard sticky sticker sheets (e.g. 4x10 or 3x8). | Retailers using laser/inkjet printers cannot print batches of sticker sheets. | Implement Print-All A4 sheet view with customizable grid columns/rows, cut lines, and live print preview. |
 
----
+### 2.3 Backend API & Validation
 
-## 4. Frontend Audit (React 18 + Vite + MUI)
-
-| Area | Current Implementation | Identified Problem | Production Requirement |
+| Area | Current State | Identified Problem | Solution Required |
 | :--- | :--- | :--- | :--- |
-| **Authentication Flow** | `Login.jsx` directly dispatches user object to Redux and navigates to `/dashboard`. | Never touches `/api/auth/login`; authentication is simulated in memory. | Wire `Login.jsx` to real `POST /api/auth/login`. Store JWT in secure storage, configure Axios/fetch request interceptor. |
-| **API Client & Mock Data** | Every service file (`invoiceService.js`, `productService.js`, etc.) has fallback mock arrays in `localStorage`. | API errors are silently masked by mock data; developer/user cannot tell if backend failed. | Centralize API client in `apiClient.js` with Bearer auth header injection, 401 token refresh interceptor, and complete removal of all fallback mock arrays. |
-| **Route Protection** | Hard-coded role checks in `MainLayout.jsx` sidebar items. | Disconnected from database `permissions_matrix`. UI may show actions the server rejects. | Drive navigation items and route guards dynamically from the authenticated user's permission matrix. |
-| **Error Handling & UX** | Alerts and toasts are inconsistent across pages. No global error boundary. | Unhandled React rendering errors produce blank white screens. | Implement React Error Boundary, loading spinners, empty states, and standard toast notifications for API failures. |
-| **POS Terminal Resilience** | Does not handle 409 Conflict (out-of-stock); missing checkout double-click prevention. | Cashiers can accidentally double-submit checkout or get uninformative failure messages. | Add disabled checkout state while submitting, visual out-of-stock badge on catalog cards, and 409 error dialog. |
-| **Dependent Screen Sync** | Actions in POS terminal or Inward do not notify open reports or dashboard. | Stale data displayed until manual browser page refresh. | Dispatch data refresh events or invalidate cached state on write operations. |
+| **Label Validation API** | Endpoint `GET /api/labels/{code}` does not exist. | POS terminal cannot validate scanned QR label codes against inventory state. | Implement `GET /api/labels/{code}` validating format, resolving product & batch, and returning status (rejecting Sold or Void with clear 400/404 messages). |
+| **GRN Unit Generation** | GRN inserts batch and moves stock, but does not generate individual `label_units`. | Labels cannot be reprinted with identical codes later. | Update `CreateMaterialInwardAsync` to insert `label_units` rows within the same atomic transaction. |
+| **POS Label Checkout** | Checkout decrements stock via FEFO but does not flag `label_units` as `Sold`. | Rescanning the same label in future sales does not detect that the item was already sold. | Mark scanned label units `Sold` and record `sold_invoice_id` upon checkout. Restoring/cancelling invoice reverts status to `InStock`. |
+| **Health Check Endpoint** | `/api/health` probes DB connection. | Needs to be ultra-lightweight for external 10-minute cron keep-alive pingers without triggering unnecessary locks. | Optimize `/api/health` to execute single `SELECT 1` and return JSON with DB & OpenWA status in < 15ms. |
 
----
+### 2.4 POS Terminal & Frontend UX
 
-## 5. DevOps & Deployment Audit
-
-| Area | Current Implementation | Identified Problem | Production Requirement |
+| Area | Current State | Identified Problem | Solution Required |
 | :--- | :--- | :--- | :--- |
-| **Containerization** | No `Dockerfile` or `docker-compose.yml` present in repository. | Inconsistent deployments across developer machines and servers. | Provide multi-stage Dockerfiles for Backend, POSUI (Nginx), and OpenWA, plus `docker-compose.yml`. |
-| **Configuration** | Connection strings and OpenWA ports scattered across files. | Hard to configure in production environments. | Unify configuration in `.env.example` templates and production `appsettings.Production.json`. |
-| **Testing** | Zero automated tests in solution. | Refactorings risk silent regressions. | Create `Backend.Tests` xUnit test suite (GST, numbering, FEFO, concurrent checkout) and Playwright E2E tests. |
-| **Disaster Recovery** | No automated backup or restore scripts. | Risk of data loss in production. | Provide shell/PowerShell backup and restore scripts for PostgreSQL. |
+| **POS Scan Input Focus** | Focus can be lost when clicking items or totals. | Handheld barcode scanner input is typed into wrong fields or lost. | Keep hidden/visible barcode input auto-focused. Detect rapid scanner keystrokes ending in Enter. |
+| **Duplicate Scan Prevention** | Scanning the same label twice adds 2 units to the cart. | Physical unit labels are serialized and unique; duplicate scan must be prevented. | Check cart state for existing `labelUnitId` or `labelCode`; reject duplicate with warning toast and audio feedback. |
+| **Cart Screen Clutter** | Large table with multiple columns causes horizontal scrolling on 1366x768 screens and tablets. | Stepper and actions take excessive room. | Streamline cart items to single compact rows with collapsible details, 44px tap targets, and sticky footer. |
+| **Held Buckets UX** | Staged buckets take substantial horizontal screen space. | Crowds the terminal view during high-traffic checkout. | Convert held buckets into a compact chip bar with count badge and expandable drawer. |
+| **Dashboard Onboarding** | Blank dashboard on initial setup gives no guidance to store owners. | First-time users do not know what configuration steps to complete. | Add interactive Onboarding Checklist (Store Profile, Tax Slabs, Products, Vendors, WhatsApp, First Label Print). |
+
+### 2.5 Cloud Deployment & Free Tier Architecture
+
+| Component | Target Platform | Free Tier Constraint | Architecture Strategy |
+| :--- | :--- | :--- | :--- |
+| **Database** | **Supabase** (PostgreSQL) | Max 500MB DB, paused after 1 week inactivity, pooled connections on 6543, no DB creation rights. | Direct connection (5432) for migrations; transaction pooler (6543) with `Max Auto Prepare=0;No Reset On Close=true;` for app. Periodic keep-alive ping to prevent pausing. |
+| **Backend** | **Render** | Sleeps after 15 minutes of inactivity; 750 free instance hours shared across account. | Dockerized .NET 10 Web API. External 10-minute HTTP keep-alive pinger (`cron-job.org`) hitting `/api/health`. Trust proxy headers for HTTPS. |
+| **Frontend** | **Vercel** | Static hosting only; cross-origin requests to Render trigger CORS preflights. | `vercel.json` with SPA routing (`/index.html`) and URL rewrite proxying `/api/*` to Render, establishing single-origin communication. |
+| **WhatsApp Gateway** | **OpenWA (Node)** | Ephemeral disk on Render free tier erases `auth_info_baileys`. | Store Baileys auth tokens in PostgreSQL `wa_auth_state` table with AES encryption. Provide feature flag to disable WhatsApp cleanly with fallback `wa.me` links. |
 
 ---
 
-## 6. Implementation Plan Summary
+## 3. Execution Roadmap
 
-1. **Phase 1: Database (PostgreSQL)**
-   - Create migration `005_production_schema_and_fefo.sql` adding `password_hash`, `refresh_tokens`, `document_sequences`, `stock_batches`, `stock_movements`, `audit_log`, `whatsapp_outbox`, CHECK constraints, and missing indexes.
-   - Seed default Admin user with BCrypt hash and initialize document sequence counters.
-2. **Phase 2: Backend (.NET 10)**
-   - Add BCrypt.Net and JWT Bearer packages.
-   - Implement real JWT auth controller, token refresh, lockout, and `[Authorize]` attributes with RBAC permission filter.
-   - Rewrite `CreateInvoiceAsync` with row-lock FEFO batch deduction, gapless document sequence allocation, and 409 Conflict handling.
-   - Implement ProblemDetails global exception handler, input validation, and enhanced health checks.
-3. **Phase 3: Frontend (React)**
-   - Upgrade `apiClient.js` with Bearer auth, token refresh, and remove all dummy fallback data across all services.
-   - Wire `Login.jsx` to real auth API and bind route guards to permissions matrix.
-   - Add error boundary, loading/empty states, out-of-stock handling in POS Terminal.
-4. **Phase 4: Linking & Verification**
-   - Create `docs/WIRING_MATRIX.md` verifying all 17 controllers, services, database tables, and UI screens.
-5. **Phase 5: Automated Testing**
-   - Build and run unit and integration tests (GST, numbering, FEFO, concurrency).
-6. **Phase 6: Production Readiness**
-   - Add Dockerfiles, docker-compose.yml, backup/restore scripts, and `PRODUCTION_CHECKLIST.md`.
+- [x] **Phase 1: Database - COMPLETE & VERIFIED**: Migration `006_label_units_and_cloud_readiness.sql` applied to `pos_billing_db` (`label_units`, `wa_auth_state`, constraints, indexes, store label config columns). Backup & restore scripts verified.
+- [x] **Phase 2: Backend - COMPLETE & VERIFIED**: `LabelsController` (`GET /api/labels/{code}`, `GET /api/labels`), JWT store derivation, rate limiting, role-based security, FEFO stock & serialized unit locking during checkout, transactional cancellation, and `Migrations:SkipCreateDatabase`. 35 backend tests passed.
+- [x] **Phase 3: QR Labels & POS Scan Flow - COMPLETE & VERIFIED**: `labelHelper.js` with canonical `<ProductNumber>-<BatchNo>-<Serial>` formatter & parser, isolated thermal sticker printing (`@page { size: Wmm Hmm; margin: 0; }` with 50x30, 50x25, 58x40, 80x50 mm & offset calibration), A4 multi-label sheets with cut guides, GRN PostgreSQL unit integration, reprint dockets, POS terminal duplicate scan prevention, and Web Audio API synthesizer cues. 16 frontend unit tests passed, 0 build errors.
+- [ ] **Phase 4: Frontend UX**: POS cart decluttering, sticky totals, held bucket drawer, global shortcuts (Ctrl+K), admin onboarding checklist, and responsive UI.
+- [ ] **Phase 5: Free-Tier Deployment Configuration**: Prepare `render.yaml`, `vercel.json`, Supabase connection guides, and keep-alive documentation.
+- [ ] **Phase 6: Testing & Verification**: Unit tests, integration tests, Playwright E2E tests, and live verification.

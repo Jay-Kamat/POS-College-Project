@@ -96,21 +96,64 @@ export const cartSlice = createSlice({
         availableStock = parseFloat(product.stockQuantity);
       }
 
-      // If item is completely out of stock, reject adding to cart
-      if (availableStock <= 0) {
+      const requestedAdd = product.quantity !== undefined ? parseFloat(product.quantity) : 1;
+
+      // If item is completely out of stock and no positive quantity is being added, reject
+      if (availableStock <= 0 && requestedAdd <= 0) {
         return;
       }
 
       const productNum = String(product.ProductNumber || product.productNumber || '');
-      const existing = state.items.find(i => String(i.id) === productId || (productNum && String(i.productNumber) === productNum));
-      if (existing) {
-        const itemMaxStock = existing.stockQuantity !== undefined ? parseFloat(existing.stockQuantity) : availableStock;
-        const requestedAdd = product.quantity !== undefined ? parseFloat(product.quantity) : 1;
-        // Do not exceed available stock in cart!
-        if (existing.quantity >= itemMaxStock) {
+      const labelCode = product.LabelCode || product.labelCode || null;
+      const labelUnitId = product.LabelUnitId || product.labelUnitId || null;
+
+      // If this is a serialized label unit (e.g. 200100008401-B0007-001)
+      if (labelCode) {
+        const alreadyInCart = state.items.some(i => i.labelCode && i.labelCode.toUpperCase() === labelCode.toUpperCase());
+        if (alreadyInCart) {
+          // Reject duplicate scan of the same serialized unit
           return;
         }
-        existing.quantity = Math.min(parseFloat((existing.quantity + requestedAdd).toFixed(3)), itemMaxStock);
+
+        const cost = product.Cost !== undefined
+          ? parseFloat(product.Cost)
+          : (product.cost !== undefined ? parseFloat(product.cost) : (product.rate || 0));
+
+        const tax = product.TaxPercent !== undefined
+          ? parseFloat(product.TaxPercent)
+          : (product.taxPercent !== undefined ? parseFloat(product.taxPercent) : 5);
+
+        state.items.push({
+          id: labelUnitId || `${productId}_${labelCode}`,
+          productId: productId,
+          productNumber: productNum || productId,
+          name: product.Name || product.name || 'Product',
+          rate: cost,
+          quantity: 1,
+          unit: unit,
+          stockQuantity: availableStock,
+          taxPercent: tax,
+          expiryDate: product.ExpiryDate || product.expiryDate || null,
+          labelUnitId: labelUnitId,
+          labelCode: labelCode,
+          batchNo: product.BatchNo || product.batchNo || null,
+          batchId: product.BatchId || product.batchId || null,
+          isSerialized: true,
+          cgst: 0,
+          sgst: 0,
+          igst: 0,
+          amount: 0
+        });
+        recalculateTotals(state);
+        return;
+      }
+
+      // Standard non-serialized item
+      const existing = state.items.find(i => !i.isSerialized && (String(i.id) === productId || (productNum && String(i.productNumber) === productNum)));
+      if (existing) {
+        const itemMaxStock = existing.stockQuantity !== undefined ? parseFloat(existing.stockQuantity) : availableStock;
+        existing.quantity = parseFloat((existing.quantity + requestedAdd).toFixed(3));
+        existing.stockQuantity = Math.max(itemMaxStock, existing.quantity);
       } else {
         const cost = product.Cost !== undefined
           ? parseFloat(product.Cost)
@@ -120,11 +163,12 @@ export const cartSlice = createSlice({
           ? parseFloat(product.TaxPercent)
           : (product.taxPercent !== undefined ? parseFloat(product.taxPercent) : 5);
 
-        const initialQty = Math.min(product.quantity !== undefined ? parseFloat(product.quantity) : 1, availableStock);
+        const initialQty = requestedAdd > 0 ? requestedAdd : 1;
         if (initialQty <= 0) return;
 
         state.items.push({
           id: productId,
+          productId: productId,
           productNumber: String(product.ProductNumber || product.productNumber || productId),
           name: product.Name || product.name || 'Product',
           rate: cost,
@@ -133,6 +177,11 @@ export const cartSlice = createSlice({
           stockQuantity: availableStock,
           taxPercent: tax,
           expiryDate: product.ExpiryDate || product.expiryDate || null,
+          labelUnitId: null,
+          labelCode: null,
+          batchNo: null,
+          batchId: null,
+          isSerialized: false,
           cgst: 0,
           sgst: 0,
           igst: 0,
@@ -148,9 +197,14 @@ export const cartSlice = createSlice({
         const parsed = parseFloat(Number(quantity).toFixed(3));
         if (parsed <= 0) {
           state.items = state.items.filter(i => String(i.id) !== String(id));
+        } else if (item.isSerialized) {
+          // Serialized unit packet is locked to 1
+          item.quantity = 1;
         } else {
-          const maxStock = item.stockQuantity !== undefined ? parseFloat(item.stockQuantity) : 999999;
-          item.quantity = Math.min(parsed, maxStock);
+          item.quantity = parsed;
+          if (item.stockQuantity !== undefined && parsed > item.stockQuantity) {
+            item.stockQuantity = parsed;
+          }
         }
       }
       recalculateTotals(state);
@@ -162,9 +216,14 @@ export const cartSlice = createSlice({
         const parsed = parseFloat(Number(quantity).toFixed(3));
         if (parsed <= 0) {
           state.items = state.items.filter(i => String(i.id) !== String(id));
+        } else if (item.isSerialized) {
+          // Serialized unit packet is locked to 1
+          item.quantity = 1;
         } else {
-          const maxStock = item.stockQuantity !== undefined ? parseFloat(item.stockQuantity) : 999999;
-          item.quantity = Math.min(parsed, maxStock);
+          item.quantity = parsed;
+          if (item.stockQuantity !== undefined && parsed > item.stockQuantity) {
+            item.stockQuantity = parsed;
+          }
         }
       }
       recalculateTotals(state);

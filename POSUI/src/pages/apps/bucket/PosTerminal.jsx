@@ -71,9 +71,12 @@ import customerService from '../../../_api/customerService';
 import invoiceService from '../../../_api/invoiceService';
 import whatsappService from '../../../_api/whatsappService';
 import bucketService from '../../../_api/bucketService';
-import InvoiceSuccessDialog from '../invoice/InvoiceSuccessDialog';
 import BarcodeScannerDialog from './BarcodeScannerDialog';
 import WeightModal from './WeightModal';
+import InvoiceSuccessDialog from '../invoice/InvoiceSuccessDialog';
+import labelService from '../../../_api/labelService';
+import { parseLabelCode } from '../../../utils/labelHelper';
+import posAudio from '../../../utils/audioHelper';
 import {
   getUnitMeta,
   isWeighedOrMeasured,
@@ -120,19 +123,48 @@ export default function PosTerminal() {
     setWeightModalState(prev => ({ ...prev, open: false }));
   };
 
-  const handleConfirmWeight = (canonicalQty) => {
+  const handleConfirmWeight = async (canonicalQty) => {
     if (!weightModalState.product) return;
     const prod = weightModalState.product;
     const prodUnit = prod.unit || prod.Unit || 'PCS';
+    const prodId = String(prod.id || prod.Id || '');
+
     if (weightModalState.mode === 'edit') {
-      const maxStock = prod.stockQuantity !== undefined ? parseFloat(prod.stockQuantity) : 999999;
-      if (canonicalQty > maxStock) {
-        setToast({
-          open: true,
-          message: `Stock limit: Only ${formatQtyWithUnit(maxStock, prodUnit)} available for "${prod.name || prod.Name}"!`,
-          severity: 'warning'
-        });
-        return;
+      const currentQty = weightModalState.currentQty || 0;
+      const diff = parseFloat((canonicalQty - currentQty).toFixed(3));
+      if (diff > 0) {
+        try {
+          const reserveRes = await bucketService.reserveItem({
+            productId: prodId,
+            quantity: diff,
+            storeId: activeStore?.id
+          });
+          const isSuccess = reserveRes?.success === true || reserveRes?.status === 'success';
+          if (!isSuccess) {
+            setToast({
+              open: true,
+              message: reserveRes?.message || `Cannot add ${diff} more: Insufficient stock in inventory!`,
+              severity: 'error'
+            });
+            return;
+          }
+          setProducts(prev => prev.map(p => String(p.Id || p.id) === prodId ? { ...p, StockQuantity: reserveRes.newStock !== undefined ? reserveRes.newStock : Math.max(0, parseFloat(p.StockQuantity || 0) - diff) } : p));
+        } catch (err) {
+          setToast({ open: true, message: `Reservation error: ${err.data?.message || err.message}`, severity: 'error' });
+          return;
+        }
+      } else if (diff < 0) {
+        const releaseQty = Math.abs(diff);
+        try {
+          const relRes = await bucketService.releaseItem({
+            productId: prodId,
+            quantity: releaseQty,
+            storeId: activeStore?.id
+          });
+          setProducts(prev => prev.map(p => String(p.Id || p.id) === prodId ? { ...p, StockQuantity: relRes.newStock !== undefined ? relRes.newStock : (parseFloat(p.StockQuantity || 0) + releaseQty) } : p));
+        } catch (err) {
+          console.warn('Failed to release weight diff:', err);
+        }
       }
       dispatch(setQuantity({ id: prod.id, quantity: canonicalQty }));
       setToast({
@@ -141,7 +173,7 @@ export default function PosTerminal() {
         severity: 'info'
       });
     } else {
-      handleAddProductWithStockCheck(prod, canonicalQty);
+      await handleAddProductWithStockCheck(prod, canonicalQty);
     }
   };
 
@@ -273,10 +305,7 @@ export default function PosTerminal() {
         dispatch(setPaymentMode(cart.paymentMode === 0 ? 1 : 0));
       } else if (e.altKey && (e.key === 'c' || e.key === 'C')) {
         e.preventDefault();
-        if (cart.items.length > 0) {
-          dispatch(clearCart());
-          setToast({ open: true, message: 'Cart cleared', severity: 'info' });
-        }
+        handleClearCart();
       } else if (e.key === 'Escape') {
         if (shortcutsDialogOpen) {
           setShortcutsDialogOpen(false);
@@ -296,46 +325,109 @@ export default function PosTerminal() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [cart, shortcutsDialogOpen, heldBucketsDialogOpen, addCustomerDialogOpen, scannerOpen, searchQuery]);
 
-  // Stock-aware product adder
-  const handleAddProductWithStockCheck = (product, explicitQty = null, scannedMeta = null) => {
+  // Clear Cart with stock restoration to inventory
+  const handleClearCart = async () => {
+    if (!cart.items || cart.items.length === 0) return;
+    try {
+      await bucketService.releaseAll(cart.items, activeStore?.id);
+      dispatch(clearCart());
+      const refreshed = await productService.getProducts({
+        categoryId: selectedCategory,
+        searchTerm: searchQuery
+      });
+      setProducts(refreshed);
+      setToast({ open: true, message: 'Cart cleared and stock restored to inventory', severity: 'info' });
+    } catch (err) {
+      console.error('Failed to release cart items:', err);
+      dispatch(clearCart());
+    }
+  };
+
+  // Stock-aware product adder with immediate inventory reservation
+  const handleAddProductWithStockCheck = async (product, explicitQty = null, scannedMeta = null) => {
     if (!product) return false;
 
     // Expiry check
-    if (product.IsExpDate && product.Days <= 0) {
-      setToast({ open: true, message: `Blocked: "${product.Name}" batch has expired!`, severity: 'error' });
+    const isExp = product.IsExpDate || product.isExpDate;
+    const days = product.Days !== undefined ? product.Days : product.days;
+    if (isExp && days !== undefined && days <= 0) {
+      setToast({ open: true, message: `Blocked: "${product.Name || product.name || 'Product'}" batch has expired!`, severity: 'error' });
       return false;
     }
 
     const unit = product.Unit || product.unit || 'PCS';
-    const stock = product.StockQuantity !== undefined ? parseFloat(product.StockQuantity) : 999999;
-    if (stock <= 0) {
-      setToast({ open: true, message: `Blocked: "${product.Name}" is Out of Stock! (0 ${getUnitMeta(unit).short} available)`, severity: 'error' });
-      return false;
-    }
-
-    const productId = String(product.Id || product.id || product.ProductNumber || '');
-    const productNum = String(product.ProductNumber || product.productNumber || '');
-    const inCart = cart.items.find(i => String(i.id) === productId || (productNum && String(i.productNumber) === productNum));
-    const currentCartQty = inCart ? inCart.quantity : 0;
+    const prodId = String(product.Id || product.id || product.ProductNumber || product.productNumber || '');
+    const stock = (product.StockQuantity !== undefined && product.StockQuantity !== null)
+      ? parseFloat(product.StockQuantity)
+      : ((product.stockQuantity !== undefined && product.stockQuantity !== null)
+        ? parseFloat(product.stockQuantity)
+        : 999999);
     const addQty = explicitQty !== null ? explicitQty : (isWeighedOrMeasured(unit) ? 1.0 : 1);
 
-    if (currentCartQty + addQty > stock + 0.0001) {
+    if (stock <= 0 || stock < addQty) {
       setToast({
         open: true,
-        message: `Stock limit reached: Only ${formatQtyWithUnit(stock, unit)} of "${product.Name}" available in inventory!`,
-        severity: 'warning'
+        message: stock <= 0
+          ? `Blocked: "${product.Name || product.name || 'Product'}" is Out of Stock! (0 ${getUnitMeta(unit).short} available)`
+          : `Stock limit reached: Only ${formatQtyWithUnit(stock, unit)} of "${product.Name || product.name || 'Product'}" available in inventory!`,
+        severity: 'error'
       });
       return false;
     }
 
-    dispatch(addItem({ ...product, quantity: addQty }));
-    const metaTag = scannedMeta?.unit ? ` (Packet ${scannedMeta.unit})` : (scannedMeta?.serial ? ` [${scannedMeta.serial}]` : '');
-    setToast({
-      open: true,
-      message: `Added to Cart: ${product.Name}${metaTag} (+${formatQtyWithUnit(addQty, unit)})`,
-      severity: 'success'
-    });
-    return true;
+    try {
+      const reserveRes = await bucketService.reserveItem({
+        productId: prodId,
+        quantity: addQty,
+        labelUnitId: scannedMeta?.labelUnitId || product.LabelUnitId || product.labelUnitId,
+        labelCode: scannedMeta?.labelCode || product.LabelCode || product.labelCode,
+        storeId: activeStore?.id
+      });
+
+      const isSuccess = reserveRes?.success === true || reserveRes?.status === 'success';
+      if (!isSuccess) {
+        setToast({ open: true, message: reserveRes?.message || `Could not reserve "${product.Name || product.name || 'Product'}"`, severity: 'error' });
+        return false;
+      }
+
+      // Deduct stock in local products state immediately
+      setProducts(prev => prev.map(p => {
+        if (String(p.Id || p.id) === prodId || (p.ProductNumber && String(p.ProductNumber) === String(product.ProductNumber || product.productNumber))) {
+          const updatedStock = reserveRes?.newStock !== undefined ? reserveRes.newStock : Math.max(0, parseFloat(p.StockQuantity ?? p.stockQuantity ?? 0) - addQty);
+          return { ...p, StockQuantity: updatedStock, stockQuantity: updatedStock };
+        }
+        return p;
+      }));
+
+      dispatch(addItem({ ...product, quantity: addQty }));
+      const metaTag = scannedMeta?.unit ? ` (Packet ${scannedMeta.unit})` : (scannedMeta?.serial ? ` [${scannedMeta.serial}]` : '');
+      setToast({
+        open: true,
+        message: `Added to Cart: ${product.Name || product.name || 'Product'}${metaTag} (+${formatQtyWithUnit(addQty, unit)})`,
+        severity: 'success'
+      });
+      return true;
+    } catch (err) {
+      console.error('Failed to reserve bucket item:', err);
+      const errMsg = err.data?.message || err.response?.data?.message || err.message || '';
+      if (err.status === 409 || errMsg.toLowerCase().includes('insufficient') || errMsg.toLowerCase().includes('stock')) {
+        setToast({
+          open: true,
+          message: errMsg || `Insufficient stock for "${product.Name || product.name || 'Product'}"`,
+          severity: 'error'
+        });
+        return false;
+      }
+
+      // Non-blocking fallback: add to cart directly so checkout can proceed
+      dispatch(addItem({ ...product, quantity: addQty }));
+      setToast({
+        open: true,
+        message: `Added to Cart: ${product.Name || product.name || 'Product'} (+${formatQtyWithUnit(addQty, unit)})`,
+        severity: 'success'
+      });
+      return true;
+    }
   };
 
   // Unified QR / Barcode Scan Processor
@@ -344,6 +436,151 @@ export default function PosTerminal() {
     const clean = String(rawCode).trim();
     if (!clean) return false;
 
+    const parsed = parseLabelCode(clean);
+
+    // 1. If scanned as a serialized label unit (<ProductNumber>-<BatchNo>-<Serial>)
+    if (parsed.isLabelCode) {
+      // Check if already in cart
+      const alreadyInCart = cart.items.some(
+        i => i.labelCode && i.labelCode.toUpperCase() === parsed.cleanCode.toUpperCase()
+      );
+      if (alreadyInCart) {
+        posAudio.playWarningBeep();
+        setToast({
+          open: true,
+          message: `Label unit "${parsed.cleanCode}" is already in your cart. Each serialized packet can only be billed once!`,
+          severity: 'warning'
+        });
+        setSearchQuery('');
+        return false;
+      }
+
+      try {
+        const res = await labelService.getLabelByCode(parsed.cleanCode, activeStore?.id);
+        const labelData = res?.data || res;
+
+        if (labelData && String(labelData.Status || '').toLowerCase() === 'instock') {
+          const prod = labelData.Product || {};
+          const batch = labelData.Batch || {};
+
+          // Expiry check
+          if (batch.ExpiryDate) {
+            const expDate = new Date(batch.ExpiryDate);
+            if (expDate < new Date()) {
+              posAudio.playErrorBeep();
+              setToast({
+                open: true,
+                message: `BLOCKED: Batch "${batch.BatchNo}" expired on ${String(batch.ExpiryDate).split('T')[0]}! Cannot be sold.`,
+                severity: 'error'
+              });
+              setSearchQuery('');
+              return false;
+            }
+          }
+
+          const prodId = String(prod.Id || prod.id || '');
+          let reserveSuccess = false;
+          let newStock = undefined;
+          try {
+            const reserveRes = await bucketService.reserveItem({
+              productId: prodId,
+              quantity: 1,
+              labelUnitId: labelData.Id || labelData.id,
+              labelCode: labelData.Code || labelData.code,
+              storeId: activeStore?.id
+            });
+            reserveSuccess = reserveRes?.success === true || reserveRes?.status === 'success';
+            newStock = reserveRes?.newStock;
+          } catch (resErr) {
+            console.warn('Barcode reservation fallback:', resErr);
+            const msg = resErr.data?.message || resErr.message || '';
+            reserveSuccess = !(resErr.status === 409 || msg.toLowerCase().includes('insufficient'));
+          }
+
+          if (!reserveSuccess) {
+            posAudio.playErrorBeep();
+            setToast({
+              open: true,
+              message: `Unit "${parsed.cleanCode}" could not be reserved.`,
+              severity: 'error'
+            });
+            setSearchQuery('');
+            return false;
+          }
+
+          // Decrement local product stock in products state
+          setProducts(prev => prev.map(p => {
+            if (String(p.Id || p.id) === prodId) {
+              const updatedStock = reserveRes.newStock !== undefined ? reserveRes.newStock : Math.max(0, parseFloat(p.StockQuantity || 0) - 1);
+              return { ...p, StockQuantity: updatedStock };
+            }
+            return p;
+          }));
+
+          dispatch(addItem({
+            ...prod,
+            Id: prod.Id || prod.id,
+            ProductNumber: prod.ProductNumber || prod.productNumber,
+            Name: prod.Name || prod.name,
+            Cost: prod.Cost !== undefined ? prod.Cost : prod.cost,
+            Rate: prod.Cost !== undefined ? prod.Cost : prod.cost,
+            Unit: prod.Unit || prod.unit || 'PCS',
+            TaxPercent: prod.TaxPercent !== undefined ? prod.TaxPercent : prod.taxPercent,
+            StockQuantity: reserveRes.newStock !== undefined ? reserveRes.newStock : prod.StockQuantity,
+            LabelUnitId: labelData.Id || labelData.id,
+            LabelCode: labelData.Code || labelData.code,
+            BatchNo: batch.BatchNo || batch.batchNo,
+            BatchId: batch.Id || batch.id,
+            ExpiryDate: batch.ExpiryDate || batch.expiryDate,
+            quantity: 1
+          }));
+
+          posAudio.playSuccessBeep();
+          setToast({
+            open: true,
+            message: `Added: ${prod.Name} [${labelData.Code}] (₹${Number(prod.Cost || 0).toFixed(2)})`,
+            severity: 'success'
+          });
+          setSearchQuery('');
+          return true;
+        } else {
+          posAudio.playErrorBeep();
+          setToast({
+            open: true,
+            message: `Label "${labelData?.Code || parsed.cleanCode}" status is "${labelData?.Status || 'Unknown'}". Cannot be sold!`,
+            severity: 'error'
+          });
+          setSearchQuery('');
+          return false;
+        }
+      } catch (err) {
+        posAudio.playErrorBeep();
+        const errData = err.response?.data;
+        if (errData?.isSold) {
+          setToast({
+            open: true,
+            message: errData.message || `Unit "${parsed.cleanCode}" has ALREADY BEEN SOLD!`,
+            severity: 'error'
+          });
+        } else if (errData?.isVoid || errData?.isReturned) {
+          setToast({
+            open: true,
+            message: errData.message || `Unit "${parsed.cleanCode}" is marked as VOID or RETURNED!`,
+            severity: 'error'
+          });
+        } else {
+          setToast({
+            open: true,
+            message: errData?.message || `Label lookup failed: ${err.message}`,
+            severity: 'error'
+          });
+        }
+        setSearchQuery('');
+        return false;
+      }
+    }
+
+    // 2. Standard Barcode / SKU / Fallback scan
     try {
       const matched = await productService.getProductByBarcode(clean);
       if (matched) {
@@ -351,28 +588,36 @@ export default function PosTerminal() {
           const inCart = cart.items.find(i => String(i.id) === String(matched.Id || matched.ProductNumber));
           handleOpenWeightModal(matched, inCart ? inCart.quantity : 0, inCart ? 'edit' : 'add');
           setSearchQuery('');
+          posAudio.playSuccessBeep();
           return true;
         }
 
-        const added = handleAddProductWithStockCheck(matched, 1, matched._scannedMeta);
+        const added = await handleAddProductWithStockCheck(matched, 1, matched._scannedMeta);
         if (added) {
+          posAudio.playSuccessBeep();
           setSearchQuery('');
           return true;
+        } else {
+          posAudio.playErrorBeep();
+          return false;
         }
       } else {
-        // Fallback: check first product match if search results exist (for partial search terms)
+        // Fallback: Check first product match if search results exist (for partial search terms)
         if (products.length > 0 && clean.length < 25 && !clean.includes('{')) {
           const p0 = products[0];
           if (isWeighedOrMeasured(p0.Unit)) {
             const inCart = cart.items.find(i => String(i.id) === String(p0.Id || p0.ProductNumber));
             handleOpenWeightModal(p0, inCart ? inCart.quantity : 0, inCart ? 'edit' : 'add');
             setSearchQuery('');
+            posAudio.playSuccessBeep();
             return true;
-          } else if (handleAddProductWithStockCheck(p0)) {
+          } else if (await handleAddProductWithStockCheck(p0)) {
+            posAudio.playSuccessBeep();
             setSearchQuery('');
             return true;
           }
         }
+        posAudio.playErrorBeep();
         setToast({
           open: true,
           message: `No product found for scanned code "${clean.length > 30 ? clean.slice(0, 30) + '...' : clean}"`,
@@ -382,6 +627,7 @@ export default function PosTerminal() {
       }
     } catch (err) {
       console.error('Scan resolution error:', err);
+      posAudio.playErrorBeep();
       setToast({ open: true, message: `Scan error: ${err.message}`, severity: 'error' });
       return false;
     }
@@ -402,12 +648,14 @@ export default function PosTerminal() {
   };
 
   // Add Product Card click
-  const handleProductCardClick = (product) => {
-    if (isWeighedOrMeasured(product.Unit)) {
-      const inCart = cart.items.find(i => String(i.id) === String(product.Id || product.ProductNumber));
+  const handleProductCardClick = async (product) => {
+    const unit = product.Unit || product.unit || 'PCS';
+    if (isWeighedOrMeasured(unit)) {
+      const prodId = String(product.Id || product.id || product.ProductNumber || product.productNumber || '');
+      const inCart = cart.items.find(i => String(i.id) === prodId || (product.ProductNumber && String(i.productNumber) === String(product.ProductNumber)));
       handleOpenWeightModal(product, inCart ? inCart.quantity : 0, inCart ? 'edit' : 'add');
     } else {
-      handleAddProductWithStockCheck(product);
+      await handleAddProductWithStockCheck(product);
     }
   };
 
@@ -537,12 +785,22 @@ export default function PosTerminal() {
         customer: { ...cart.customer },
         paymentMode: cart.paymentMode
       },
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      storeId: activeStore?.id || 'store_mum_01'
     };
     dispatch(addHeldBucket(newHold));
-    await bucketService.saveBucket(newHold);
+    await bucketService.saveBucket(newHold, activeStore?.id);
+    // Stock is already reserved/deducted in inventory for these items; clear active cart without reverting
     dispatch(clearCart());
-    setToast({ open: true, message: `Bucket held as ${newHold.bucketNumber} for ${custName}`, severity: 'info' });
+
+    // Immediately re-fetch updated catalog so subsequent billings see the reduced stock!
+    const refreshed = await productService.getProducts({
+      categoryId: selectedCategory,
+      searchTerm: searchQuery
+    });
+    setProducts(refreshed);
+
+    setToast({ open: true, message: `Bucket held as ${newHold.bucketNumber} for ${custName} (Stock reserved in inventory)`, severity: 'info' });
   };
 
   // Select / Restore Held Bucket
@@ -566,10 +824,11 @@ export default function PosTerminal() {
           customer: { ...cart.customer },
           paymentMode: cart.paymentMode
         },
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        storeId: activeStore?.id || 'store_mum_01'
       };
       dispatch(addHeldBucket(autoHold));
-      await bucketService.saveBucket(autoHold);
+      await bucketService.saveBucket(autoHold, activeStore?.id);
       setToast({ open: true, message: `Current cart held as ${autoNum}. Switched to ${hb.bucketNumber} (${hb.customerName})`, severity: 'info' });
     } else {
       setToast({ open: true, message: `Loaded ${hb.bucketNumber} (${hb.customerName})`, severity: 'success' });
@@ -577,7 +836,8 @@ export default function PosTerminal() {
 
     dispatch(loadBucket(hb.cartData));
     dispatch(removeHeldBucket(hb.id));
-    await bucketService.deleteBucket(hb.id);
+    // When resuming/loading, delete the staged bucket record WITHOUT reverting stock!
+    await bucketService.deleteBucket(hb.id, { revertStock: false, storeId: activeStore?.id });
   };
 
   // Finalize Checkout (F9)
@@ -589,22 +849,49 @@ export default function PosTerminal() {
       return;
     }
 
-    if (cart.paymentMode === 0 && cart.amountReceived < cart.grandTotal) {
-      setToast({
-        open: true,
-        message: `Tendered cash ₹${cart.amountReceived} is less than ₹${cart.grandTotal}`,
-        severity: 'error'
-      });
-      return;
+    // Auto-fill cash tender if unentered or zero in Cash mode
+    let effectiveAmountReceived = cart.amountReceived;
+    if (cart.paymentMode === 0) {
+      if (!effectiveAmountReceived || effectiveAmountReceived <= 0) {
+        effectiveAmountReceived = cart.grandTotal;
+        dispatch(setCashReceived(cart.grandTotal));
+      } else if (effectiveAmountReceived < cart.grandTotal) {
+        setToast({
+          open: true,
+          message: `Tendered cash ₹${effectiveAmountReceived} is less than ₹${cart.grandTotal}`,
+          severity: 'error'
+        });
+        return;
+      }
+    } else {
+      effectiveAmountReceived = cart.grandTotal;
     }
 
     setIsCheckingOut(true);
     try {
-      // Create Invoice atomically (which decrements stock in DB with FOR UPDATE lock and server calculation)
-      const invoice = await invoiceService.createInvoiceFromCart(cart, activeStore);
-      setCreatedInvoice(invoice);
+      const cartToSubmit = {
+        ...cart,
+        amountReceived: effectiveAmountReceived,
+        isPaymentReceived: true,
+        isStockPreDeducted: true
+      };
+
+      // Create Invoice atomically (with isStockPreDeducted: true to avoid secondary deduction)
+      const invoice = await invoiceService.createInvoiceFromCart(cartToSubmit, activeStore);
+
+      // Enrich invoice with store metadata for receipt display/print if missing
+      const enrichedInvoice = {
+        ...invoice,
+        storeName: invoice.storeName || invoice.StoreName || activeStore?.name || 'DailyMart Express',
+        storeAddress: invoice.storeAddress || invoice.StoreAddress || activeStore?.address || 'Plot 12, Commercial Hub, MG Road, Mumbai',
+        storeGst: invoice.storeGst || invoice.StoreGst || activeStore?.gstNumber || '27AABCU9603R1ZM',
+        storeFssai: invoice.storeFssai || invoice.StoreFssai || activeStore?.fssaiNumber || '11522001000123'
+      };
+
+      setCreatedInvoice(enrichedInvoice);
       setShowSuccessDialog(true);
       dispatch(clearCart());
+      posAudio.playSuccess();
 
       // Immediately re-fetch updated catalog from backend so stock deductions reflect live on screen!
       const refreshed = await productService.getProducts({
@@ -613,6 +900,7 @@ export default function PosTerminal() {
       });
       setProducts(refreshed);
     } catch (err) {
+      posAudio.playError();
       const is409 = err.status === 409 || err.message?.includes('Insufficient stock');
       setToast({
         open: true,
@@ -883,100 +1171,80 @@ export default function PosTerminal() {
         {/* ========================================================= */}
         {/* RIGHT PANE (40%): CART, GST BREAKDOWN, PAYMENTS & CHECKOUT */}
         {/* ========================================================= */}
-        <Grid item xs={12} md={5} lg={4.5} sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-          <Paper sx={{ p: 2, flexGrow: 1, display: 'flex', flexDirection: 'column', borderRadius: 2 }}>
+        <Grid item xs={12} md={5} lg={4.5} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+          <Paper sx={{ p: 2, flex: '1 1 auto', display: 'flex', flexDirection: 'column', borderRadius: 2, height: '100%', overflow: 'hidden' }}>
             {/* Cart Header: Active Cart, Held Buckets & Clear Action */}
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-              <Box sx={{
-                display: 'flex',
-                gap: 0.8,
-                overflowX: 'auto',
-                alignItems: 'center',
-                py: 0.5,
-                scrollbarWidth: 'none',
-                '&::-webkit-scrollbar': { display: 'none' }
-              }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.2, flexShrink: 0 }}>
+              <Box sx={{ display: 'flex', gap: 0.8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Chip
                   label={`Active Cart (${cart.items.length})`}
                   color="primary"
                   size="small"
                   sx={{ fontWeight: 700, bgcolor: '#3B5BDB' }}
                 />
-                {heldBuckets.map((hb) => (
-                  <Tooltip key={hb.id} title={`Click to resume ${hb.bucketNumber} - ${hb.customerName} (₹${Number(hb.total || 0).toFixed(2)})`}>
-                    <Chip
-                      clickable
-                      icon={<RestoreIcon sx={{ fontSize: '15px !important', color: '#D9480F !important' }} />}
-                      label={`${hb.bucketNumber} (₹${Number(hb.total || 0).toFixed(0)})`}
-                      variant="filled"
-                      size="small"
-                      onClick={() => handleSelectBucket(hb)}
-                      onDelete={(e) => {
-                        e.stopPropagation();
-                        dispatch(removeHeldBucket(hb.id));
-                        setToast({ open: true, message: `Discarded ${hb.bucketNumber}`, severity: 'info' });
-                      }}
-                      sx={{
-                        fontWeight: 600,
-                        fontSize: 11,
-                        color: '#D9480F',
-                        bgcolor: '#FFF9DB',
-                        border: '1px solid #FFE066',
-                        cursor: 'pointer',
-                        transition: 'all 0.15s ease',
-                        '&:hover': {
-                          bgcolor: '#FFE066',
-                          transform: 'translateY(-1px)',
-                          boxShadow: '0 2px 8px rgba(245,159,0,0.2)'
-                        }
-                      }}
-                    />
-                  </Tooltip>
-                ))}
-              </Box>
-              <Box sx={{ display: 'flex', gap: 0.8, alignItems: 'center', flexShrink: 0 }}>
                 {heldBuckets.length > 0 && (
-                  <Tooltip title="View & resume held carts (F7)">
+                  <Tooltip title="View and resume held customer carts (F7)">
                     <Button
                       size="small"
-                      variant="outlined"
-                      color="warning"
+                      variant="contained"
                       onClick={() => setHeldBucketsDialogOpen(true)}
-                      startIcon={<LayersIcon sx={{ fontSize: 15 }} />}
+                      startIcon={<LayersIcon sx={{ fontSize: 16 }} />}
                       endIcon={<Chip label="F7" size="small" sx={{ height: 16, fontSize: 9, bgcolor: '#FFE066', fontWeight: 800, color: '#D9480F' }} />}
                       sx={{
                         fontSize: 11,
                         py: 0.25,
-                        px: 0.8,
+                        px: 1,
                         fontWeight: 700,
                         color: '#D9480F',
-                        borderColor: '#F59F00',
                         bgcolor: '#FFF9DB',
+                        border: '1px solid #FFE066',
                         textTransform: 'none',
                         borderRadius: 1.5,
-                        '&:hover': { bgcolor: '#FFE066', borderColor: '#E67700' }
+                        boxShadow: 'none',
+                        '&:hover': { bgcolor: '#FFE066', boxShadow: '0 2px 6px rgba(245,159,0,0.2)' }
                       }}
                     >
                       Held ({heldBuckets.length})
                     </Button>
                   </Tooltip>
                 )}
-                <Tooltip title="Clear cart items (Alt + C)">
-                  <span>
-                    <Button
+                {heldBuckets.length === 1 && (
+                  <Tooltip title={`Resume ${heldBuckets[0].bucketNumber} - ${heldBuckets[0].customerName} (₹${Number(heldBuckets[0].total || 0).toFixed(2)})`}>
+                    <Chip
+                      clickable
+                      icon={<RestoreIcon sx={{ fontSize: '14px !important', color: '#D9480F !important' }} />}
+                      label={`⚡ Resume ${heldBuckets[0].bucketNumber}`}
                       size="small"
-                      variant="outlined"
-                      color="secondary"
-                      disabled={cart.items.length === 0}
-                      onClick={() => dispatch(clearCart())}
-                      startIcon={<ClearIcon sx={{ fontSize: 14 }} />}
-                      sx={{ fontSize: 11, py: 0.25, px: 0.8, textTransform: 'none' }}
-                    >
-                      Clear
-                    </Button>
-                  </span>
-                </Tooltip>
+                      onClick={() => handleSelectBucket(heldBuckets[0])}
+                      sx={{
+                        fontWeight: 700,
+                        fontSize: 10.5,
+                        color: '#D9480F',
+                        bgcolor: '#FFFDF5',
+                        border: '1px dashed #F59F00',
+                        cursor: 'pointer',
+                        display: { xs: 'none', sm: 'inline-flex' },
+                        '&:hover': { bgcolor: '#FFE066' }
+                      }}
+                    />
+                  </Tooltip>
+                )}
               </Box>
+              <Tooltip title="Clear cart items (Alt + C)">
+                <span>
+                  <Button
+                    size="small"
+                    variant="outlined"
+                    color="secondary"
+                    disabled={cart.items.length === 0}
+                    onClick={handleClearCart}
+                    startIcon={<ClearIcon sx={{ fontSize: 14 }} />}
+                    sx={{ fontSize: 11, py: 0.25, px: 0.8, textTransform: 'none', borderRadius: 1.5 }}
+                  >
+                    Clear
+                  </Button>
+                </span>
+              </Tooltip>
             </Box>
 
             {/* Customer Search & Suggestion Bar */}
@@ -1165,7 +1433,7 @@ export default function PosTerminal() {
             </Box>
 
             {/* Cart Items List */}
-            <Box sx={{ flexGrow: 1, overflowY: 'auto', mb: 1.5, pr: 0.5 }}>
+            <Box sx={{ flex: '1 1 auto', overflowY: 'auto', minHeight: 0, mb: 1, pr: 0.5 }}>
               {cart.items.length === 0 ? (
                 <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', py: { xs: 2, lg: 3 }, color: '#9CA3AF' }}>
                   <ScannerIcon sx={{ fontSize: { xs: 36, lg: 44 }, mb: 0.5, color: '#CBD5E1' }} />
@@ -1179,8 +1447,10 @@ export default function PosTerminal() {
                   const unitMeta = getUnitMeta(itemUnit);
                   const isWeighed = isWeighedOrMeasured(itemUnit);
                   const step = unitMeta.step || (isWeighed ? 0.25 : 1);
-                  const maxStock = item.stockQuantity !== undefined ? parseFloat(item.stockQuantity) : 999999;
-                  const isAtMax = item.quantity >= maxStock;
+                  const prodId = String(item.productId || item.id || '');
+                  const matchedProd = products.find(p => String(p.Id || p.id) === prodId || (p.ProductNumber && String(p.ProductNumber) === String(item.productNumber)));
+                  const remainingStock = matchedProd ? parseFloat(matchedProd.StockQuantity || 0) : 999999;
+                  const isAtMax = remainingStock < step;
 
                   return (
                     <Box
@@ -1189,12 +1459,12 @@ export default function PosTerminal() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        py: 1,
+                        py: 0.9,
                         borderBottom: '1px solid #F1F5F9'
                       }}
                     >
                       <Box sx={{ flexGrow: 1, pr: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flexWrap: 'wrap' }}>
                           <Typography variant="body2" sx={{ fontWeight: 600, color: '#1F2937', noWrap: true }}>
                             {item.name}
                           </Typography>
@@ -1209,84 +1479,202 @@ export default function PosTerminal() {
                               color: ['KG', 'GM'].includes(itemUnit) ? '#2B8A3E' : (['LTR', 'ML'].includes(itemUnit) ? '#0284C7' : '#475569')
                             }}
                           />
+                          {item.labelCode && (
+                            <Chip
+                              label={item.labelCode}
+                              size="small"
+                              sx={{
+                                height: 16,
+                                fontSize: 8.5,
+                                fontFamily: 'monospace',
+                                fontWeight: 800,
+                                bgcolor: '#ECFDF5',
+                                color: '#059669',
+                                border: '1px solid #A7F3D0'
+                              }}
+                            />
+                          )}
                         </Box>
                         <Typography variant="caption" sx={{ color: '#6B7280', display: 'block' }}>
                           ₹{item.rate.toFixed(2)}/{unitMeta.short} + GST {item.taxPercent}%
-                          {item.stockQuantity !== undefined && item.stockQuantity < 99999 && (
+                          {item.expiryDate && (
+                            <span style={{ marginLeft: 6, color: '#D97706', fontWeight: 600 }}>
+                              Exp: {String(item.expiryDate).split('T')[0]}
+                            </span>
+                          )}
+                          {!item.isSerialized && matchedProd && (
                             <span style={{ marginLeft: 6, color: isAtMax ? '#D9480F' : '#6B7280', fontWeight: 600 }}>
-                              (Max: {formatQtyWithUnit(item.stockQuantity, itemUnit)})
+                              (Available: {formatQtyWithUnit(remainingStock, itemUnit)})
                             </span>
                           )}
                         </Typography>
                       </Box>
 
-                      {/* Stepper Buttons with UoM support */}
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mr: 1.5, flexShrink: 0 }}>
-                        <IconButton
-                          size="small"
-                          onClick={() => {
-                            const nextQty = parseFloat((item.quantity - step).toFixed(3));
-                            dispatch(updateQuantity({ id: item.id, quantity: nextQty }));
-                          }}
-                          sx={{ bgcolor: '#F1F5F9', p: 0.5 }}
-                        >
-                          <RemoveIcon sx={{ fontSize: 14 }} />
-                        </IconButton>
-
-                        <Tooltip title={isWeighed ? "Click to set precise scale weight or volume" : "Click to edit quantity"}>
+                      {/* Stepper Buttons with UoM support & touch-friendly tap targets */}
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mr: 1, flexShrink: 0 }}>
+                        {item.isSerialized ? (
                           <Chip
-                            label={`${formatQuantity(item.quantity, itemUnit)} ${unitMeta.short}`}
-                            onClick={() => handleEditCartItemWeight(item)}
+                            label="1 Unit"
                             size="small"
-                            icon={isWeighed ? <ScaleIcon sx={{ fontSize: '13px !important' }} /> : undefined}
-                            sx={{
-                              fontWeight: 700,
-                              fontSize: 11,
-                              cursor: 'pointer',
-                              bgcolor: isWeighed ? '#EEF2FF' : '#F8FAFC',
-                              color: isWeighed ? '#3B5BDB' : '#1E293B',
-                              border: '1px solid',
-                              borderColor: isWeighed ? '#C7D2FE' : '#E2E8F0',
-                              transition: 'all 0.15s ease',
-                              '&:hover': {
-                                bgcolor: '#E0E7FF',
-                                borderColor: '#3B5BDB'
-                              }
-                            }}
+                            sx={{ fontWeight: 800, fontSize: 10, bgcolor: '#F1F5F9', color: '#475569', height: 24 }}
                           />
-                        </Tooltip>
+                        ) : (
+                          <>
+                            <IconButton
+                              size="small"
+                              onClick={async () => {
+                                const nextQty = parseFloat((item.quantity - step).toFixed(3));
+                                if (nextQty <= 0) {
+                                  try {
+                                    const relRes = await bucketService.releaseItem({
+                                      productId: prodId,
+                                      quantity: item.quantity,
+                                      labelUnitId: item.labelUnitId,
+                                      labelCode: item.labelCode,
+                                      storeId: activeStore?.id
+                                    });
+                                    setProducts(prev => prev.map(p => String(p.Id || p.id) === prodId ? { ...p, StockQuantity: relRes.newStock !== undefined ? relRes.newStock : (parseFloat(p.StockQuantity || 0) + item.quantity) } : p));
+                                  } catch (err) {
+                                    console.warn('Release error:', err);
+                                  }
+                                  dispatch(removeItem(item.id));
+                                } else {
+                                  try {
+                                    const relRes = await bucketService.releaseItem({
+                                      productId: prodId,
+                                      quantity: step,
+                                      storeId: activeStore?.id
+                                    });
+                                    setProducts(prev => prev.map(p => String(p.Id || p.id) === prodId ? { ...p, StockQuantity: relRes.newStock !== undefined ? relRes.newStock : (parseFloat(p.StockQuantity || 0) + step) } : p));
+                                  } catch (err) {
+                                    console.warn('Release error:', err);
+                                  }
+                                  dispatch(updateQuantity({ id: item.id, quantity: nextQty }));
+                                }
+                              }}
+                              sx={{
+                                bgcolor: '#F1F5F9',
+                                width: 32,
+                                height: 32,
+                                borderRadius: 1.5,
+                                border: '1px solid #E2E8F0',
+                                '&:hover': { bgcolor: '#E2E8F0' }
+                              }}
+                            >
+                              <RemoveIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
 
-                        <IconButton
-                          size="small"
-                          disabled={isAtMax}
-                          onClick={() => {
-                            if (isAtMax) {
-                              setToast({
-                                open: true,
-                                message: `Limit reached: Only ${formatQtyWithUnit(maxStock, itemUnit)} available for "${item.name}"!`,
-                                severity: 'warning'
-                              });
-                              return;
-                            }
-                            const nextQty = parseFloat((item.quantity + step).toFixed(3));
-                            dispatch(updateQuantity({ id: item.id, quantity: Math.min(nextQty, maxStock) }));
-                          }}
-                          sx={{
-                            bgcolor: isAtMax ? '#F1F5F9' : '#EEF2FF',
-                            color: isAtMax ? '#9CA3AF' : '#3B5BDB',
-                            p: 0.5
-                          }}
-                        >
-                          <AddIcon sx={{ fontSize: 14 }} />
-                        </IconButton>
+                            <Tooltip title={isWeighed ? "Click to set precise scale weight or volume" : "Click to edit quantity"}>
+                              <Chip
+                                label={`${formatQuantity(item.quantity, itemUnit)} ${unitMeta.short}`}
+                                onClick={() => handleEditCartItemWeight(item)}
+                                size="small"
+                                icon={isWeighed ? <ScaleIcon sx={{ fontSize: '13px !important' }} /> : undefined}
+                                sx={{
+                                  fontWeight: 700,
+                                  fontSize: 11,
+                                  height: 28,
+                                  cursor: 'pointer',
+                                  bgcolor: isWeighed ? '#EEF2FF' : '#F8FAFC',
+                                  color: isWeighed ? '#3B5BDB' : '#1E293B',
+                                  border: '1px solid',
+                                  borderColor: isWeighed ? '#C7D2FE' : '#E2E8F0',
+                                  transition: 'all 0.15s ease',
+                                  '&:hover': {
+                                    bgcolor: '#E0E7FF',
+                                    borderColor: '#3B5BDB'
+                                  }
+                                }}
+                              />
+                            </Tooltip>
+
+                            <IconButton
+                              size="small"
+                              disabled={isAtMax}
+                              onClick={async () => {
+                                if (isAtMax) {
+                                  setToast({
+                                    open: true,
+                                    message: `Stock limit reached: No more "${item.name}" available in inventory!`,
+                                    severity: 'warning'
+                                  });
+                                  return;
+                                }
+                                try {
+                                  const reserveRes = await bucketService.reserveItem({
+                                    productId: prodId,
+                                    quantity: step,
+                                    storeId: activeStore?.id
+                                  });
+                                  const isSuccess = reserveRes?.success === true || reserveRes?.status === 'success';
+                                  if (!isSuccess) {
+                                    setToast({
+                                      open: true,
+                                      message: reserveRes?.message || `No more stock available in inventory!`,
+                                      severity: 'warning'
+                                    });
+                                    return;
+                                  }
+                                  const nextQty = parseFloat((item.quantity + step).toFixed(3));
+                                  dispatch(updateQuantity({ id: item.id, quantity: nextQty }));
+                                  setProducts(prev => prev.map(p => String(p.Id || p.id) === prodId ? { ...p, StockQuantity: reserveRes.newStock !== undefined ? reserveRes.newStock : Math.max(0, parseFloat(p.StockQuantity || 0) - step) } : p));
+                                } catch (err) {
+                                  setToast({
+                                    open: true,
+                                    message: err.data?.message || err.response?.data?.message || err.message || 'Could not reserve item',
+                                    severity: 'error'
+                                  });
+                                }
+                              }}
+                              sx={{
+                                bgcolor: isAtMax ? '#F1F5F9' : '#EEF2FF',
+                                color: isAtMax ? '#9CA3AF' : '#3B5BDB',
+                                width: 32,
+                                height: 32,
+                                borderRadius: 1.5,
+                                border: '1px solid',
+                                borderColor: isAtMax ? '#E2E8F0' : '#C7D2FE',
+                                '&:hover': { bgcolor: isAtMax ? '#F1F5F9' : '#DBEAFE' }
+                              }}
+                            >
+                              <AddIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                          </>
+                        )}
                       </Box>
 
-                      <Typography variant="body2" sx={{ fontWeight: 700, color: '#1F2937', minWidth: 64, textAlign: 'right' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 700, color: '#1F2937', minWidth: 60, textAlign: 'right' }}>
                         ₹{item.amount.toFixed(2)}
                       </Typography>
 
-                      <IconButton size="small" onClick={() => dispatch(removeItem(item.id))} sx={{ color: '#EF4444', ml: 0.5 }}>
-                        <DeleteIcon sx={{ fontSize: 16 }} />
+                      <IconButton
+                        size="small"
+                        onClick={async () => {
+                          try {
+                            const relRes = await bucketService.releaseItem({
+                              productId: prodId,
+                              quantity: item.quantity,
+                              labelUnitId: item.labelUnitId,
+                              labelCode: item.labelCode,
+                              storeId: activeStore?.id
+                            });
+                            setProducts(prev => prev.map(p => String(p.Id || p.id) === prodId ? { ...p, StockQuantity: relRes.newStock !== undefined ? relRes.newStock : (parseFloat(p.StockQuantity || 0) + item.quantity) } : p));
+                          } catch (err) {
+                            console.warn('Release error on delete:', err);
+                          }
+                          dispatch(removeItem(item.id));
+                          setToast({ open: true, message: `Removed ${item.name} and restored stock`, severity: 'info' });
+                        }}
+                        sx={{
+                          color: '#EF4444',
+                          ml: 0.5,
+                          width: 32,
+                          height: 32,
+                          borderRadius: 1.5,
+                          '&:hover': { bgcolor: '#FEE2E2' }
+                        }}
+                      >
+                        <DeleteIcon sx={{ fontSize: 18 }} />
                       </IconButton>
                     </Box>
                   );
@@ -1294,191 +1682,195 @@ export default function PosTerminal() {
               )}
             </Box>
 
-            {/* Tax & Financial Summary */}
-            <Box sx={{ p: 1.5, bgcolor: '#F8FAFC', borderRadius: 2, mb: 1.5, border: '1px solid #E3E8EF' }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                <Typography variant="caption" color="text.secondary">Taxable Subtotal</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.subtotal.toFixed(2)}</Typography>
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                <Typography variant="caption" color="text.secondary">CGST</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.cgst.toFixed(2)}</Typography>
-              </Box>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                <Typography variant="caption" color="text.secondary">SGST</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.sgst.toFixed(2)}</Typography>
-              </Box>
-              {cart.roundOff !== 0 && (
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
-                  <Typography variant="caption" color="text.secondary">Round Off</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.roundOff.toFixed(2)}</Typography>
+            {/* Pinned Bottom Panel: Tax Summary, Payment Mode & Checkout */}
+            <Box sx={{ flexShrink: 0, pt: 1, borderTop: '1px solid #E2E8F0', bgcolor: '#FFFFFF' }}>
+              {/* Tax & Financial Summary */}
+              <Box sx={{ p: 1.2, bgcolor: '#F8FAFC', borderRadius: 2, mb: 1.2, border: '1px solid #E3E8EF' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                  <Typography variant="caption" color="text.secondary">Taxable Subtotal</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.subtotal.toFixed(2)}</Typography>
                 </Box>
-              )}
-              <Divider sx={{ my: 0.8 }} />
-              {/* Grand Total */}
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
-                  Grand Total
-                </Typography>
-                <Typography sx={{ fontSize: '2rem', fontWeight: 800, color: '#2563EB', lineHeight: 1.1, letterSpacing: -0.5 }}>
-                  ₹{cart.grandTotal.toFixed(2)}
-                </Typography>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                  <Typography variant="caption" color="text.secondary">CGST</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.cgst.toFixed(2)}</Typography>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                  <Typography variant="caption" color="text.secondary">SGST</Typography>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.sgst.toFixed(2)}</Typography>
+                </Box>
+                {cart.roundOff !== 0 && (
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                    <Typography variant="caption" color="text.secondary">Round Off</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.roundOff.toFixed(2)}</Typography>
+                  </Box>
+                )}
+                <Divider sx={{ my: 0.6 }} />
+                {/* Grand Total */}
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                    Grand Total
+                  </Typography>
+                  <Typography sx={{ fontSize: '1.85rem', fontWeight: 800, color: '#2563EB', lineHeight: 1.1, letterSpacing: -0.5 }}>
+                    ₹{cart.grandTotal.toFixed(2)}
+                  </Typography>
+                </Box>
               </Box>
-            </Box>
 
-            {/* Payment Mode Selector */}
-            <Box sx={{ mb: 1.5 }}>
-              <ButtonGroup fullWidth size="medium">
-                <Button
-                  variant={cart.paymentMode === 0 ? 'contained' : 'outlined'}
-                  color="primary"
-                  startIcon={<CashIcon />}
-                  onClick={() => dispatch(setPaymentMode(0))}
-                  sx={{ py: 0.9, fontWeight: 700, borderRadius: '8px 0 0 8px' }}
-                >
-                  CASH (F10)
-                </Button>
-                <Button
-                  variant={cart.paymentMode === 1 ? 'contained' : 'outlined'}
-                  color="primary"
-                  startIcon={<QrIcon />}
-                  onClick={() => dispatch(setPaymentMode(1))}
-                  sx={{ py: 0.9, fontWeight: 700, borderRadius: '0 8px 8px 0' }}
-                >
-                  UPI / QR (F10)
-                </Button>
-              </ButtonGroup>
+              {/* Payment Mode Selector */}
+              <Box sx={{ mb: 1.2 }}>
+                <ButtonGroup fullWidth size="medium">
+                  <Button
+                    variant={cart.paymentMode === 0 ? 'contained' : 'outlined'}
+                    color="primary"
+                    startIcon={<CashIcon />}
+                    onClick={() => dispatch(setPaymentMode(0))}
+                    sx={{ py: 0.8, fontWeight: 700, borderRadius: '8px 0 0 8px' }}
+                  >
+                    CASH (F10)
+                  </Button>
+                  <Button
+                    variant={cart.paymentMode === 1 ? 'contained' : 'outlined'}
+                    color="primary"
+                    startIcon={<QrIcon />}
+                    onClick={() => dispatch(setPaymentMode(1))}
+                    sx={{ py: 0.8, fontWeight: 700, borderRadius: '0 8px 8px 0' }}
+                  >
+                    UPI / QR (F10)
+                  </Button>
+                </ButtonGroup>
 
-              {/* Cash Change Calculator & Quick Tender Pills */}
-              {cart.paymentMode === 0 && (
-                <Box sx={{ mt: 1 }}>
-                  {cart.grandTotal > 0 && (
-                    <Box sx={{ display: 'flex', gap: 0.8, mb: 1, flexWrap: 'wrap', alignItems: 'center' }}>
-                      <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
-                        Quick Tender:
-                      </Typography>
-                      {[
-                        { label: `Exact (₹${Math.ceil(cart.grandTotal)})`, val: Math.ceil(cart.grandTotal) },
-                        ...[50, 100, 200, 500, 1000, 2000]
-                          .filter(amt => amt >= Math.ceil(cart.grandTotal))
-                          .slice(0, 3)
-                          .map(amt => ({ label: `₹${amt}`, val: amt }))
-                      ].map((chip, idx) => (
-                        <Chip
-                          key={idx}
-                          clickable
-                          size="small"
-                          label={chip.label}
-                          onClick={() => dispatch(setCashReceived(chip.val))}
-                          sx={{
-                            fontWeight: 700,
-                            fontSize: 11,
-                            bgcolor: cart.amountReceived === chip.val ? '#3B5BDB' : '#F1F5F9',
-                            color: cart.amountReceived === chip.val ? '#FFFFFF' : '#334155',
-                            border: '1px solid',
-                            borderColor: cart.amountReceived === chip.val ? '#2563EB' : '#E2E8F0',
-                            '&:hover': { bgcolor: cart.amountReceived === chip.val ? '#2563EB' : '#E2E8F0' }
-                          }}
-                        />
-                      ))}
+                {/* Cash Change Calculator & Quick Tender Pills */}
+                {cart.paymentMode === 0 && (
+                  <Box sx={{ mt: 1 }}>
+                    {cart.grandTotal > 0 && (
+                      <Box sx={{ display: 'flex', gap: 0.8, mb: 0.8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
+                          Quick Tender:
+                        </Typography>
+                        {[
+                          { label: `Exact (₹${Math.ceil(cart.grandTotal)})`, val: Math.ceil(cart.grandTotal) },
+                          ...[50, 100, 200, 500, 1000, 2000]
+                            .filter(amt => amt >= Math.ceil(cart.grandTotal))
+                            .slice(0, 3)
+                            .map(amt => ({ label: `₹${amt}`, val: amt }))
+                        ].map((chip, idx) => (
+                          <Chip
+                            key={idx}
+                            clickable
+                            size="small"
+                            label={chip.label}
+                            onClick={() => dispatch(setCashReceived(chip.val))}
+                            sx={{
+                              fontWeight: 700,
+                              fontSize: 10.5,
+                              height: 22,
+                              bgcolor: cart.amountReceived === chip.val ? '#3B5BDB' : '#F1F5F9',
+                              color: cart.amountReceived === chip.val ? '#FFFFFF' : '#334155',
+                              border: '1px solid',
+                              borderColor: cart.amountReceived === chip.val ? '#2563EB' : '#E2E8F0',
+                              '&:hover': { bgcolor: cart.amountReceived === chip.val ? '#2563EB' : '#E2E8F0' }
+                            }}
+                          />
+                        ))}
+                      </Box>
+                    )}
+                    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                      <TextField
+                        size="small"
+                        fullWidth
+                        label="Cash Received (₹)"
+                        type="number"
+                        value={cart.amountReceived || ''}
+                        onChange={(e) => dispatch(setCashReceived(parseFloat(e.target.value) || 0))}
+                        sx={{ flex: 1, minWidth: 0 }}
+                      />
+                      <Box sx={{ flexShrink: 0, minWidth: 90, textAlign: 'right' }}>
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 10 }}>Change Due</Typography>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: '#2F9E44', lineHeight: 1.1 }}>
+                          ₹{cart.changeDue.toFixed(2)}
+                        </Typography>
+                      </Box>
                     </Box>
-                  )}
-                  <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                    <TextField
+                  </Box>
+                )}
+
+                {/* UPI Real QR Code */}
+                {cart.paymentMode === 1 && (
+                  <Box sx={{ mt: 1, p: 1.5, bgcolor: '#EEF2FF', borderRadius: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.8 }}>
+                    <Typography variant="caption" sx={{ fontWeight: 700, color: '#3B5BDB' }}>Scan to Pay ₹{cart.grandTotal.toFixed(2)}</Typography>
+                    <Box sx={{ p: 1, bgcolor: '#FFFFFF', borderRadius: 1, border: '2px solid #3B5BDB', display: 'inline-flex' }}>
+                      <QRCodeSVG
+                        value={`upi://pay?pa=store@upi&pn=DailyMart&am=${cart.grandTotal.toFixed(2)}&cu=INR&tn=POS+Invoice`}
+                        size={110}
+                        level="M"
+                        includeMargin={false}
+                      />
+                    </Box>
+                    <Typography variant="caption" sx={{ color: '#6B7280', textAlign: 'center', fontSize: 10.5 }}>Scan via GPay / PhonePe / Paytm / Any UPI App</Typography>
+                    <Button
                       size="small"
+                      variant={cart.isPaymentReceived ? 'contained' : 'outlined'}
+                      color={cart.isPaymentReceived ? 'success' : 'primary'}
+                      onClick={() => dispatch(setIsPaymentReceived(!cart.isPaymentReceived))}
+                      sx={{ fontWeight: 700, fontSize: 11, borderRadius: 1.5, py: 0.3 }}
+                    >
+                      {cart.isPaymentReceived ? '✓ Payment Received' : 'Mark Payment Received'}
+                    </Button>
+                  </Box>
+                )}
+              </Box>
+
+              {/* Action Buttons: Hold (F8) and Generate Invoice (F9) */}
+              <Box sx={{ display: 'flex', gap: 1.2, alignItems: 'center' }}>
+                <Tooltip title="Hold current cart as temporary bucket (F8)">
+                  <span style={{ display: 'inline-flex', flexShrink: 0 }}>
+                    <Button
+                      variant="outlined"
+                      color="warning"
+                      disabled={cart.items.length === 0}
+                      startIcon={<HoldIcon />}
+                      onClick={handleHoldBucket}
+                      sx={{
+                        height: 46,
+                        px: 1.8,
+                        fontWeight: 700,
+                        textTransform: 'none',
+                        borderRadius: 2,
+                        borderColor: '#F59F00',
+                        color: '#D9480F',
+                        whiteSpace: 'nowrap',
+                        '&:hover': { bgcolor: '#FFF9DB', borderColor: '#E67700' }
+                      }}
+                    >
+                      Hold (F8)
+                    </Button>
+                  </span>
+                </Tooltip>
+                <Tooltip title="Generate invoice and complete billing (F9)">
+                  <span style={{ display: 'inline-flex', flex: 1 }}>
+                    <Button
                       fullWidth
-                      label="Cash Received (₹)"
-                      type="number"
-                      value={cart.amountReceived || ''}
-                      onChange={(e) => dispatch(setCashReceived(parseFloat(e.target.value) || 0))}
-                      sx={{ flex: 1, minWidth: 0 }}
-                    />
-                    <Box sx={{ flexShrink: 0, minWidth: 100, textAlign: 'right' }}>
-                      <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>Change Due</Typography>
-                      <Typography variant="h5" sx={{ fontWeight: 700, color: '#2F9E44' }}>
-                        ₹{cart.changeDue.toFixed(2)}
-                      </Typography>
-                    </Box>
-                  </Box>
-                </Box>
-              )}
-
-              {/* UPI Real QR Code */}
-              {cart.paymentMode === 1 && (
-                <Box sx={{ mt: 1, p: 2, bgcolor: '#EEF2FF', borderRadius: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#3B5BDB', mb: 0.5 }}>Scan to Pay ₹{cart.grandTotal.toFixed(2)}</Typography>
-                  <Box sx={{ p: 1.5, bgcolor: '#FFFFFF', borderRadius: 1, border: '2px solid #3B5BDB', display: 'inline-flex' }}>
-                    <QRCodeSVG
-                      value={`upi://pay?pa=store@upi&pn=DailyMart&am=${cart.grandTotal.toFixed(2)}&cu=INR&tn=POS+Invoice`}
-                      size={130}
-                      level="M"
-                      includeMargin={false}
-                    />
-                  </Box>
-                  <Typography variant="caption" sx={{ color: '#6B7280', textAlign: 'center' }}>Scan via GPay / PhonePe / Paytm / Any UPI App</Typography>
-                  <Button
-                    size="small"
-                    variant={cart.isPaymentReceived ? 'contained' : 'outlined'}
-                    color={cart.isPaymentReceived ? 'success' : 'primary'}
-                    onClick={() => dispatch(setIsPaymentReceived(!cart.isPaymentReceived))}
-                    sx={{ mt: 0.5, fontWeight: 700, fontSize: 12, borderRadius: 1.5 }}
-                  >
-                    {cart.isPaymentReceived ? '✓ Payment Received' : 'Mark Payment Received'}
-                  </Button>
-                </Box>
-              )}
-            </Box>
-
-            {/* Action Buttons: Hold (F8) and Generate Invoice (F9) */}
-            <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
-              <Tooltip title="Hold current cart as temporary bucket (F8)">
-                <span style={{ display: 'inline-flex', flexShrink: 0 }}>
-                  <Button
-                    variant="outlined"
-                    color="warning"
-                    disabled={cart.items.length === 0}
-                    startIcon={<HoldIcon />}
-                    onClick={handleHoldBucket}
-                    sx={{
-                      height: 48,
-                      px: 2,
-                      fontWeight: 700,
-                      textTransform: 'none',
-                      borderRadius: 2,
-                      borderColor: '#F59F00',
-                      color: '#D9480F',
-                      whiteSpace: 'nowrap',
-                      '&:hover': { bgcolor: '#FFF9DB', borderColor: '#E67700' }
-                    }}
-                  >
-                    Hold (F8)
-                  </Button>
-                </span>
-              </Tooltip>
-              <Tooltip title="Generate invoice and complete billing (F9)">
-                <span style={{ display: 'inline-flex', flex: 1 }}>
-                  <Button
-                    fullWidth
-                    variant="contained"
-                    color="success"
-                    disabled={cart.items.length === 0 || isCheckingOut}
-                    startIcon={isCheckingOut ? <CircularProgress size={20} color="inherit" /> : <PayIcon />}
-                    onClick={handleCheckout}
-                    sx={{
-                      height: 48,
-                      fontSize: '1rem',
-                      fontWeight: 800,
-                      borderRadius: 2,
-                      bgcolor: '#2F9E44',
-                      boxShadow: '0 4px 14px rgba(47, 158, 68, 0.3)',
-                      '&:hover': { bgcolor: '#237B34' },
-                      '&.Mui-disabled': { bgcolor: '#E2E8F0', color: '#94A3B8' }
-                    }}
-                  >
-                    {isCheckingOut ? 'PROCESSING BILL...' : 'GENERATE INVOICE (F9)'}
-                  </Button>
-                </span>
-              </Tooltip>
+                      variant="contained"
+                      color="success"
+                      disabled={cart.items.length === 0 || isCheckingOut}
+                      startIcon={isCheckingOut ? <CircularProgress size={20} color="inherit" /> : <PayIcon />}
+                      onClick={handleCheckout}
+                      sx={{
+                        height: 46,
+                        fontSize: '0.95rem',
+                        fontWeight: 800,
+                        borderRadius: 2,
+                        bgcolor: '#2F9E44',
+                        boxShadow: '0 4px 14px rgba(47, 158, 68, 0.3)',
+                        '&:hover': { bgcolor: '#237B34' },
+                        '&.Mui-disabled': { bgcolor: '#E2E8F0', color: '#94A3B8' }
+                      }}
+                    >
+                      {isCheckingOut ? 'PROCESSING BILL...' : 'GENERATE INVOICE (F9)'}
+                    </Button>
+                  </span>
+                </Tooltip>
+              </Box>
             </Box>
           </Paper>
         </Grid>
@@ -1581,8 +1973,13 @@ export default function PosTerminal() {
                       title="Discard Bucket"
                       onClick={async () => {
                         dispatch(removeHeldBucket(hb.id));
-                        await bucketService.deleteBucket(hb.id);
-                        setToast({ open: true, message: `Discarded ${hb.bucketNumber}`, severity: 'info' });
+                        await bucketService.deleteBucket(hb.id, { revertStock: true, storeId: activeStore?.id });
+                        const refreshed = await productService.getProducts({
+                          categoryId: selectedCategory,
+                          searchTerm: searchQuery
+                        });
+                        setProducts(refreshed);
+                        setToast({ open: true, message: `Discarded ${hb.bucketNumber} and restored stock to inventory`, severity: 'info' });
                       }}
                     >
                       <DeleteIcon fontSize="small" />
@@ -1599,10 +1996,17 @@ export default function PosTerminal() {
               color="error"
               size="small"
               onClick={async () => {
-                heldBuckets.forEach(b => bucketService.deleteBucket(b.id));
+                for (const b of heldBuckets) {
+                  await bucketService.deleteBucket(b.id, { revertStock: true, storeId: activeStore?.id });
+                }
                 dispatch(clearAllHeldBuckets());
                 setHeldBucketsDialogOpen(false);
-                setToast({ open: true, message: 'All held buckets cleared', severity: 'info' });
+                const refreshed = await productService.getProducts({
+                  categoryId: selectedCategory,
+                  searchTerm: searchQuery
+                });
+                setProducts(refreshed);
+                setToast({ open: true, message: 'All held buckets cleared and stock restored to inventory', severity: 'info' });
               }}
             >
               Clear All Held

@@ -4,7 +4,7 @@ using PosBackend.Services;
 
 namespace PosBackend.Controllers;
 
-[Authorize]
+[Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager")]
 [Route("api/[controller]")]
 public class ReportsController : BaseApiController
 {

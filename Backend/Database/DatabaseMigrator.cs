@@ -7,6 +7,8 @@ namespace PosBackend.Database;
 public class DatabaseMigrator
 {
     private readonly string _connectionString;
+    private readonly bool _skipCreateDatabase;
+    private readonly bool _autoMigrate;
     private readonly ILogger<DatabaseMigrator> _logger;
 
     public DatabaseMigrator(IConfiguration configuration, ILogger<DatabaseMigrator> logger)
@@ -14,13 +16,28 @@ public class DatabaseMigrator
         _logger = logger;
         _connectionString = configuration.GetConnectionString("DefaultConnection")
             ?? "Host=localhost;Port=5432;Database=pos_billing_db;Username=postgres;Password=root;Include Error Detail=true";
+        _skipCreateDatabase = configuration.GetValue<bool>("Migrations:SkipCreateDatabase", false);
+        _autoMigrate = configuration.GetValue<bool>("Migrations:AutoMigrate", true);
     }
 
     public async Task MigrateAsync()
     {
+        if (!_autoMigrate)
+        {
+            _logger.LogInformation("[DatabaseMigrator] Migrations:AutoMigrate is false. Skipping startup migrations.");
+            return;
+        }
+
         try
         {
-            await EnsureDatabaseExistsAsync();
+            if (!_skipCreateDatabase)
+            {
+                await EnsureDatabaseExistsAsync();
+            }
+            else
+            {
+                _logger.LogInformation("[DatabaseMigrator] Migrations:SkipCreateDatabase is true (e.g. Supabase hosted DB). Skipping database creation.");
+            }
             await ApplyPendingMigrationsAsync();
         }
         catch (Exception ex)

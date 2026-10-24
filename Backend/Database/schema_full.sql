@@ -223,11 +223,111 @@ CREATE TABLE IF NOT EXISTS users (
   email VARCHAR(255) UNIQUE NOT NULL,
   role VARCHAR(64) NOT NULL,
   store VARCHAR(255),
+  store_id VARCHAR(64) REFERENCES stores(id) ON DELETE SET NULL,
   status VARCHAR(32) DEFAULT 'Active',
   last_login VARCHAR(64),
+  password_hash VARCHAR(255),
+  failed_attempts INT DEFAULT 0,
+  locked_until TIMESTAMPTZ,
   record_status INT DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id SERIAL PRIMARY KEY,
+  user_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash VARCHAR(255) NOT NULL,
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  revoked_at TIMESTAMPTZ,
+  replaced_by_token VARCHAR(255),
+  device_info VARCHAR(255)
+);
+
+CREATE TABLE IF NOT EXISTS document_sequences (
+  store_id VARCHAR(64) NOT NULL,
+  doc_type VARCHAR(16) NOT NULL,
+  financial_year VARCHAR(16) NOT NULL,
+  last_number INT NOT NULL DEFAULT 0,
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (store_id, doc_type, financial_year)
+);
+
+CREATE TABLE IF NOT EXISTS stock_batches (
+  id VARCHAR(64) PRIMARY KEY,
+  product_id VARCHAR(64) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  store_id VARCHAR(64) NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  grn_id VARCHAR(64) REFERENCES material_inward(id) ON DELETE SET NULL,
+  batch_no VARCHAR(64) NOT NULL,
+  expiry_date DATE NOT NULL,
+  qty_received NUMERIC(14, 3) NOT NULL CHECK (qty_received >= 0),
+  qty_remaining NUMERIC(14, 3) NOT NULL CHECK (qty_remaining >= 0),
+  cost_price NUMERIC(14, 2) NOT NULL DEFAULT 0.00,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS label_units (
+  id VARCHAR(64) PRIMARY KEY,
+  store_id VARCHAR(64) NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  product_id VARCHAR(64) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  batch_id VARCHAR(64) REFERENCES stock_batches(id) ON DELETE SET NULL,
+  grn_id VARCHAR(64) REFERENCES material_inward(id) ON DELETE SET NULL,
+  code VARCHAR(64) NOT NULL UNIQUE,
+  status VARCHAR(32) NOT NULL DEFAULT 'InStock' CHECK (status IN ('InStock', 'Sold', 'Returned', 'Void')),
+  sold_invoice_id VARCHAR(64) REFERENCES invoices(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_label_units_code ON label_units (code);
+CREATE INDEX IF NOT EXISTS idx_label_units_store_status ON label_units (store_id, status);
+
+CREATE TABLE IF NOT EXISTS stock_movements (
+  id VARCHAR(64) PRIMARY KEY,
+  product_id VARCHAR(64) NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+  store_id VARCHAR(64) NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+  batch_id VARCHAR(64) REFERENCES stock_batches(id) ON DELETE SET NULL,
+  movement_type VARCHAR(32) NOT NULL,
+  qty_delta NUMERIC(14, 3) NOT NULL,
+  qty_after NUMERIC(14, 3) NOT NULL,
+  reference_doc VARCHAR(64),
+  created_by VARCHAR(64),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+  id VARCHAR(64) PRIMARY KEY,
+  store_id VARCHAR(64),
+  user_id VARCHAR(64),
+  action VARCHAR(64) NOT NULL,
+  target_entity VARCHAR(64) NOT NULL,
+  target_id VARCHAR(64),
+  old_values JSONB,
+  new_values JSONB,
+  reason TEXT,
+  ip_address VARCHAR(64),
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS whatsapp_outbox (
+  id VARCHAR(64) PRIMARY KEY,
+  store_id VARCHAR(64),
+  recipient_mobile VARCHAR(32) NOT NULL,
+  invoice_id VARCHAR(64),
+  message_text TEXT NOT NULL,
+  status VARCHAR(32) DEFAULT 'PENDING',
+  attempts INT DEFAULT 0,
+  last_error TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  sent_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS wa_auth_state (
+  session_name VARCHAR(64) NOT NULL,
+  key VARCHAR(255) NOT NULL,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (session_name, key)
 );
 
 CREATE TABLE IF NOT EXISTS permissions_matrix (

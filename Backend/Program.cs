@@ -1,5 +1,8 @@
 using System.Text;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using PosBackend.Data;
 using PosBackend.Database;
@@ -21,7 +24,21 @@ builder.Services.AddControllers()
     });
 
 builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddOpenApi();
 builder.Services.AddHttpClient();
+
+// Rate Limiter for Login Endpoint
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddFixedWindowLimiter("LoginPolicy", opt =>
+    {
+        opt.PermitLimit = 10;
+        opt.Window = TimeSpan.FromMinutes(1);
+        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
+        opt.QueueLimit = 0;
+    });
+});
 
 // JWT Configuration & Authentication
 var jwtKey = builder.Configuration["Jwt:Key"] ?? "DailyMart_Super_Secure_JWT_Secret_Key_Production_2026_!@#$%";
@@ -74,7 +91,13 @@ builder.Services.AddTransient<DatabaseMigrator>();
 
 var app = builder.Build();
 
-// Run automated database migrations on startup
+// Trust reverse proxy forwarded headers (Render, Docker)
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
+
+// Run automated database migrations on startup (configurable via Migrations:AutoMigrate)
 using (var scope = app.Services.CreateScope())
 {
     var migrator = scope.ServiceProvider.GetRequiredService<DatabaseMigrator>();
@@ -95,12 +118,18 @@ app.Use(async (context, next) =>
     await next();
 });
 
-if (!app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+else
 {
     app.UseHsts();
 }
 
 app.UseCors("ConfiguredCors");
+
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

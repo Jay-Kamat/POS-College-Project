@@ -15,6 +15,7 @@ public class WhatsAppSendRequest
     public string? Message { get; set; }
 }
 
+[Authorize]
 [ApiController]
 [Route("api/[controller]")]
 public class WhatsAppController : ControllerBase
@@ -37,7 +38,8 @@ public class WhatsAppController : ControllerBase
     }
 
     private string GetOpenWaUrl() => _config["OpenWA:Url"] ?? "http://localhost:2785/api/v1";
-    private string GetApiKey() => _config["OpenWA:ApiKey"] ?? "dailymart_openwa_secret_token_2026";
+    private string GetApiKey() => _config["OpenWA:ApiSecret"] ?? _config["OpenWA:ApiKey"] ?? "dailymart_openwa_secret_token_2026";
+    private bool IsWhatsAppEnabled() => _config.GetValue<bool>("OpenWA:Enabled", true);
 
     private HttpClient CreateClient()
     {
@@ -51,6 +53,21 @@ public class WhatsAppController : ControllerBase
     [HttpGet("status")]
     public async Task<IActionResult> GetStatus()
     {
+        if (!IsWhatsAppEnabled())
+        {
+            return Ok(new
+            {
+                status = "disabled",
+                isReady = false,
+                isConnected = false,
+                phoneConnected = false,
+                phone = (string?)null,
+                session = "pos_terminal_session",
+                battery = "N/A",
+                qrDataUrl = "",
+                timestamp = DateTime.UtcNow
+            });
+        }
         try
         {
             var client = CreateClient();
@@ -182,6 +199,17 @@ public class WhatsAppController : ControllerBase
     {
         var recipient = !string.IsNullOrWhiteSpace(req.To) ? req.To : (req.MobileNumber ?? "9876543210");
         var message = req.Message ?? "POS Tax Invoice Receipt dispatched.";
+
+        if (!IsWhatsAppEnabled())
+        {
+            return Ok(new
+            {
+                status = "disabled",
+                message = "WhatsApp dispatch is disabled in configuration.",
+                recipient,
+                fallbackUrl = $"https://wa.me/91{recipient}?text={Uri.EscapeDataString(message)}"
+            });
+        }
 
         try
         {

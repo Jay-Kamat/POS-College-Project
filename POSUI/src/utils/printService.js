@@ -1,5 +1,6 @@
 import QRCode from 'qrcode';
 import JsBarcode from 'jsbarcode';
+import { parseLabelDimensions, formatLabelCode, parseLabelCode, DEFAULT_LABEL_SIZE, LABEL_SIZES } from './labelHelper.js';
 
 /**
  * Universal POS Printing Service
@@ -94,37 +95,58 @@ export function printThermalReceipt(invoice, options = {}) {
 
   const paperWidth = options.paperWidth || '80mm';
   const widthPx = paperWidth === '58mm' ? '200px' : '290px';
-  const isCancelled = invoice.RecordStatus === 1;
+  const isCancelled = (invoice.recordStatus ?? invoice.RecordStatus) === 1;
+
+  const items = Array.isArray(invoice.items) ? invoice.items : (Array.isArray(invoice.Items) ? invoice.Items : []);
+  const docNum = invoice.documentNumber || invoice.DocumentNumber || 'INV-0001';
+  const storeName = invoice.storeName || invoice.StoreName || 'DailyMart Express';
+  const storeAddress = invoice.storeAddress || invoice.StoreAddress || 'Plot 12, Commercial Hub, MG Road, Mumbai';
+  const storeGst = invoice.storeGst || invoice.StoreGst || '27AABCU9603R1ZM';
+  const storeFssai = invoice.storeFssai || invoice.StoreFssai || '11522001000123';
+  const custName = invoice.customerName || invoice.CustomerName || 'Walk-in Customer';
+  const rawMobile = invoice.mobileNumber || invoice.MobileNumber || '';
+  const cleanMobile = rawMobile.replace(/[^0-9]/g, '');
+  const modeOfPayment = invoice.modeOfPayment !== undefined ? invoice.modeOfPayment : (invoice.ModeOfPayment !== undefined ? invoice.ModeOfPayment : 0);
+  const paymentModeStr = modeOfPayment === 0 ? 'Cash' : (modeOfPayment === 1 ? 'UPI' : 'Card');
+
+  const subtotal = Number(invoice.subtotal ?? invoice.Subtotal ?? 0);
+  const cgst = Number(invoice.cgst ?? invoice.Cgst ?? 0);
+  const sgst = Number(invoice.sgst ?? invoice.Sgst ?? 0);
+  const igst = Number(invoice.igst ?? invoice.Igst ?? 0);
+  const roundOff = Number(invoice.roundOff ?? invoice.RoundOff ?? 0);
+  const amount = Number(invoice.amount ?? invoice.Amount ?? 0);
 
   // Derive tax slabs summary
   const taxSlabs = {};
-  (invoice.Items || []).forEach(item => {
-    const rate = Number(item.TaxPercent || 0);
+  items.forEach(item => {
+    const rate = Number(item.taxPercent ?? item.TaxPercent ?? 0);
     const key = `${rate}%`;
-    const lineBase = Number(item.Rate || 0) * Number(item.Quantity || 1);
-    const cgst = Number(item.Cgst || 0);
-    const sgst = Number(item.Sgst || 0);
-    const igst = Number(item.Igst || 0);
+    const qty = Number(item.quantity ?? item.Quantity ?? 1);
+    const itemRate = Number(item.rate ?? item.Rate ?? item.cost ?? item.Cost ?? 0);
+    const lineBase = itemRate * qty;
+    const itemCgst = Number(item.cgst ?? item.Cgst ?? 0);
+    const itemSgst = Number(item.sgst ?? item.Sgst ?? 0);
+    const itemIgst = Number(item.igst ?? item.Igst ?? 0);
 
     if (!taxSlabs[key]) {
       taxSlabs[key] = { rate, taxable: 0, cgst: 0, sgst: 0, igst: 0 };
     }
     taxSlabs[key].taxable += lineBase;
-    taxSlabs[key].cgst += cgst;
-    taxSlabs[key].sgst += sgst;
-    taxSlabs[key].igst += igst;
+    taxSlabs[key].cgst += itemCgst;
+    taxSlabs[key].sgst += itemSgst;
+    taxSlabs[key].igst += itemIgst;
   });
 
-  const formattedDate = invoice.Date ? new Date(invoice.Date).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
-  const formattedTime = invoice.Date ? new Date(invoice.Date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  const paymentModeStr = invoice.ModeOfPayment === 0 ? 'Cash' : (invoice.ModeOfPayment === 1 ? 'UPI' : 'Card');
+  const invDate = invoice.date || invoice.Date;
+  const formattedDate = invDate ? new Date(invDate).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
+  const formattedTime = invDate ? new Date(invDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Receipt - ${invoice.DocumentNumber || 'POS'}</title>
+  <title>Receipt - ${docNum}</title>
   <style>
     @page {
       size: ${paperWidth} auto;
@@ -226,26 +248,26 @@ export function printThermalReceipt(invoice, options = {}) {
 
   <div class="text-center">
     <img src="/favicon.svg" alt="Logo" style="width: 34px; height: 34px; margin-bottom: 4px;" />
-    <div class="store-name">${invoice.StoreName || 'DailyMart Express'}</div>
-    <div class="store-info">${invoice.StoreAddress || 'Plot 12, Commercial Hub, MG Road, Mumbai'}</div>
-    <div class="store-info">GSTIN: ${invoice.StoreGst || '27AABCU9603R1ZM'}</div>
-    <div class="store-info">FSSAI: ${invoice.StoreFssai || '11522001000123'}</div>
+    <div class="store-name">${storeName}</div>
+    <div class="store-info">${storeAddress}</div>
+    <div class="store-info">GSTIN: ${storeGst}</div>
+    <div class="store-info">FSSAI: ${storeFssai}</div>
     <div class="store-info">Phone: +91 98765 43210</div>
   </div>
 
   <div class="double-divider"></div>
 
   <div class="flex-row">
-    <span>INV NO: <strong>${invoice.DocumentNumber || 'INV-0001'}</strong></span>
+    <span>INV NO: <strong>${docNum}</strong></span>
   </div>
   <div class="flex-row">
     <span>DATE: ${formattedDate} ${formattedTime}</span>
     <span>PAY: <strong>${paymentModeStr}</strong></span>
   </div>
   <div class="flex-row">
-    <span>CUST: ${(invoice.CustomerName || 'Walk-in Customer').slice(0, 20)}</span>
+    <span>CUST: ${custName.slice(0, 20)}</span>
   </div>
-  ${invoice.MobileNumber ? `<div class="flex-row"><span>MOB: +91 ${invoice.MobileNumber}</span></div>` : ''}
+  ${cleanMobile ? `<div class="flex-row"><span>MOB: +91 ${cleanMobile.slice(-10)}</span></div>` : ''}
 
   <div class="divider"></div>
 
@@ -259,16 +281,19 @@ export function printThermalReceipt(invoice, options = {}) {
       </tr>
     </thead>
     <tbody>
-      ${(invoice.Items || []).map(item => {
-        const u = (item.Unit || item.unit || '').toUpperCase();
-        const q = Number(item.Quantity || 1);
+      ${items.map(item => {
+        const name = item.productName || item.ProductName || item.name || item.Name || 'Item';
+        const u = (item.unit || item.Unit || '').toUpperCase();
+        const q = Number(item.quantity ?? item.Quantity ?? 1);
         const qStr = q % 1 === 0 ? q : q.toFixed(3);
+        const itemRate = Number(item.rate ?? item.Rate ?? item.cost ?? item.Cost ?? 0);
+        const itemTotal = Number(item.total ?? item.Total ?? (itemRate * q));
         return `
         <tr>
-          <td>${item.ProductName}</td>
+          <td>${name}</td>
           <td style="text-align: center;">${qStr} ${u ? `<span style="font-size: 8.5px;">${u}</span>` : ''}</td>
-          <td style="text-align: right;">${Number(item.Rate || 0).toFixed(2)}</td>
-          <td style="text-align: right;" class="bold">${Number(item.Total || 0).toFixed(2)}</td>
+          <td style="text-align: right;">${itemRate.toFixed(2)}</td>
+          <td style="text-align: right;" class="bold">${itemTotal.toFixed(2)}</td>
         </tr>
         `;
       }).join('')}
@@ -279,32 +304,32 @@ export function printThermalReceipt(invoice, options = {}) {
 
   <div class="flex-row">
     <span>TAXABLE VALUE:</span>
-    <span>₹${Number(invoice.Subtotal || 0).toFixed(2)}</span>
+    <span>₹${subtotal.toFixed(2)}</span>
   </div>
   <div class="flex-row">
     <span>CGST:</span>
-    <span>₹${Number(invoice.Cgst || 0).toFixed(2)}</span>
+    <span>₹${cgst.toFixed(2)}</span>
   </div>
   <div class="flex-row">
     <span>SGST:</span>
-    <span>₹${Number(invoice.Sgst || 0).toFixed(2)}</span>
+    <span>₹${sgst.toFixed(2)}</span>
   </div>
-  ${invoice.Igst > 0 ? `
+  ${igst > 0 ? `
   <div class="flex-row">
     <span>IGST:</span>
-    <span>₹${Number(invoice.Igst || 0).toFixed(2)}</span>
+    <span>₹${igst.toFixed(2)}</span>
   </div>` : ''}
-  ${Number(invoice.RoundOff || 0) !== 0 ? `
+  ${roundOff !== 0 ? `
   <div class="flex-row">
     <span>ROUND OFF:</span>
-    <span>${Number(invoice.RoundOff) > 0 ? '+' : ''}₹${Number(invoice.RoundOff).toFixed(2)}</span>
+    <span>${roundOff > 0 ? '+' : ''}₹${roundOff.toFixed(2)}</span>
   </div>` : ''}
 
   <div class="double-divider"></div>
 
   <div class="flex-row grand-total">
     <span>GRAND TOTAL:</span>
-    <span>₹${Number(invoice.Amount || 0).toFixed(2)}</span>
+    <span>₹${amount.toFixed(2)}</span>
   </div>
 
   <div class="double-divider"></div>
@@ -342,7 +367,7 @@ export function printThermalReceipt(invoice, options = {}) {
 </html>
 `;
 
-  return printHtmlViaIframe(html, `Receipt_${invoice.DocumentNumber}`);
+  return printHtmlViaIframe(html, `Receipt_${docNum}`);
 }
 
 /**
@@ -351,17 +376,37 @@ export function printThermalReceipt(invoice, options = {}) {
 export function printA4Invoice(invoice, options = {}) {
   if (!invoice) return;
 
-  const isCancelled = invoice.RecordStatus === 1;
-  const formattedDate = invoice.Date ? new Date(invoice.Date).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
-  const amountWords = numberToWordsINR(invoice.Amount);
-  const paymentModeStr = invoice.ModeOfPayment === 0 ? 'Cash' : (invoice.ModeOfPayment === 1 ? 'UPI' : 'Card');
+  const isCancelled = (invoice.recordStatus ?? invoice.RecordStatus) === 1;
+  const items = Array.isArray(invoice.items) ? invoice.items : (Array.isArray(invoice.Items) ? invoice.Items : []);
+  const docNum = invoice.documentNumber || invoice.DocumentNumber || 'INV';
+  const storeName = invoice.storeName || invoice.StoreName || 'DailyMart Express';
+  const storeAddress = invoice.storeAddress || invoice.StoreAddress || 'Plot 12, Commercial Hub, MG Road, Mumbai, Maharashtra 400001';
+  const storeGst = invoice.storeGst || invoice.StoreGst || '27AABCU9603R1ZM';
+  const storeFssai = invoice.storeFssai || invoice.StoreFssai || '11522001000123';
+  const custName = invoice.customerName || invoice.CustomerName || 'Walk-in Customer';
+  const rawMobile = invoice.mobileNumber || invoice.MobileNumber || '';
+  const cleanMobile = rawMobile.replace(/[^0-9]/g, '');
+  const custGst = invoice.customerGst || invoice.CustomerGst || invoice.customer?.gstin || '';
+  const custState = invoice.customerState || invoice.CustomerState || invoice.customer?.state || 'Maharashtra';
+  const modeOfPayment = invoice.modeOfPayment !== undefined ? invoice.modeOfPayment : (invoice.ModeOfPayment !== undefined ? invoice.ModeOfPayment : 0);
+  const paymentModeStr = modeOfPayment === 0 ? 'Cash' : (modeOfPayment === 1 ? 'UPI' : 'Card');
+
+  const subtotal = Number(invoice.subtotal ?? invoice.Subtotal ?? 0);
+  const cgst = Number(invoice.cgst ?? invoice.Cgst ?? 0);
+  const sgst = Number(invoice.sgst ?? invoice.Sgst ?? 0);
+  const igst = Number(invoice.igst ?? invoice.Igst ?? 0);
+  const roundOff = Number(invoice.roundOff ?? invoice.RoundOff ?? 0);
+  const amount = Number(invoice.amount ?? invoice.Amount ?? 0);
+  const invDate = invoice.date || invoice.Date;
+  const formattedDate = invDate ? new Date(invDate).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
+  const amountWords = numberToWordsINR(amount);
 
   const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Tax Invoice - ${invoice.DocumentNumber || 'INV'}</title>
+  <title>Tax Invoice - ${docNum}</title>
   <style>
     @page {
       size: A4 portrait;
@@ -551,16 +596,16 @@ export function printA4Invoice(invoice, options = {}) {
           <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 4px;">
             <img src="/favicon.svg" alt="Logo" style="width: 44px; height: 44px; border-radius: 8px; object-fit: contain;" />
             <div>
-              <div class="store-brand">${invoice.StoreName || 'DailyMart Express'}</div>
-              <div class="store-address">${invoice.StoreAddress || 'Plot 12, Commercial Hub, MG Road, Mumbai, Maharashtra 400001'}</div>
+              <div class="store-brand">${storeName}</div>
+              <div class="store-address">${storeAddress}</div>
             </div>
           </div>
-          <div class="store-address"><strong>GSTIN:</strong> ${invoice.StoreGst || '27AABCU9603R1ZM'} | <strong>FSSAI:</strong> ${invoice.StoreFssai || '11522001000123'}</div>
+          <div class="store-address"><strong>GSTIN:</strong> ${storeGst} | <strong>FSSAI:</strong> ${storeFssai}</div>
           <div class="store-address">State: Maharashtra (Code: 27) | Phone: +91 98765 43210</div>
         </td>
         <td style="width: 40%;">
           <div class="invoice-title">TAX INVOICE</div>
-          <div class="invoice-meta"><strong>Invoice No:</strong> ${invoice.DocumentNumber}</div>
+          <div class="invoice-meta"><strong>Invoice No:</strong> ${docNum}</div>
           <div class="invoice-meta"><strong>Date:</strong> ${formattedDate}</div>
           <div class="invoice-meta"><strong>Payment Mode:</strong> ${paymentModeStr}</div>
           ${isCancelled ? '<div class="invoice-meta" style="color: #DC2626; font-weight: bold;">STATUS: CANCELLED</div>' : ''}
@@ -573,10 +618,10 @@ export function printA4Invoice(invoice, options = {}) {
         <tr>
           <td>
             <div class="meta-title">Bill To (Customer Details)</div>
-            <div style="font-size: 13px; font-weight: 700;">${invoice.CustomerName || 'Walk-in Customer'}</div>
-            ${invoice.MobileNumber ? `<div>Phone: +91 ${invoice.MobileNumber}</div>` : ''}
-            ${invoice.CustomerGst ? `<div><strong>Customer GSTIN:</strong> ${invoice.CustomerGst}</div>` : ''}
-            <div>State: ${invoice.CustomerState || 'Maharashtra'} (Code: 27)</div>
+            <div style="font-size: 13px; font-weight: 700;">${custName}</div>
+            ${cleanMobile ? `<div>Phone: +91 ${cleanMobile.slice(-10)}</div>` : ''}
+            ${custGst ? `<div><strong>Customer GSTIN:</strong> ${custGst}</div>` : ''}
+            <div>State: ${custState} (Code: 27)</div>
           </td>
           <td>
             <div class="meta-title">Invoice & Dispatch Details</div>
@@ -602,19 +647,24 @@ export function printA4Invoice(invoice, options = {}) {
         </tr>
       </thead>
       <tbody>
-        ${(invoice.Items || []).map((item, idx) => {
-          const u = (item.Unit || item.unit || 'PCS').toUpperCase();
-          const q = Number(item.Quantity || 1);
+        ${items.map((item, idx) => {
+          const name = item.productName || item.ProductName || item.name || item.Name || 'Item';
+          const u = (item.unit || item.Unit || 'PCS').toUpperCase();
+          const q = Number(item.quantity ?? item.Quantity ?? 1);
           const qStr = q % 1 === 0 ? q : q.toFixed(3);
+          const r = Number(item.rate ?? item.Rate ?? item.cost ?? item.Cost ?? 0);
+          const taxable = Number(item.subtotal ?? item.Subtotal ?? (r * q));
+          const taxPct = Number(item.taxPercent ?? item.TaxPercent ?? 5);
+          const t = Number(item.total ?? item.Total ?? (taxable + Number(item.cgst ?? item.Cgst ?? 0) + Number(item.sgst ?? item.Sgst ?? 0) + Number(item.igst ?? item.Igst ?? 0)));
           return `
           <tr>
             <td>${idx + 1}</td>
-            <td><strong>${item.ProductName}</strong></td>
+            <td><strong>${name}</strong></td>
             <td style="text-align: center;"><strong>${qStr}</strong> <span style="font-size: 11px; color: #555;">${u}</span></td>
-            <td>${Number(item.Rate || 0).toFixed(2)}</td>
-            <td>${(Number(item.Rate || 0) * q).toFixed(2)}</td>
-            <td>${item.TaxPercent || 5}%</td>
-            <td><strong>${Number(item.Total || 0).toFixed(2)}</strong></td>
+            <td>${r.toFixed(2)}</td>
+            <td>${taxable.toFixed(2)}</td>
+            <td>${taxPct}%</td>
+            <td><strong>${t.toFixed(2)}</strong></td>
           </tr>
           `;
         }).join('')}
@@ -625,29 +675,29 @@ export function printA4Invoice(invoice, options = {}) {
       <table class="totals-table">
         <tr>
           <td>Taxable Subtotal:</td>
-          <td style="text-align: right; font-weight: 600;">₹${Number(invoice.Subtotal || 0).toFixed(2)}</td>
+          <td style="text-align: right; font-weight: 600;">₹${subtotal.toFixed(2)}</td>
         </tr>
         <tr>
           <td>Total CGST:</td>
-          <td style="text-align: right; font-weight: 600;">₹${Number(invoice.Cgst || 0).toFixed(2)}</td>
+          <td style="text-align: right; font-weight: 600;">₹${cgst.toFixed(2)}</td>
         </tr>
         <tr>
           <td>Total SGST:</td>
-          <td style="text-align: right; font-weight: 600;">₹${Number(invoice.Sgst || 0).toFixed(2)}</td>
+          <td style="text-align: right; font-weight: 600;">₹${sgst.toFixed(2)}</td>
         </tr>
-        ${Number(invoice.Igst || 0) > 0 ? `
+        ${igst > 0 ? `
         <tr>
           <td>Total IGST:</td>
-          <td style="text-align: right; font-weight: 600;">₹${Number(invoice.Igst || 0).toFixed(2)}</td>
+          <td style="text-align: right; font-weight: 600;">₹${igst.toFixed(2)}</td>
         </tr>` : ''}
-        ${Number(invoice.RoundOff || 0) !== 0 ? `
+        ${roundOff !== 0 ? `
         <tr>
           <td>Round Off:</td>
-          <td style="text-align: right; font-weight: 600;">${Number(invoice.RoundOff) > 0 ? '+' : ''}₹${Number(invoice.RoundOff).toFixed(2)}</td>
+          <td style="text-align: right; font-weight: 600;">${roundOff > 0 ? '+' : ''}₹${roundOff.toFixed(2)}</td>
         </tr>` : ''}
         <tr class="grand-row">
           <td>GRAND TOTAL:</td>
-          <td style="text-align: right; color: #3B5BDB;">₹${Number(invoice.Amount || 0).toFixed(2)}</td>
+          <td style="text-align: right; color: #3B5BDB;">₹${amount.toFixed(2)}</td>
         </tr>
       </table>
     </div>
@@ -656,9 +706,9 @@ export function printA4Invoice(invoice, options = {}) {
       <strong>Amount in Words:</strong> ${amountWords}
     </div>
 
-    ${isCancelled && invoice.CancellationReason ? `
+    ${isCancelled && (invoice.cancellationReason || invoice.CancellationReason) ? `
     <div style="background: #FEF2F2; border: 1px solid #F87171; padding: 8px 12px; border-radius: 4px; color: #991B1B; margin-bottom: 16px; font-size: 11.5px;">
-      <strong>Cancellation Notice:</strong> Cancelled on ${new Date(invoice.CancelledAt || invoice.Updated || Date.now()).toLocaleString('en-IN')}. Reason: ${invoice.CancellationReason}
+      <strong>Cancellation Notice:</strong> Cancelled on ${new Date(invoice.cancelledAt || invoice.CancelledAt || invoice.updated || invoice.Updated || Date.now()).toLocaleString('en-IN')}. Reason: ${invoice.cancellationReason || invoice.CancellationReason}
     </div>` : ''}
 
     <table class="footer-table">
@@ -672,7 +722,7 @@ export function printA4Invoice(invoice, options = {}) {
         <td style="width: 35%;">
           <div class="sign-box">
             Authorized Signatory<br />
-            <span style="font-size: 9.5px; font-weight: normal; color: #64748B;">For ${invoice.StoreName || 'DailyMart Express'}</span>
+            <span style="font-size: 9.5px; font-weight: normal; color: #64748B;">For ${storeName}</span>
           </div>
         </td>
       </tr>
@@ -682,7 +732,7 @@ export function printA4Invoice(invoice, options = {}) {
 </html>
 `;
 
-  return printHtmlViaIframe(html, `Invoice_${invoice.DocumentNumber}`);
+  return printHtmlViaIframe(html, `Invoice_${docNum}`);
 }
 
 /**
@@ -693,65 +743,81 @@ export function printA4Invoice(invoice, options = {}) {
 export async function printBarcodeLabels(itemsOrUnits, options = {}) {
   if (!itemsOrUnits || itemsOrUnits.length === 0) return;
 
-  const storeName = options.storeName || 'POS Supermarket';
-  const layout = options.layout || 'sheet'; // 'sheet' (A4 Multi-label PDF) | 'thermal' (Individual roll)
-  const paperWidth = options.paperWidth || '80mm';
-
-  // Sizing parameters for thermal roll printing:
-  // - 80mm roll (Standard POS Counter Thermal Roll): 76mm width, 44mm QR, 14px bold title, 13px serial
-  // - 58mm roll (Compact POS Thermal Roll): 54mm width, 34mm QR, 12px title, 11px serial
-  // - 50mm roll (Compact Sticker Roll): 48mm width, 30mm QR, 11px title, 10px serial
+  const storeName = options.storeName || 'DailyMart';
+  const layout = options.layout || 'thermal'; // 'thermal' (Individual stickers) | 'sheet' (A4 Multi-label Sheet)
   const isThermal = layout === 'thermal';
-  const is58mm = paperWidth === '58mm';
-  const is50mm = paperWidth === '50mm';
 
-  const cardWidth = is58mm ? '54mm' : (is50mm ? '48mm' : '76mm');
-  const cardPadding = is58mm ? '3mm 4mm 5mm 4mm' : (is50mm ? '2.5mm 3mm 4mm 3mm' : '4mm 5mm 6mm 5mm');
-  const qrBoxSize = is58mm ? '34mm' : (is50mm ? '30mm' : '44mm');
-  const storeTagSize = is58mm ? '10px' : (is50mm ? '9px' : '11.5px');
-  const badgeSize = is58mm ? '9.5px' : (is50mm ? '8.5px' : '10.5px');
-  const titleSize = is58mm ? '12px' : (is50mm ? '11px' : '14px');
-  const serialSize = is58mm ? '11px' : (is50mm ? '10px' : '13px');
-  const footerSize = is58mm ? '10px' : (is50mm ? '9.5px' : '11.5px');
-  const mrpSize = is58mm ? '12px' : (is50mm ? '11px' : '14px');
+  // Sizing parameters (support '50x25', '50x30', '58x40', '80x50', or custom dimensions)
+  const sizeKey = options.labelSize || options.paperWidth || DEFAULT_LABEL_SIZE;
+  const dim = parseLabelDimensions(sizeKey);
+  const { width, height, qrSize, fontSize } = dim;
+
+  // Printer alignment offset calibration (in millimeters)
+  const offsetX = parseFloat(options.offsetX || options.offset_x || 0) || 0;
+  const offsetY = parseFloat(options.offsetY || options.offset_y || 0) || 0;
 
   // 1. Expand items into individual unit labels
   const unitLabels = [];
   (itemsOrUnits || []).forEach((item, itemIdx) => {
-    if (item.Serial && (item.UnitIndex !== undefined || item.QrPayload)) {
-      // Already a unit-level label object
-      unitLabels.push(item);
+    if (item.code || item.Code) {
+      // Already an individual serialized label unit from PostgreSQL label_units table
+      const code = item.code || item.Code;
+      const parsed = parseLabelCode(code);
+      unitLabels.push({
+        Code: code,
+        ProductNumber: parsed.productNumber || item.productNumber || item.ProductNumber || item.barcode || item.Barcode || '',
+        ProductName: item.productName || item.ProductName || item.name || item.Name || 'Product',
+        Mrp: item.mrp || item.Mrp || item.cost || item.Cost || item.rate || item.Rate || 0,
+        BatchNo: item.batchNo || item.BatchNo || parsed.batchNo || 'B0001',
+        ExpiryDate: item.expiryDate || item.ExpiryDate || 'N/A',
+        UnitIndex: item.unitIndex || item.UnitIndex || (itemIdx + 1),
+        TotalUnits: item.totalUnits || item.TotalUnits || itemsOrUnits.length
+      });
+    } else if (item.Serial && (item.UnitIndex !== undefined || item.QrPayload)) {
+      // Legacy unit-level label object
+      const parsed = parseLabelCode(item.Serial);
+      unitLabels.push({
+        Code: parsed.cleanCode || item.Serial,
+        ProductNumber: parsed.productNumber || item.Barcode || item.ProductNumber || '',
+        ProductName: item.ProductName || item.name || 'Product',
+        Mrp: item.Mrp || item.Rate || 0,
+        BatchNo: parsed.batchNo || item.BatchNo || 'B0001',
+        ExpiryDate: item.ExpiryDate || 'N/A',
+        UnitIndex: item.UnitIndex || 1,
+        TotalUnits: item.TotalUnits || 1
+      });
     } else if (Array.isArray(item.UnitBarcodes) && item.UnitBarcodes.length > 0) {
       // Line item containing precomputed UnitBarcodes
-      item.UnitBarcodes.forEach(u => unitLabels.push(u));
-    } else {
-      // Line item without UnitBarcodes - expand according to ReceivedQty
-      const baseBarcode = item.Barcode || item.ProductNumber || `200100${String(Date.now()).slice(-4)}${String(itemIdx + 1).padStart(2, '0')}`;
-      const qty = Math.max(1, Math.round(Number(item.ReceivedQty || item.Quantity || 1)));
-      const padLen = qty >= 100 ? 3 : 2;
-      for (let i = 1; i <= qty; i++) {
-        const serial = `${baseBarcode}-${String(i).padStart(padLen, '0')}`;
-        const qrPayload = JSON.stringify({
-          barcode: baseBarcode,
-          serial: serial,
-          id: item.ProductId,
-          name: item.ProductName,
-          unit: `${i}/${qty}`,
-          exp: item.ExpiryDate || '',
-          mrp: Number((Number(item.Rate || 0) * 1.3).toFixed(2))
-        });
+      item.UnitBarcodes.forEach((u, uIdx) => {
+        const uCode = u.Code || u.code || u.Serial || u.serial;
+        const parsed = parseLabelCode(uCode);
         unitLabels.push({
+          Code: parsed.cleanCode || uCode,
+          ProductNumber: parsed.productNumber || item.ProductNumber || item.Barcode || '',
+          ProductName: item.ProductName || item.name || 'Product',
+          Mrp: u.Mrp || item.Mrp || item.Rate || 0,
+          BatchNo: parsed.batchNo || item.BatchNo || 'B0001',
+          ExpiryDate: u.ExpiryDate || item.ExpiryDate || 'N/A',
+          UnitIndex: u.UnitIndex || (uIdx + 1),
+          TotalUnits: u.TotalUnits || item.UnitBarcodes.length
+        });
+      });
+    } else {
+      // Line item without precomputed labels - expand by ReceivedQty
+      const baseBarcode = item.Barcode || item.ProductNumber || `200100${String(Date.now()).slice(-4)}${String(itemIdx + 1).padStart(2, '0')}`;
+      const batchNo = item.BatchNo || item.batchNo || 'B0001';
+      const qty = Math.max(1, Math.round(Number(item.ReceivedQty || item.Quantity || 1)));
+      for (let i = 1; i <= qty; i++) {
+        const labelCode = formatLabelCode(baseBarcode, batchNo, i);
+        unitLabels.push({
+          Code: labelCode,
+          ProductNumber: baseBarcode,
+          ProductName: item.ProductName || item.name || 'Product',
+          Mrp: item.Mrp || item.mrp || item.Rate || item.Cost || 0,
+          BatchNo: batchNo,
+          ExpiryDate: item.ExpiryDate || item.expiryDate || 'N/A',
           UnitIndex: i,
-          TotalUnits: qty,
-          Serial: serial,
-          Barcode: baseBarcode,
-          QrPayload: qrPayload,
-          ProductName: item.ProductName,
-          ProductId: item.ProductId,
-          ExpiryDate: item.ExpiryDate || 'N/A',
-          Rate: Number(item.Rate || 0),
-          Mrp: Number((Number(item.Rate || 0) * 1.3).toFixed(2)),
-          Unit: item.Unit || 'PCS'
+          TotalUnits: qty
         });
       }
     }
@@ -759,301 +825,300 @@ export async function printBarcodeLabels(itemsOrUnits, options = {}) {
 
   if (unitLabels.length === 0) return;
 
-  // 2. Generate vector / high-res QR code for each unit's exact product payload
+  // 2. Generate vector QR data URLs with strict canonical label code (NEVER JSON)
   const cardsHtml = await Promise.all(unitLabels.map(async (unit) => {
     let qrElement = '';
-    const qrData = unit.QrPayload || unit.Serial || unit.Barcode;
+    const qrData = unit.Code; // Strictly <ProductNumber>-<BatchNo>-<Serial>
 
     try {
       const qrDataUrl = await QRCode.toDataURL(qrData, {
         errorCorrectionLevel: 'M',
-        margin: 1,
-        width: 480,
+        margin: 0,
+        width: 360,
         color: { dark: '#000000', light: '#ffffff' }
       });
-      qrElement = `<img src="${qrDataUrl}" class="qr-img" alt="QR Code" />`;
-    } catch (e) {
+      qrElement = `<img src="${qrDataUrl}" class="qr-img" alt="QR" />`;
+    } catch {
       try {
         const qrSvg = await QRCode.toString(qrData, {
           type: 'svg',
-          margin: 1,
+          margin: 0,
           errorCorrectionLevel: 'M',
           color: { dark: '#000000', light: '#ffffff' }
         });
         qrElement = `<div class="qr-svg-wrap">${qrSvg}</div>`;
-      } catch (err2) {
-        qrElement = `<div class="qr-err">QR Code Error</div>`;
+      } catch {
+        qrElement = `<div class="qr-err">QR Error</div>`;
       }
     }
 
-    const mrp = unit.Mrp ? Number(unit.Mrp).toFixed(2) : (Number(unit.Rate || 0) * 1.3).toFixed(2);
-    const unitBadge = unit.TotalUnits ? `Packet ${unit.UnitIndex} of ${unit.TotalUnits}` : 'Unit 1';
-    const serial = unit.Serial || unit.Barcode || '';
+    const mrp = Number(unit.Mrp || 0).toFixed(2);
+    const unitBadge = unit.TotalUnits > 1 ? `${unit.UnitIndex}/${unit.TotalUnits}` : '1/1';
+    const cleanExp = unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'N/A';
 
     return `
-      <div class="label-card">
-        <div class="card-header">
+      <div class="${isThermal ? 'label-card' : 'sheet-card'}">
+        <div class="card-top">
           <span class="store-tag">${storeName}</span>
           <span class="pkt-badge">${unitBadge}</span>
         </div>
 
         <div class="prod-title" title="${unit.ProductName}">${unit.ProductName}</div>
 
-        <div class="qr-center-box">
-          ${qrElement}
-        </div>
-
-        <div class="serial-text">${serial}</div>
-
-        <div class="card-footer">
-          <span class="exp-date">Exp: <strong>${unit.ExpiryDate || 'N/A'}</strong></span>
-          <span class="mrp-price">MRP: <strong>₹${mrp}</strong></span>
+        <div class="card-body">
+          <div class="qr-box">
+            ${qrElement}
+          </div>
+          <div class="info-box">
+            <div class="lbl-code">${unit.Code}</div>
+            <div class="lbl-row"><span>BATCH:</span> <strong>${unit.BatchNo}</strong></div>
+            <div class="lbl-row"><span>EXP:</span> <strong>${cleanExp}</strong></div>
+            <div class="lbl-mrp">MRP: <strong>₹${mrp}</strong></div>
+            <div class="lbl-tax-tag">INCL. OF ALL TAXES</div>
+          </div>
         </div>
       </div>
     `;
   }));
+
+  // Calculate A4 sheet columns
+  // A4 width: 210mm. Printable margin: 8mm on left and right = 194mm.
+  const sheetCols = Math.max(1, Math.min(4, Math.floor(194 / (width + 3))));
 
   const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Material Inward Unit QR Labels (${unitLabels.length} Packets)</title>
+  <title>DailyMart QR Labels (${unitLabels.length} Units)</title>
   <style>
     @page {
-      size: ${isThermal ? (paperWidth + ' auto') : 'A4 portrait'};
-      margin: ${isThermal ? '0mm' : '8mm'};
+      size: ${isThermal ? `${width}mm ${height}mm` : 'A4 portrait'};
+      margin: ${isThermal ? '0mm' : '8mm 6mm'};
     }
     * {
       box-sizing: border-box;
-    }
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       margin: 0;
       padding: 0;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
       background: #ffffff;
+      color: #000000;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
+
     ${isThermal ? `
-      .grid {
-        display: block;
-        padding: 0;
-        margin: 0;
+      /* Thermal Sticker Roll Layout */
+      body {
+        width: ${width}mm;
       }
       .label-card {
-        width: ${cardWidth};
-        max-width: ${cardWidth};
-        margin: 0 auto;
-        padding: ${cardPadding};
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-        align-items: center;
-        text-align: center;
+        width: ${width}mm;
+        height: ${height}mm;
+        max-width: ${width}mm;
+        max-height: ${height}mm;
+        padding: 1.2mm 1.8mm;
+        box-sizing: border-box;
         page-break-after: always;
         break-after: page;
         page-break-inside: avoid;
         break-inside: avoid;
-        background: #ffffff;
-        border-bottom: 2px dashed #000000;
-        margin-bottom: 4mm;
-        box-sizing: border-box;
-      }
-      .card-header {
-        width: 100%;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-bottom: 1.5px solid #000000;
-        padding-bottom: 2px;
-        margin-bottom: 2px;
-      }
-      .store-tag {
-        font-size: ${storeTagSize};
-        font-weight: 900;
-        letter-spacing: 0.8px;
-        color: #000000;
-        text-transform: uppercase;
-        white-space: nowrap;
         overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 65%;
-      }
-      .pkt-badge {
-        font-size: ${badgeSize};
-        font-weight: 800;
-        background: #000000;
-        color: #ffffff;
-        padding: 1.5px 6px;
-        border-radius: 3px;
-        letter-spacing: 0.4px;
-      }
-      .prod-title {
-        width: 100%;
-        font-size: ${titleSize};
-        font-weight: 800;
-        color: #000000;
-        line-height: 1.25;
-        margin: 3px 0;
-        word-break: break-word;
-      }
-      .qr-center-box {
-        width: ${qrBoxSize};
-        height: ${qrBoxSize};
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 2mm auto;
-      }
-      .qr-center-box img, .qr-center-box svg {
-        width: ${qrBoxSize} !important;
-        height: ${qrBoxSize} !important;
-        object-fit: contain;
-        display: block;
-      }
-      .serial-text {
-        font-family: 'Courier New', Courier, monospace;
-        font-size: ${serialSize};
-        font-weight: 900;
-        letter-spacing: 1.5px;
-        color: #000000;
-        margin: 2px 0 3px 0;
-        line-height: 1.2;
-      }
-      .card-footer {
-        width: 100%;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-top: 1.5px dashed #000000;
-        padding-top: 3px;
-        font-size: ${footerSize};
-        color: #000000;
-      }
-      .exp-date strong {
-        color: #000000;
-        font-weight: 800;
-      }
-      .mrp-price strong {
-        color: #000000;
-        font-size: ${mrpSize};
-        font-weight: 900;
-      }
-    ` : `
-      .grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 5mm;
-      }
-      .label-card {
-        border: 1.5px solid #cbd5e1;
-        border-radius: 6px;
-        padding: 4mm 5mm;
+        position: relative;
         background: #ffffff;
         display: flex;
         flex-direction: column;
         justify-content: space-between;
-        align-items: center;
-        text-align: center;
+        transform: translate(${offsetX}mm, ${offsetY}mm);
+      }
+    ` : `
+      /* A4 Multi-label Sheet Layout */
+      .sheet-grid {
+        display: grid;
+        grid-template-columns: repeat(${sheetCols}, 1fr);
+        gap: 2.5mm;
+        width: 100%;
+      }
+      .sheet-card {
+        width: 100%;
+        height: ${height}mm;
+        max-height: ${height}mm;
+        padding: 1.5mm 2mm;
+        box-sizing: border-box;
+        border: 1px dashed #94a3b8;
+        border-radius: 2px;
         page-break-inside: avoid;
         break-inside: avoid;
-        height: 56mm;
         overflow: hidden;
-      }
-      .card-header {
-        width: 100%;
         display: flex;
+        flex-direction: column;
         justify-content: space-between;
-        align-items: center;
-        border-bottom: 1px solid #f1f5f9;
-        padding-bottom: 2px;
-      }
-      .store-tag {
-        font-size: 9px;
-        font-weight: 900;
-        letter-spacing: 0.8px;
-        color: #475569;
-        text-transform: uppercase;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        max-width: 65%;
-      }
-      .pkt-badge {
-        font-size: 8px;
-        font-weight: 800;
-        background: #0f172a;
-        color: #ffffff;
-        padding: 1px 6px;
-        border-radius: 3px;
-      }
-      .prod-title {
-        width: 100%;
-        font-size: 11px;
-        font-weight: 800;
-        color: #0f172a;
-        line-height: 1.25;
-        margin: 2px 0;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .qr-center-box {
-        width: 28mm;
-        height: 28mm;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin: 1mm auto;
-        background: #f8fafc;
-        border-radius: 4px;
-        padding: 1mm;
-      }
-      .qr-center-box img, .qr-center-box svg {
-        width: 26mm !important;
-        height: 26mm !important;
-        object-fit: contain;
-        display: block;
-      }
-      .serial-text {
-        font-family: 'Courier New', Courier, monospace;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 1.2px;
-        color: #0f172a;
-        margin-top: 1px;
-      }
-      .card-footer {
-        width: 100%;
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        border-top: 1px dashed #cbd5e1;
-        padding-top: 3px;
-        font-size: 9px;
-        color: #475569;
-      }
-      .exp-date strong {
-        color: #d97706;
-      }
-      .mrp-price strong {
-        color: #0f172a;
-        font-size: 10.5px;
+        background: #ffffff;
       }
     `}
+
+    .card-top {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 0.8px solid #000;
+      padding-bottom: 0.5mm;
+      line-height: 1;
+    }
+    .store-tag {
+      font-size: ${Math.max(6.5, fontSize * 0.9)}pt;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 72%;
+    }
+    .pkt-badge {
+      font-size: ${Math.max(6, fontSize * 0.8)}pt;
+      font-weight: 800;
+      background: #000;
+      color: #fff;
+      padding: 0.5px 3px;
+      border-radius: 2px;
+      line-height: 1.1;
+    }
+
+    .prod-title {
+      width: 100%;
+      font-size: ${Math.max(7, fontSize * 0.95)}pt;
+      font-weight: 800;
+      line-height: 1.15;
+      margin: 0.5mm 0;
+      overflow: hidden;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      word-break: break-word;
+    }
+
+    .card-body {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1.5mm;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .qr-box {
+      width: ${qrSize}mm;
+      height: ${qrSize}mm;
+      min-width: ${qrSize}mm;
+      min-height: ${qrSize}mm;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+    }
+    .qr-box img, .qr-box svg {
+      width: ${qrSize}mm !important;
+      height: ${qrSize}mm !important;
+      object-fit: contain;
+      display: block;
+    }
+
+    .info-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      min-width: 0;
+      line-height: 1.15;
+    }
+
+    .lbl-code {
+      font-family: 'Courier New', Courier, monospace;
+      font-size: ${Math.max(5.5, fontSize * 0.75)}pt;
+      font-weight: 900;
+      letter-spacing: 0.3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 0.5mm;
+    }
+
+    .lbl-row {
+      font-size: ${Math.max(6, fontSize * 0.8)}pt;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .lbl-row span {
+      color: #333;
+      font-weight: 600;
+      margin-right: 1px;
+    }
+    .lbl-row strong {
+      font-weight: 800;
+      color: #000;
+    }
+
+    .lbl-mrp {
+      font-size: ${Math.max(7.5, fontSize * 1.05)}pt;
+      font-weight: 900;
+      margin-top: 0.5mm;
+      white-space: nowrap;
+    }
+    .lbl-mrp strong {
+      font-size: ${Math.max(8, fontSize * 1.15)}pt;
+      font-weight: 900;
+    }
+
+    .lbl-tax-tag {
+      font-size: ${Math.max(5, fontSize * 0.65)}pt;
+      color: #444;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
   </style>
 </head>
 <body>
-  <div class="grid">
-    ${cardsHtml.join('')}
-  </div>
+  ${isThermal ? `
+    <div class="thermal-container">
+      ${cardsHtml.join('')}
+    </div>
+  ` : `
+    <div class="sheet-grid">
+      ${cardsHtml.join('')}
+    </div>
+  `}
 </body>
 </html>
-`;
+  `;
 
-  return printHtmlViaIframe(html, `Unit_QR_Labels_${unitLabels.length}_Packets`);
+  return printHtmlViaIframe(html, `DailyMart_QR_Labels_${unitLabels.length}_Packets`);
 }
+
+/**
+ * Generates and prints a single alignment calibration test label
+ */
+export async function printTestLabel(options = {}) {
+  const sample = {
+    Code: '200100008401-B0001-001',
+    ProductNumber: '200100008401',
+    ProductName: 'DailyMart Test Product 500g',
+    Mrp: 99.00,
+    BatchNo: 'B0001',
+    ExpiryDate: new Date(Date.now() + 60 * 86400000).toISOString().split('T')[0],
+    UnitIndex: 1,
+    TotalUnits: 1
+  };
+  return printBarcodeLabels([sample], { ...options, isTestPrint: true });
+}
+
 
 /**
  * 4. Material Return Debit Note Printing
@@ -1212,6 +1277,7 @@ export default {
   printThermalReceipt,
   printA4Invoice,
   printBarcodeLabels,
+  printTestLabel,
   printDebitNote,
   numberToWordsINR
 };

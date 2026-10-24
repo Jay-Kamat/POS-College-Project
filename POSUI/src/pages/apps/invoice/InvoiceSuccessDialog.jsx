@@ -29,6 +29,26 @@ export default function InvoiceSuccessDialog({ open, invoice, onClose }) {
   const [waStatus, setWaStatus] = useState(null); // 'success' | 'error' | null
   const [waError, setWaError] = useState('');
 
+  if (!invoice) return null;
+
+  // Normalize properties supporting both camelCase and PascalCase
+  const docNum = invoice.documentNumber || invoice.DocumentNumber || 'INV-000000';
+  const storeName = invoice.storeName || invoice.StoreName || 'DailyMart Express';
+  const storeAddress = invoice.storeAddress || invoice.StoreAddress || 'Plot 12, Commercial Hub, MG Road, Mumbai';
+  const storeGst = invoice.storeGst || invoice.StoreGst || '27AABCU9603R1ZM';
+  const storeFssai = invoice.storeFssai || invoice.StoreFssai || '11522001000123';
+  const customerName = invoice.customerName || invoice.CustomerName || 'Walk-in Customer';
+  const mobileNumber = invoice.mobileNumber || invoice.MobileNumber || '';
+  const modeOfPayment = invoice.modeOfPayment !== undefined ? invoice.modeOfPayment : (invoice.ModeOfPayment !== undefined ? invoice.ModeOfPayment : 0);
+  const items = Array.isArray(invoice.items) ? invoice.items : (Array.isArray(invoice.Items) ? invoice.Items : []);
+  
+  const subtotal = Number(invoice.subtotal ?? invoice.Subtotal ?? 0);
+  const cgst = Number(invoice.cgst ?? invoice.Cgst ?? 0);
+  const sgst = Number(invoice.sgst ?? invoice.Sgst ?? 0);
+  const igst = Number(invoice.igst ?? invoice.Igst ?? 0);
+  const roundOff = Number(invoice.roundOff ?? invoice.RoundOff ?? 0);
+  const amount = Number(invoice.amount ?? invoice.Amount ?? 0);
+
   const handleShareWhatsApp = async () => {
     setIsSendingWa(true);
     setWaStatus(null);
@@ -40,7 +60,7 @@ export default function InvoiceSuccessDialog({ open, invoice, onClose }) {
       setWaStatus('success');
     } else {
       setWaStatus('error');
-      setWaError(res.error || 'WhatsApp gateway unreachable on port 2785');
+      setWaError(res.error || res.reason || 'WhatsApp gateway unreachable on port 2785');
     }
   };
 
@@ -60,7 +80,7 @@ export default function InvoiceSuccessDialog({ open, invoice, onClose }) {
           Payment Successful!
         </Typography>
         <Typography variant="body2" sx={{ color: '#6B7280' }}>
-          Invoice <strong>{invoice.DocumentNumber}</strong> has been generated and saved.
+          Invoice <strong>{docNum}</strong> has been generated and saved.
         </Typography>
       </DialogTitle>
 
@@ -77,68 +97,81 @@ export default function InvoiceSuccessDialog({ open, invoice, onClose }) {
         >
           <Box sx={{ textAlign: 'center', mb: 1.5 }}>
             <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-              {invoice.StoreName}
+              {storeName}
             </Typography>
             <Typography variant="caption" sx={{ color: '#4B5563', display: 'block' }}>
-              {invoice.StoreAddress}
+              {storeAddress}
             </Typography>
             <Typography variant="caption" sx={{ color: '#6B7280' }}>
-              GSTIN: {invoice.StoreGst} | FSSAI: {invoice.StoreFssai}
+              GSTIN: {storeGst} | FSSAI: {storeFssai}
             </Typography>
           </Box>
           <Divider sx={{ my: 1 }} />
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, mb: 0.5 }}>
-            <span>Invoice No: <strong>{invoice.DocumentNumber}</strong></span>
-            <span>Mode: <strong>{invoice.ModeOfPayment === 0 ? 'Cash' : 'UPI'}</strong></span>
+            <span>Invoice No: <strong>{docNum}</strong></span>
+            <span>Mode: <strong>{modeOfPayment === 0 ? 'Cash' : 'UPI'}</strong></span>
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, mb: 1 }}>
-            <span>Customer: {invoice.CustomerName}</span>
-            <span>Ph: {invoice.MobileNumber || 'N/A'}</span>
+            <span>Customer: {customerName}</span>
+            <span>Ph: {mobileNumber || 'N/A'}</span>
           </Box>
           <Divider sx={{ my: 1 }} />
 
           {/* Items */}
           <Box sx={{ mb: 1 }}>
-            {invoice.Items.map((item, idx) => (
-              <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, py: 0.3 }}>
-                <span>{item.ProductName} x {formatQtyWithUnit(item.Quantity, item.Unit || item.unit)}</span>
-                <span>₹{item.Total.toFixed(2)}</span>
-              </Box>
-            ))}
+            {items.map((item, idx) => {
+              const itemName = item.productName || item.ProductName || item.name || item.Name || 'Item';
+              const itemQty = Number(item.quantity ?? item.Quantity ?? 1);
+              const itemUnit = item.unit || item.Unit || 'PCS';
+              const itemRate = Number(item.rate ?? item.Rate ?? item.cost ?? item.Cost ?? 0);
+              const itemTotal = Number(item.total ?? item.Total ?? (itemRate * itemQty));
+              return (
+                <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, py: 0.3 }}>
+                  <span>{itemName} x {formatQtyWithUnit(itemQty, itemUnit)}</span>
+                  <span>₹{itemTotal.toFixed(2)}</span>
+                </Box>
+              );
+            })}
           </Box>
           <Divider sx={{ my: 1 }} />
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
             <span>Subtotal:</span>
-            <span>₹{invoice.Subtotal.toFixed(2)}</span>
+            <span>₹{subtotal.toFixed(2)}</span>
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
             <span>CGST:</span>
-            <span>₹{invoice.Cgst.toFixed(2)}</span>
+            <span>₹{cgst.toFixed(2)}</span>
           </Box>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
             <span>SGST:</span>
-            <span>₹{invoice.Sgst.toFixed(2)}</span>
+            <span>₹{sgst.toFixed(2)}</span>
           </Box>
-          {invoice.RoundOff !== 0 && (
+          {igst > 0 && (
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+              <span>IGST:</span>
+              <span>₹{igst.toFixed(2)}</span>
+            </Box>
+          )}
+          {roundOff !== 0 && (
             <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
               <span>Round-off:</span>
-              <span>₹{invoice.RoundOff.toFixed(2)}</span>
+              <span>₹{roundOff.toFixed(2)}</span>
             </Box>
           )}
           <Divider sx={{ my: 1 }} />
 
           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, color: '#1F2937' }}>
             <span>GRAND TOTAL:</span>
-            <span>₹{invoice.Amount.toFixed(2)}</span>
+            <span>₹{amount.toFixed(2)}</span>
           </Box>
         </Paper>
 
         {/* WhatsApp Delivery Feedback */}
         {waStatus === 'success' && (
           <Alert severity="success" sx={{ mt: 2 }}>
-            WhatsApp receipt sent successfully to +91{invoice.MobileNumber}!
+            WhatsApp receipt sent successfully to +91{mobileNumber}!
           </Alert>
         )}
         {waStatus === 'error' && (
@@ -176,7 +209,7 @@ export default function InvoiceSuccessDialog({ open, invoice, onClose }) {
             color="success"
             startIcon={isSendingWa ? <CircularProgress size={16} color="inherit" /> : <WhatsAppIcon />}
             onClick={handleShareWhatsApp}
-            disabled={isSendingWa || !invoice.MobileNumber}
+            disabled={isSendingWa || !mobileNumber}
             sx={{ bgcolor: '#25D366', '&:hover': { bgcolor: '#128C7E' } }}
           >
             Share WhatsApp

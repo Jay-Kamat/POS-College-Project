@@ -49,13 +49,14 @@ import {
   WhatsApp as WhatsAppIcon,
   ChevronLeft as ChevronLeftIcon,
   KeyboardArrowDown as ArrowDownIcon,
-  Lock as LockIcon,
   AddCircleOutline as AddIcon,
-  Logout as LogoutIcon
+  Logout as LogoutIcon,
+  Search as SearchIcon
 } from '@mui/icons-material';
 import { setRole, setActiveStore, logout } from '../../store/authSlice';
 import { clearAuth } from '../../_api/apiClient';
 import settingService from '../../_api/settingService';
+import CommandPaletteDialog from '../common/CommandPaletteDialog';
 
 const DRAWER_WIDTH = 250;
 
@@ -77,6 +78,18 @@ export default function MainLayout() {
   const [storeAnchor, setStoreAnchor] = useState(null);
   const [userAnchor, setUserAnchor] = useState(null);
   const [availableStores, setAvailableStores] = useState([]);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const handleGlobalKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen(prev => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => window.removeEventListener('keydown', handleGlobalKeyDown);
+  }, []);
 
   const handleLogout = () => {
     setUserAnchor(null);
@@ -322,6 +335,41 @@ export default function MainLayout() {
           </Box>
 
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
+            {/* Quick Search & Command Palette (Ctrl+K) */}
+            <Tooltip title="Command Palette & Fast Actions (Ctrl+K)">
+              <Button
+                variant="outlined"
+                size="small"
+                onClick={() => setCommandPaletteOpen(true)}
+                startIcon={<SearchIcon sx={{ color: '#64748B', fontSize: 18 }} />}
+                endIcon={<Chip label="Ctrl+K" size="small" sx={{ height: 18, fontSize: 10, fontWeight: 700, bgcolor: '#F1F5F9', color: '#475569' }} />}
+                sx={{
+                  bgcolor: '#F8FAFC',
+                  borderColor: '#CBD5E1',
+                  color: '#475569',
+                  textTransform: 'none',
+                  fontWeight: 600,
+                  fontSize: '0.8rem',
+                  px: 1.5,
+                  py: 0.4,
+                  borderRadius: 2,
+                  display: { xs: 'none', md: 'inline-flex' },
+                  '&:hover': { bgcolor: '#F1F5F9', borderColor: '#3B5BDB', color: '#1E293B' }
+                }}
+              >
+                Quick Actions...
+              </Button>
+            </Tooltip>
+            <Tooltip title="Command Palette (Ctrl+K)">
+              <IconButton
+                size="small"
+                onClick={() => setCommandPaletteOpen(true)}
+                sx={{ color: '#64748B', display: { xs: 'inline-flex', md: 'none' } }}
+              >
+                <SearchIcon />
+              </IconButton>
+            </Tooltip>
+
             {/* OpenWA Gateway Indicator */}
             <Tooltip title="OpenWA Gateway: Paired & Active on :2785">
               <Chip
@@ -643,6 +691,12 @@ export default function MainLayout() {
           </Button>
         </DialogActions>
       </Dialog>
+
+      {/* Global Command Palette (Ctrl+K) */}
+      <CommandPaletteDialog
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+      />
 
       {/* Toast Feedback */}
       <Snackbar
