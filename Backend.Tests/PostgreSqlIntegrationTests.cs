@@ -287,6 +287,197 @@ public class PostgreSqlIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task BucketItem_Reserve_And_Release_Adjusts_Product_Stock()
+    {
+        var testProdId = $"test_prod_{Guid.NewGuid():N}";
+        var product = new Product
+        {
+            Id = testProdId,
+            ProductNumber = $"TP-{DateTime.UtcNow.Ticks % 100000}",
+            Name = "Bucket Reserve Test Item",
+            Cost = 100m,
+            TaxPercent = 5m,
+            StockQuantity = 10m,
+            Unit = "PCS",
+            StoreId = _activeStore.Id
+        };
+        var created = await _db.CreateProductAsync(product);
+        testProdId = created.Id;
+
+        try
+        {
+            // 1. Reserve 3 items into bucket
+            var (reserveSuccess, newStock, _) = await _db.ReserveBucketItemAsync(testProdId, 3m, storeId: _activeStore.Id);
+            Assert.True(reserveSuccess);
+            Assert.Equal(7m, newStock);
+
+            var pAfterReserve = await _db.GetProductByIdAsync(testProdId);
+            Assert.Equal(7m, pAfterReserve?.StockQuantity);
+
+            // 2. Release 1 item back from bucket
+            var (releaseSuccess, stockAfterRelease, _) = await _db.ReleaseBucketItemAsync(testProdId, 1m, storeId: _activeStore.Id);
+            Assert.True(releaseSuccess);
+            Assert.Equal(8m, stockAfterRelease);
+
+            var pAfterRelease = await _db.GetProductByIdAsync(testProdId);
+            Assert.Equal(8m, pAfterRelease?.StockQuantity);
+        }
+        finally
+        {
+            using var conn = _db.CreateConn();
+            await conn.ExecuteAsync("DELETE FROM products WHERE id = @Id", new { Id = testProdId });
+        }
+    }
+
+    [Fact]
+    public async Task Bucket_Hold_And_Discard_Restores_Stock_Correctly()
+    {
+        var testProdId = $"test_prod_{Guid.NewGuid():N}";
+        var product = new Product
+        {
+            Id = testProdId,
+            ProductNumber = $"TP-{DateTime.UtcNow.Ticks % 100000}",
+            Name = "Bucket Discard Revert Item",
+            Cost = 50m,
+            TaxPercent = 5m,
+            StockQuantity = 5m,
+            Unit = "PCS",
+            StoreId = _activeStore.Id
+        };
+        var created = await _db.CreateProductAsync(product);
+        testProdId = created.Id;
+
+        var bucketId = $"bkt_test_{Guid.NewGuid():N}";
+        try
+        {
+            // Reserve 2 items
+            await _db.ReserveBucketItemAsync(testProdId, 2m, storeId: _activeStore.Id);
+
+            var pAfterReserve = await _db.GetProductByIdAsync(testProdId);
+            Assert.Equal(3m, pAfterReserve?.StockQuantity);
+
+            // Save staged bucket
+            var cartData = new
+            {
+                bucketId = bucketId,
+                items = new[]
+                {
+                    new { id = testProdId, productId = testProdId, name = product.Name, quantity = 2m, rate = 50m }
+                }
+            };
+            var cartDataJson = System.Text.Json.JsonSerializer.Serialize(cartData);
+            using var doc = System.Text.Json.JsonDocument.Parse(System.Text.Json.JsonSerializer.Serialize(new
+            {
+                id = bucketId,
+                bucketNumber = "BKT-TEST",
+                customerName = "Test Customer",
+                itemsCount = 1,
+                total = 105m,
+                cartData = System.Text.Json.JsonSerializer.Deserialize<object>(cartDataJson),
+                storeId = _activeStore.Id
+            }));
+
+            await _db.SaveBucketAsync(doc.RootElement, _activeStore.Id);
+
+            // Delete bucket with revertStock = true
+            var deleted = await _db.DeleteBucketAsync(bucketId, revertStock: true, storeId: _activeStore.Id);
+            Assert.True(deleted);
+
+            // Stock must be restored to original 5m!
+            var pRestored = await _db.GetProductByIdAsync(testProdId);
+            Assert.Equal(5m, pRestored?.StockQuantity);
+        }
+        finally
+        {
+            using var conn = _db.CreateConn();
+            await conn.ExecuteAsync("DELETE FROM staged_buckets WHERE id = @BId", new { BId = bucketId });
+            await conn.ExecuteAsync("DELETE FROM products WHERE id = @Id", new { Id = testProdId });
+        }
+    }
+
+    [Fact]
+    public async Task PreDeducted_Checkout_Does_Not_Double_Deduct_Stock()
+    {
+        var testProdId = $"test_prod_{Guid.NewGuid():N}";
+        var testBatchId = $"batch_test_{Guid.NewGuid():N}";
+        var product = new Product
+        {
+            Id = testProdId,
+            ProductNumber = $"TP-{DateTime.UtcNow.Ticks % 100000}",
+            Name = "PreDeducted Checkout Test Item",
+            Cost = 50m,
+            TaxPercent = 5m,
+            StockQuantity = 5m,
+            Unit = "PCS",
+            StoreId = _activeStore.Id
+        };
+        var created = await _db.CreateProductAsync(product);
+        testProdId = created.Id;
+
+        using (var conn = _db.CreateConn())
+        {
+            await conn.ExecuteAsync(@"
+                INSERT INTO stock_batches (id, product_id, store_id, batch_no, expiry_date, qty_received, qty_remaining)
+                VALUES (@Id, @ProdId, @StoreId, 'B-PREDEDUCT', NOW() + INTERVAL '30 days', 5.0, 5.0)",
+                new { Id = testBatchId, ProdId = testProdId, StoreId = _activeStore.Id });
+        }
+
+        string? createdInvId = null;
+        try
+        {
+            // 1. Reserve 2 items into bucket
+            var (reserveSuccess, newStock, _) = await _db.ReserveBucketItemAsync(testProdId, 2m, storeId: _activeStore.Id);
+            Assert.True(reserveSuccess);
+            Assert.Equal(3m, newStock);
+
+            // 2. Perform checkout with IsStockPreDeducted = true
+            var cart = new CartDto
+            {
+                BucketId = "bkt_test_prededuct",
+                BucketNumber = "BKT-PRE",
+                PaymentMode = 0,
+                IsPaymentReceived = true,
+                IsStockPreDeducted = true,
+                Customer = new CartCustomerDto { Name = "Walk-in Customer", State = "Maharashtra" },
+                Items = new List<CartLineItem>
+                {
+                    new CartLineItem
+                    {
+                        Id = testProdId,
+                        ProductId = testProdId,
+                        ProductNumber = product.ProductNumber,
+                        Name = product.Name,
+                        Rate = 50m,
+                        Quantity = 2m,
+                        TaxPercent = 5m
+                    }
+                }
+            };
+
+            var invoice = await _db.CreateInvoiceAsync(cart, _activeStore, "cashier");
+            createdInvId = invoice.Id;
+            Assert.NotNull(invoice);
+
+            // 3. Stock must REMAIN 3m (not 1m)!
+            var finalProduct = await _db.GetProductByIdAsync(testProdId);
+            Assert.Equal(3m, finalProduct?.StockQuantity);
+        }
+        finally
+        {
+            using var conn = _db.CreateConn();
+            if (createdInvId != null)
+            {
+                await conn.ExecuteAsync("DELETE FROM whatsapp_outbox WHERE invoice_id = @InvId; DELETE FROM invoices WHERE id = @InvId;", new { InvId = createdInvId });
+            }
+            await conn.ExecuteAsync(@"
+                DELETE FROM stock_movements WHERE product_id = @ProdId;
+                DELETE FROM stock_batches WHERE product_id = @ProdId;
+                DELETE FROM products WHERE id = @ProdId;",
+                new { ProdId = testProdId });
+        }
+    }
+
     private class CheckoutResult
     {
         public bool Success { get; set; }

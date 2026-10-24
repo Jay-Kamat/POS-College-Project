@@ -56,12 +56,14 @@ import {
   ReceiptLong as ThermalIcon
 } from '@mui/icons-material';
 import { QRCodeSVG } from 'qrcode.react';
+import materialInwardService from '../../../_api/materialInwardService';
 import purchaseOrderService from '../../../_api/purchaseOrderService';
 import vendorService from '../../../_api/vendorService';
 import productService from '../../../_api/productService';
-import materialInwardService from '../../../_api/materialInwardService';
-import { printBarcodeLabels } from '../../../utils/printService';
+import { printBarcodeLabels, printTestLabel } from '../../../utils/printService';
 import { getUnitMeta } from '../../../utils/uomHelper';
+import labelService from '../../../_api/labelService';
+import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../../../utils/labelHelper';
 
 const steps = ['Receipt Mode & Vendor', 'Verify Quantities & Expiry', 'Generate & Print Barcodes'];
 
@@ -99,39 +101,63 @@ export default function MaterialInward() {
 
   // Result state after creation
   const [generatedInward, setGeneratedInward] = useState(null);
+  const [generatedLabels, setGeneratedLabels] = useState([]);
 
   // Docket detail view dialog state
   const [viewDocket, setViewDocket] = useState(null);
+  const [docketLabels, setDocketLabels] = useState([]);
   const [docketViewTab, setDocketViewTab] = useState(0); // 0: SKU Summary, 1: Unit QR Labels
   const [docketUnitFilter, setDocketUnitFilter] = useState('all');
 
   // Filter state for Step 3 unit barcodes preview
   const [selectedUnitFilter, setSelectedUnitFilter] = useState('all');
-  const [thermalSize, setThermalSize] = useState('80mm');
+  const [labelSize, setLabelSize] = useState(DEFAULT_LABEL_SIZE);
 
   // Toast notification
   const [toast, setToast] = useState({ open: false, message: '', severity: 'info' });
 
+  // Fetch persisted labels when opening a docket from history
+  useEffect(() => {
+    if (!viewDocket?.Id) {
+      setDocketLabels([]);
+      return;
+    }
+    let isMounted = true;
+    const fetchLabels = async () => {
+      try {
+        const res = await labelService.getLabels({ grnId: viewDocket.Id, pageSize: 500 });
+        const items = Array.isArray(res?.data) ? res.data : (Array.isArray(res) ? res : []);
+        if (isMounted) setDocketLabels(items);
+      } catch (err) {
+        console.warn('Could not load docket labels:', err);
+      }
+    };
+    fetchLabels();
+    return () => { isMounted = false; };
+  }, [viewDocket?.Id]);
+
   // Memoized Unit Barcodes for Step 3
   const allGeneratedUnits = useMemo(() => {
+    if (generatedLabels.length > 0) return generatedLabels;
     if (!generatedInward || !Array.isArray(generatedInward.Items)) return [];
     return generatedInward.Items.flatMap((itm) => itm.UnitBarcodes || []);
-  }, [generatedInward]);
+  }, [generatedInward, generatedLabels]);
 
   const filteredGeneratedUnits = useMemo(() => {
     if (selectedUnitFilter === 'all') return allGeneratedUnits;
-    return allGeneratedUnits.filter((u) => u.ProductId === selectedUnitFilter);
+    return allGeneratedUnits.filter((u) => (u.ProductId || u.productId) === selectedUnitFilter);
   }, [allGeneratedUnits, selectedUnitFilter]);
 
   // Memoized Unit Barcodes for Docket View Dialog
   const allDocketUnits = useMemo(() => {
+    if (docketLabels.length > 0) return docketLabels;
     if (!viewDocket || !Array.isArray(viewDocket.Items)) return [];
     return viewDocket.Items.flatMap((itm) => itm.UnitBarcodes || []);
-  }, [viewDocket]);
+  }, [viewDocket, docketLabels]);
 
   const filteredDocketUnits = useMemo(() => {
     if (docketUnitFilter === 'all') return allDocketUnits;
-    return allDocketUnits.filter((u) => u.ProductId === docketUnitFilter);
+    return allDocketUnits.filter((u) => (u.ProductId || u.productId) === docketUnitFilter);
   }, [allDocketUnits, docketUnitFilter]);
 
   // Load live data from PostgreSQL API
@@ -165,12 +191,17 @@ export default function MaterialInward() {
   // Only POs with status 'Sent' that have not already been inwarded should be let in
   const availablePurchaseOrders = useMemo(() => {
     return purchaseOrders.filter((po) => {
-      const status = (po.Status || '').trim().toLowerCase();
+      const status = (po.Status || po.status || '').trim().toLowerCase();
       // Only 'Sent' purchase orders can be inwarded
       if (status !== 'sent') return false;
       // Exclude if already inwarded / received in material inward records
+      const poId = po.Id || po.id;
+      const poDoc = po.DocumentNumber || po.documentNumber;
       const alreadyInwarded = inwards.some(
-        (inw) => inw.PurchaseOrderId && (inw.PurchaseOrderId === po.Id || inw.PurchaseOrderId === po.DocumentNumber)
+        (inw) => {
+          const inwPo = inw.PurchaseOrderId || inw.purchaseOrderId;
+          return inwPo && (inwPo === poId || inwPo === poDoc);
+        }
       );
       if (alreadyInwarded) return false;
       return true;
@@ -179,7 +210,7 @@ export default function MaterialInward() {
 
   // If selected PO is no longer available, reset selection
   useEffect(() => {
-    if (activeStep === 0 && selectedPoId && !availablePurchaseOrders.some((p) => p.Id === selectedPoId)) {
+    if (activeStep === 0 && selectedPoId && !availablePurchaseOrders.some((p) => (p.Id || p.id) === selectedPoId)) {
       setSelectedPoId('');
       setInwardItems([]);
     }
@@ -187,14 +218,14 @@ export default function MaterialInward() {
 
   // When PO is selected in wizard
   const handlePoSelect = (poId) => {
-    const po = purchaseOrders.find((p) => p.Id === poId);
+    const po = purchaseOrders.find((p) => (p.Id || p.id) === poId);
     if (!po) return;
 
-    const status = (po.Status || '').trim().toLowerCase();
+    const status = (po.Status || po.status || '').trim().toLowerCase();
     if (status !== 'sent') {
       setToast({
         open: true,
-        message: `PO ${po.DocumentNumber} cannot be selected. Only orders with status "Sent" are allowed (status is "${po.Status || 'Unknown'}").`,
+        message: `PO ${po.DocumentNumber || po.documentNumber || poId} cannot be selected. Only orders with status "Sent" are allowed (status is "${po.Status || po.status || 'Unknown'}").`,
         severity: 'error'
       });
       setSelectedPoId('');
@@ -203,21 +234,31 @@ export default function MaterialInward() {
     }
 
     setSelectedPoId(poId);
-    if (po && po.Items) {
-      setSelectedVendorId(po.VendorId);
+    const items = po.Items || po.items;
+    if (items) {
+      let itemsList = items;
+      if (typeof itemsList === 'string') {
+        try {
+          itemsList = JSON.parse(itemsList);
+        } catch (e) {
+          itemsList = [];
+        }
+      }
+      setSelectedVendorId(po.VendorId || po.vendorId);
       setInwardItems(
-        po.Items.map((item) => {
-          const prod = availableProducts.find((p) => p.Id === item.ProductId || p.ProductNumber === item.ProductId);
-          const shelfDays = prod?.Days || 4;
+        (Array.isArray(itemsList) ? itemsList : []).map((item) => {
+          const itemPid = item.ProductId || item.productId;
+          const prod = availableProducts.find((p) => (p.Id || p.id) === itemPid || (p.ProductNumber || p.productNumber) === itemPid);
+          const shelfDays = prod?.Days || prod?.days || 4;
           return {
-            ProductId: item.ProductId,
-            ProductName: item.ProductName,
-            OrderedQty: Number(item.Quantity || 0),
-            ReceivedQty: Number(item.Quantity || 0),
-            Rate: Number(item.Rate || item.Cost || 0),
-            Unit: item.Unit || prod?.Unit || 'PCS',
+            ProductId: itemPid,
+            ProductName: item.ProductName || item.productName || prod?.Name || prod?.name || 'Product',
+            OrderedQty: Number(item.Quantity || item.quantity || 0),
+            ReceivedQty: Number(item.Quantity || item.quantity || 0),
+            Rate: Number(item.Rate || item.rate || item.Cost || item.cost || 0),
+            Unit: item.Unit || item.unit || prod?.Unit || prod?.unit || 'PCS',
             ExpiryDate: new Date(Date.now() + 86400000 * shelfDays).toISOString().split('T')[0],
-            Barcode: prod?.ProductNumber || `200100${String(Date.now()).slice(-6)}`
+            Barcode: prod?.ProductNumber || prod?.productNumber || item.Barcode || item.barcode || `200100${String(Date.now()).slice(-6)}`
           };
         })
       );
@@ -273,12 +314,12 @@ export default function MaterialInward() {
           return;
         }
 
-        const po = purchaseOrders.find((p) => p.Id === selectedPoId);
-        const status = (po?.Status || '').trim().toLowerCase();
+        const po = purchaseOrders.find((p) => (p.Id || p.id) === selectedPoId);
+        const status = (po?.Status || po?.status || '').trim().toLowerCase();
         if (!po || status !== 'sent') {
           setToast({
             open: true,
-            message: `Selected PO has status "${po?.Status || 'Unknown'}". Only orders with status "Sent" can be inwarded (cancelled & received orders are not allowed).`,
+            message: `Selected PO has status "${po?.Status || po?.status || 'Unknown'}". Only orders with status "Sent" can be inwarded (cancelled & received orders are not allowed).`,
             severity: 'error'
           });
           return;
@@ -320,9 +361,23 @@ export default function MaterialInward() {
           }
         }
 
+        // Fetch persisted serialized label units from PostgreSQL
+        let fetchedLabels = [];
+        try {
+          const lblRes = await labelService.getLabels({ grnId: result.Id || result.id, pageSize: 500 });
+          fetchedLabels = Array.isArray(lblRes?.data) ? lblRes.data : (Array.isArray(lblRes) ? lblRes : []);
+        } catch (lblErr) {
+          console.warn('Could not load labels by GRN ID:', lblErr);
+        }
+
         setGeneratedInward(result);
+        setGeneratedLabels(fetchedLabels);
         setActiveStep(2);
-        setToast({ open: true, message: 'Inward saved and stock updated in PostgreSQL!', severity: 'success' });
+        setToast({
+          open: true,
+          message: `Inward saved! ${fetchedLabels.length} unique QR labels ready for printing.`,
+          severity: 'success'
+        });
         loadData();
       } catch (err) {
         setToast({ open: true, message: 'Inward creation failed: ' + err.message, severity: 'error' });
@@ -336,6 +391,7 @@ export default function MaterialInward() {
     setSelectedVendorId('');
     setInwardItems([]);
     setGeneratedInward(null);
+    setGeneratedLabels([]);
     setSelectedUnitFilter('all');
   };
 
@@ -658,7 +714,7 @@ export default function MaterialInward() {
                               <Tooltip title="Print All QR Stickers (PDF Sheet)">
                                 <IconButton
                                   size="small"
-                                  onClick={() => printBarcodeLabels(items, { layout: 'sheet', storeName: activeStore?.name || 'POS SUPERMARKET' })}
+                                  onClick={() => printBarcodeLabels(items, { layout: 'sheet', storeName: activeStore?.name || 'DailyMart', labelSize })}
                                   sx={{ color: '#10B981', '&:hover': { bgcolor: '#ECFDF5' } }}
                                 >
                                   <PrintIcon sx={{ fontSize: 19 }} />
@@ -667,7 +723,7 @@ export default function MaterialInward() {
                               <Tooltip title="Print Thermal Roll Stickers">
                                 <IconButton
                                   size="small"
-                                  onClick={() => printBarcodeLabels(items, { layout: 'thermal', storeName: activeStore?.name || 'POS SUPERMARKET', paperWidth: thermalSize })}
+                                  onClick={() => printBarcodeLabels(items, { layout: 'thermal', storeName: activeStore?.name || 'DailyMart', labelSize })}
                                   sx={{ color: '#F59F00', '&:hover': { bgcolor: '#FFFBEB' } }}
                                 >
                                   <ThermalIcon sx={{ fontSize: 19 }} />
@@ -766,17 +822,20 @@ export default function MaterialInward() {
                         label="Select Purchase Order *"
                         onChange={(e) => handlePoSelect(e.target.value)}
                       >
-                        {availablePurchaseOrders.map((po) => (
-                          <MenuItem key={po.Id} value={po.Id}>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-                              <span><strong>{po.DocumentNumber}</strong> &mdash; {po.VendorName}</span>
-                              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
-                                <Chip label={po.Status || 'Sent'} size="small" sx={{ fontSize: 11, height: 20 }} />
-                                <Typography variant="caption" sx={{ fontWeight: 700 }}>₹{Number(po.TotalAmount || 0).toFixed(2)}</Typography>
+                        {availablePurchaseOrders.map((po) => {
+                          const poKey = po.Id || po.id;
+                          return (
+                            <MenuItem key={poKey} value={poKey}>
+                              <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+                                <span><strong>{po.DocumentNumber || po.documentNumber}</strong> &mdash; {po.VendorName || po.vendorName}</span>
+                                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                                  <Chip label={po.Status || po.status || 'Sent'} size="small" sx={{ fontSize: 11, height: 20 }} />
+                                  <Typography variant="caption" sx={{ fontWeight: 700 }}>₹{Number(po.TotalAmount || po.totalAmount || 0).toFixed(2)}</Typography>
+                                </Box>
                               </Box>
-                            </Box>
-                          </MenuItem>
-                        ))}
+                            </MenuItem>
+                          );
+                        })}
                       </Select>
                       <Typography variant="caption" sx={{ color: '#64748B', mt: 0.8, display: 'block' }}>
                         Showing {availablePurchaseOrders.length} purchase order{availablePurchaseOrders.length > 1 ? 's' : ''} with status 'Sent'. Only 'Sent' orders can be inwarded (cancelled & received POs are hidden).
@@ -1001,40 +1060,42 @@ export default function MaterialInward() {
                         </Typography>
                       </Box>
                     </Box>
-                    <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                    <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <FormControl size="small" sx={{ minWidth: 180 }}>
+                        <InputLabel id="label-size-select">Label Sticker Size</InputLabel>
+                        <Select
+                          labelId="label-size-select"
+                          value={labelSize}
+                          label="Label Sticker Size"
+                          onChange={(e) => setLabelSize(e.target.value)}
+                          sx={{ height: 40, bgcolor: '#FFFFFF', borderRadius: 2, fontWeight: 700, fontSize: 13 }}
+                        >
+                          {Object.entries(LABEL_SIZES).map(([key, opt]) => (
+                            <MenuItem key={key} value={key} sx={{ fontSize: 13, fontWeight: 600 }}>
+                              {opt.name}
+                            </MenuItem>
+                          ))}
+                        </Select>
+                      </FormControl>
                       <Button
                         variant="contained"
-                        startIcon={<PrintIcon />}
-                        onClick={() => printBarcodeLabels(allGeneratedUnits, { layout: 'sheet', storeName: activeStore?.name || 'POS SUPERMARKET' })}
+                        startIcon={<ThermalIcon />}
+                        onClick={() => printBarcodeLabels(filteredGeneratedUnits, { layout: 'thermal', storeName: activeStore?.name || 'DailyMart', labelSize })}
                         sx={{
                           bgcolor: '#059669',
                           '&:hover': { bgcolor: '#047857' },
                           fontWeight: 700,
-                          px: 2.5,
+                          px: 2.2,
                           borderRadius: 2,
-                          boxShadow: '0 4px 12px rgba(5, 150, 105, 0.3)'
+                          boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)'
                         }}
                       >
-                        Print All ({allGeneratedUnits.length}) in One PDF
+                        Print Thermal Roll
                       </Button>
-                      <FormControl size="small" sx={{ minWidth: 160 }}>
-                        <InputLabel id="thermal-size-label">Thermal Roll Size</InputLabel>
-                        <Select
-                          labelId="thermal-size-label"
-                          value={thermalSize}
-                          label="Thermal Roll Size"
-                          onChange={(e) => setThermalSize(e.target.value)}
-                          sx={{ height: 40, bgcolor: '#FFFFFF', borderRadius: 2, fontWeight: 700, fontSize: 13 }}
-                        >
-                          <MenuItem value="80mm">80mm Roll (Large - Standard POS)</MenuItem>
-                          <MenuItem value="58mm">58mm Roll (Medium - Compact)</MenuItem>
-                          <MenuItem value="50mm">50mm Roll (Compact Sticker)</MenuItem>
-                        </Select>
-                      </FormControl>
                       <Button
                         variant="outlined"
-                        startIcon={<ThermalIcon />}
-                        onClick={() => printBarcodeLabels(allGeneratedUnits, { layout: 'thermal', storeName: activeStore?.name || 'POS SUPERMARKET', paperWidth: thermalSize })}
+                        startIcon={<PrintIcon />}
+                        onClick={() => printBarcodeLabels(filteredGeneratedUnits, { layout: 'sheet', storeName: activeStore?.name || 'DailyMart', labelSize })}
                         sx={{
                           borderColor: '#059669',
                           color: '#059669',
@@ -1043,7 +1104,20 @@ export default function MaterialInward() {
                           '&:hover': { bgcolor: '#F0FDF4', borderColor: '#047857' }
                         }}
                       >
-                        Thermal Roll ({thermalSize})
+                        Print A4 Sheet (PDF)
+                      </Button>
+                      <Button
+                        variant="text"
+                        onClick={() => printTestLabel({ layout: 'thermal', storeName: activeStore?.name || 'DailyMart', labelSize })}
+                        sx={{
+                          color: '#64748B',
+                          fontWeight: 600,
+                          fontSize: 12,
+                          textTransform: 'none',
+                          '&:hover': { color: '#0F172A', bgcolor: '#F1F5F9' }
+                        }}
+                      >
+                        Test Alignment
                       </Button>
                     </Box>
                   </Box>
@@ -1118,7 +1192,7 @@ export default function MaterialInward() {
                           {/* QR Code Scannable */}
                           <Box sx={{ my: 1, display: 'flex', justifyContent: 'center', p: 1, bgcolor: '#F8FAFC', borderRadius: 2 }}>
                             <QRCodeSVG
-                              value={unit.QrPayload || unit.Serial}
+                              value={unit.Code || unit.Serial || unit.Barcode || 'QR'}
                               size={110}
                               level="M"
                               includeMargin
@@ -1126,21 +1200,21 @@ export default function MaterialInward() {
                           </Box>
 
                           <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 800, letterSpacing: 1.5, color: '#0F172A', textAlign: 'center', mt: 0.5 }}>
-                            {unit.Serial}
+                            {unit.Code || unit.Serial}
                           </Typography>
                         </Box>
 
                         <Box sx={{ mt: 1.5, pt: 1, borderTop: '1px dashed #CBD5E1' }}>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#475569', fontWeight: 600, mb: 1 }}>
-                            <span>Exp: <strong style={{ color: '#D97706' }}>{unit.ExpiryDate || 'N/A'}</strong></span>
-                            <span>MRP: <strong style={{ color: '#0F172A' }}>₹{unit.Mrp ? Number(unit.Mrp).toFixed(2) : (Number(unit.Rate || 0) * 1.3).toFixed(2)}</strong></span>
+                            <span>Exp: <strong style={{ color: '#D97706' }}>{unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'N/A'}</strong></span>
+                            <span>MRP: <strong style={{ color: '#0F172A' }}>₹{Number(unit.Mrp || 0).toFixed(2)}</strong></span>
                           </Box>
                           <Button
                             fullWidth
                             size="small"
                             variant="outlined"
                             startIcon={<ThermalIcon sx={{ fontSize: 14 }} />}
-                            onClick={() => printBarcodeLabels([unit], { layout: 'thermal', storeName: activeStore?.name || 'POS SUPERMARKET', paperWidth: thermalSize })}
+                            onClick={() => printBarcodeLabels([unit], { layout: 'thermal', storeName: activeStore?.name || 'DailyMart', labelSize })}
                             sx={{
                               textTransform: 'none',
                               fontSize: 11,
@@ -1151,7 +1225,7 @@ export default function MaterialInward() {
                               '&:hover': { borderColor: '#10B981', color: '#10B981', bgcolor: '#F0FDF4' }
                             }}
                           >
-                            Print Single Sticker ({thermalSize})
+                            Print Single Sticker
                           </Button>
                         </Box>
                       </Card>
@@ -1331,20 +1405,20 @@ export default function MaterialInward() {
                       <Grid item xs={12} sm={6} md={4} key={unit.Serial || idx}>
                         <Card sx={{ p: 1.5, border: '1px solid #E2E8F0', borderRadius: 2, textAlign: 'center' }}>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-                            <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B' }}>POS SUPERMARKET</Typography>
-                            <Chip label={`Pkt ${unit.UnitIndex}/${unit.TotalUnits}`} size="small" sx={{ height: 18, fontSize: 9.5, fontWeight: 800 }} />
+                            <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B' }}>DailyMart</Typography>
+                            <Chip label={unit.TotalUnits ? `Pkt ${unit.UnitIndex || 1}/${unit.TotalUnits}` : 'Unit 1'} size="small" sx={{ height: 18, fontSize: 9.5, fontWeight: 800 }} />
                           </Box>
                           <Typography variant="body2" sx={{ fontWeight: 700, noWrap: true, mb: 1 }}>{unit.ProductName}</Typography>
                           <Box sx={{ display: 'flex', justifyContent: 'center', my: 1 }}>
-                            <QRCodeSVG value={unit.QrPayload || unit.Serial} size={90} level="M" />
+                            <QRCodeSVG value={unit.Code || unit.QrPayload || unit.Serial || 'QR'} size={90} level="M" />
                           </Box>
                           <Typography variant="caption" sx={{ fontFamily: 'monospace', fontWeight: 800, display: 'block' }}>
-                            {unit.Serial}
+                            {unit.Code || unit.Serial}
                           </Typography>
                           <Divider sx={{ my: 1 }} />
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#475569' }}>
-                            <span>Exp: {unit.ExpiryDate}</span>
-                            <span>MRP: ₹{unit.Mrp ? Number(unit.Mrp).toFixed(2) : (Number(unit.Rate || 0) * 1.3).toFixed(2)}</span>
+                            <span>Exp: {unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'N/A'}</span>
+                            <span>MRP: ₹{Number(unit.Mrp || 0).toFixed(2)}</span>
                           </Box>
                         </Card>
                       </Grid>
@@ -1355,31 +1429,59 @@ export default function MaterialInward() {
             </Box>
           )}
         </DialogContent>
-        <DialogActions sx={{ p: 2 }}>
-          <Button onClick={() => setViewDocket(null)} sx={{ color: '#64748B' }}>
-            Close
-          </Button>
-          <Button
-            variant="outlined"
-            startIcon={<ThermalIcon />}
-            onClick={() => {
-              if (allDocketUnits.length > 0) printBarcodeLabels(allDocketUnits, { layout: 'thermal', storeName: activeStore?.name || 'POS SUPERMARKET', paperWidth: thermalSize });
-            }}
-            sx={{ fontWeight: 700, borderRadius: 2 }}
-          >
-            Thermal Roll ({thermalSize})
-          </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<PrintIcon />}
-            onClick={() => {
-              if (allDocketUnits.length > 0) printBarcodeLabels(allDocketUnits, { layout: 'sheet', storeName: activeStore?.name || 'POS SUPERMARKET' });
-            }}
-            sx={{ fontWeight: 700, px: 3, borderRadius: 2, bgcolor: '#10B981', '&:hover': { bgcolor: '#059669' } }}
-          >
-            Print All ({allDocketUnits.length}) in One PDF
-          </Button>
+        <DialogActions sx={{ p: 2, display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}>
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <FormControl size="small" sx={{ minWidth: 160 }}>
+              <InputLabel id="docket-label-size">Sticker Size</InputLabel>
+              <Select
+                labelId="docket-label-size"
+                value={labelSize}
+                label="Sticker Size"
+                onChange={(e) => setLabelSize(e.target.value)}
+                sx={{ height: 38, fontSize: 12.5, fontWeight: 700 }}
+              >
+                {Object.entries(LABEL_SIZES).map(([key, opt]) => (
+                  <MenuItem key={key} value={key} sx={{ fontSize: 12.5 }}>
+                    {opt.name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+            <Button
+              size="small"
+              variant="text"
+              onClick={() => printTestLabel({ layout: 'thermal', storeName: activeStore?.name || 'DailyMart', labelSize })}
+              sx={{ textTransform: 'none', fontSize: 12, color: '#64748B' }}
+            >
+              Test Alignment
+            </Button>
+          </Box>
+          <Box sx={{ display: 'flex', gap: 1 }}>
+            <Button onClick={() => setViewDocket(null)} sx={{ color: '#64748B' }}>
+              Close
+            </Button>
+            <Button
+              variant="outlined"
+              startIcon={<ThermalIcon />}
+              onClick={() => {
+                if (allDocketUnits.length > 0) printBarcodeLabels(allDocketUnits, { layout: 'thermal', storeName: activeStore?.name || 'DailyMart', labelSize });
+              }}
+              sx={{ fontWeight: 700, borderRadius: 2 }}
+            >
+              Print Thermal Stickers ({allDocketUnits.length})
+            </Button>
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<PrintIcon />}
+              onClick={() => {
+                if (allDocketUnits.length > 0) printBarcodeLabels(allDocketUnits, { layout: 'sheet', storeName: activeStore?.name || 'DailyMart', labelSize });
+              }}
+              sx={{ fontWeight: 700, px: 2.5, borderRadius: 2, bgcolor: '#10B981', '&:hover': { bgcolor: '#059669' } }}
+            >
+              Print A4 Sheet
+            </Button>
+          </Box>
         </DialogActions>
       </Dialog>
 

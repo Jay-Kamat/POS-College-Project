@@ -41,6 +41,8 @@ public class Product
     public string ProductNumber { get; set; } = "";
     public string Name { get; set; } = "";
     public decimal Cost { get; set; }
+    public decimal? Mrp { get; set; }
+    public string? Barcode { get; set; }
     public string Ingredients { get; set; } = "";
     public string Notes { get; set; } = "";
     public bool IsExpDate { get; set; }
@@ -122,6 +124,10 @@ public class Store
     public string InvoicePrefix { get; set; } = "INV";
     public string ReceiptFooterText { get; set; } = "";
     public string PaperSize { get; set; } = "80mm";
+    public string LabelSize { get; set; } = "50x30";
+    public string LabelBrandName { get; set; } = "DailyMart";
+    public int LabelPrinterOffsetX { get; set; } = 0;
+    public int LabelPrinterOffsetY { get; set; } = 0;
     public bool EnableWhatsAppReceipt { get; set; } = true;
     public int RecordStatus { get; set; }
 }
@@ -140,6 +146,8 @@ public class InvoiceItem
     public decimal Sgst { get; set; }
     public decimal Igst { get; set; }
     public decimal Total { get; set; }
+    public string? LabelUnitId { get; set; }
+    public string? LabelCode { get; set; }
 }
 
 public class Invoice
@@ -192,6 +200,8 @@ public class CartLineItem
     public decimal Quantity { get; set; } = 1;
     public string? Unit { get; set; } = "PCS";
     public decimal? TaxPercent { get; set; }
+    public string? LabelUnitId { get; set; }
+    public string? LabelCode { get; set; }
 }
 
 public class CartCustomerDto
@@ -218,6 +228,20 @@ public class CartDto
     public int PaymentMode { get; set; }
     public bool IsPaymentReceived { get; set; }
     public bool SendWhatsApp { get; set; }
+    public bool IsStockPreDeducted { get; set; } = false;
+}
+
+public class BucketItemAdjustRequest
+{
+    public string? ProductId { get; set; }
+    public decimal Quantity { get; set; } = 1m;
+    public string? LabelUnitId { get; set; }
+    public string? LabelCode { get; set; }
+}
+
+public class BucketReleaseCartRequest
+{
+    public List<CartLineItem> Items { get; set; } = new();
 }
 
 public class CreateInvoiceRequest
@@ -420,6 +444,54 @@ public class RefreshTokenRecord
     public DateTime? RevokedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? CreatedByIp { get; set; }
+}
+
+public class LabelUnit
+{
+    public string Id { get; set; } = "";
+    public string StoreId { get; set; } = "";
+    public string ProductId { get; set; } = "";
+    public string? BatchId { get; set; }
+    public string? GrnId { get; set; }
+    public string Code { get; set; } = "";
+    public string Status { get; set; } = "InStock";
+    public string? SoldInvoiceId { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class StockBatchDto
+{
+    public string Id { get; set; } = "";
+    public string ProductId { get; set; } = "";
+    public string StoreId { get; set; } = "";
+    public string? GrnId { get; set; }
+    public string BatchNo { get; set; } = "";
+    public DateTime ExpiryDate { get; set; }
+    public decimal QtyReceived { get; set; }
+    public decimal QtyRemaining { get; set; }
+    public decimal CostPrice { get; set; }
+    public DateTime CreatedAt { get; set; }
+}
+
+public class LabelDetailDto
+{
+    public string LabelId { get; set; } = "";
+    public string StoreId { get; set; } = "";
+    public string Code { get; set; } = "";
+    public string Status { get; set; } = "InStock";
+    public string? SoldInvoiceId { get; set; }
+    public Product Product { get; set; } = new();
+    public StockBatchDto? Batch { get; set; }
+    public string? ExpiryDate { get; set; }
+    public string? PackedDate { get; set; }
+}
+
+public class WaAuthStateRecord
+{
+    public string SessionName { get; set; } = "";
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "{}";
+    public DateTime UpdatedAt { get; set; }
 }
 
 // =============================================================================
