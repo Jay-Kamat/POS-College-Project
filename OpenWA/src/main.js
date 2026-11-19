@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import QRCode from 'qrcode';
@@ -6,11 +7,14 @@ import fs from 'fs';
 import { fileURLToPath } from 'url';
 import pino from 'pino';
 import qrcodeTerminal from 'qrcode-terminal';
+import { createPgPool, usePostgresAuthState, clearPostgresAuthState } from './pgAuthState.js';
 
 // Baileys imports
 let makeWASocket, DisconnectReason, useMultiFileAuthState, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore;
+let baileysModule = null;
 try {
   const baileys = await import('@whiskeysockets/baileys');
+  baileysModule = baileys;
   makeWASocket = baileys.makeWASocket || baileys.default?.makeWASocket || baileys.default;
   DisconnectReason = baileys.DisconnectReason || baileys.default?.DisconnectReason;
   useMultiFileAuthState = baileys.useMultiFileAuthState || baileys.default?.useMultiFileAuthState;
@@ -23,14 +27,70 @@ try {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const AUTH_DIR = path.resolve(__dirname, '..', 'auth_info_baileys');
+const AUTH_DIR = process.env.AUTH_DIR
+  ? path.resolve(process.env.AUTH_DIR)
+  : path.resolve(__dirname, '..', 'auth_info_baileys');
 
-if (!fs.existsSync(AUTH_DIR)) {
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const SESSION_NAME = process.env.WHATSAPP_SESSION_NAME || 'daily_mart_pos';
+
+// Auth store: 'postgres' keeps the WhatsApp session in the wa_auth_state table (survives container restarts);
+// 'file' keeps it in auth_info_baileys/ on local disk. Defaults to postgres whenever DATABASE_URL is set.
+const AUTH_STORE = (process.env.WA_AUTH_STORE || (process.env.DATABASE_URL ? 'postgres' : 'file')).toLowerCase();
+let pgPool = null;
+if (AUTH_STORE === 'postgres') {
+  if (!process.env.DATABASE_URL) {
+    console.error('[OpenWA] WA_AUTH_STORE=postgres requires DATABASE_URL.');
+    process.exit(1);
+  }
+  try {
+    pgPool = await createPgPool(process.env.DATABASE_URL);
+    console.log(`[OpenWA] Auth store: PostgreSQL (wa_auth_state, session "${SESSION_NAME}")`);
+  } catch (err) {
+    console.error('[OpenWA] Could not open PostgreSQL auth store:', err.message);
+    process.exit(1);
+  }
+} else {
+  if (!fs.existsSync(AUTH_DIR)) {
+    fs.mkdirSync(AUTH_DIR, { recursive: true });
+  }
+  console.log(`[OpenWA] Auth store: local disk (${AUTH_DIR})`);
+}
+
+async function loadAuthState() {
+  return pgPool
+    ? usePostgresAuthState(pgPool, SESSION_NAME, baileysModule)
+    : useMultiFileAuthState(AUTH_DIR);
+}
+
+async function clearAuthState() {
+  if (pgPool) {
+    await clearPostgresAuthState(pgPool, SESSION_NAME);
+    return;
+  }
+  fs.rmSync(AUTH_DIR, { recursive: true, force: true });
   fs.mkdirSync(AUTH_DIR, { recursive: true });
+}
+
+// API key: mandatory in production; a fixed local-only key is used in development
+const DEV_API_KEY = 'dailymart_openwa_secret_token_2026';
+const API_SECRET = process.env.OPENWA_API_KEY || process.env.API_SECRET || (IS_PRODUCTION ? null : DEV_API_KEY);
+if (!API_SECRET) {
+  console.error('[OpenWA] OPENWA_API_KEY must be set in production.');
+  process.exit(1);
+}
+if (API_SECRET === DEV_API_KEY) {
+  if (IS_PRODUCTION) {
+    console.error('[OpenWA] The public development API key cannot be used in production.');
+    process.exit(1);
+  }
+  console.warn('[OpenWA] Using the development API key. Set OPENWA_API_KEY for any shared or hosted deployment.');
 }
 
 const API_PORT = process.env.PORT || 2785;
 const DASHBOARD_PORT = process.env.DASHBOARD_PORT || 2886;
+// The pairing dashboard has no login, so it only listens on this machine unless explicitly overridden
+const DASHBOARD_HOST = process.env.DASHBOARD_HOST || '127.0.0.1';
 
 let sock = null;
 let currentRawQr = null;
@@ -73,7 +133,7 @@ async function startWhatsAppSocket() {
   }
 
   try {
-    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    const { state, saveCreds } = await loadAuthState();
     
     // Fetch WhatsApp Web protocol version
     let versionInfo = [2, 3000, 1043857760];
@@ -143,11 +203,12 @@ async function startWhatsAppSocket() {
         sessionState.isConnected = false;
 
         if (isLoggedOut) {
-          console.log('[OpenWA] Session logged out by device. Wiping auth credentials directory...');
+          console.log('[OpenWA] Session logged out by device. Wiping stored auth credentials...');
           try {
-            fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-            fs.mkdirSync(AUTH_DIR, { recursive: true });
-          } catch (e) {}
+            await clearAuthState();
+          } catch (e) {
+            console.error('[OpenWA] Failed to clear auth state:', e.message);
+          }
           currentRawQr = null;
           currentQrDataUrl = null;
           sessionState.pairedNumber = null;
@@ -205,8 +266,6 @@ const apiApp = express();
 apiApp.use(cors());
 apiApp.use(express.json());
 
-const API_SECRET = process.env.OPENWA_API_KEY || 'dailymart_openwa_secret_token_2026';
-
 // Health checks
 apiApp.get(['/health', '/api/v1/health'], (req, res) => {
   res.json({
@@ -217,18 +276,22 @@ apiApp.get(['/health', '/api/v1/health'], (req, res) => {
   });
 });
 
-// Optional API secret validation (checks when provided or configured)
+// Every route except health requires the shared API key (sent by the POS backend)
 apiApp.use((req, res, next) => {
   if (req.path === '/health' || req.path === '/api/v1/health') return next();
   const incomingKey = req.headers['x-api-key'] || req.headers['authorization']?.replace('Bearer ', '');
-  if (incomingKey && incomingKey !== API_SECRET) {
-    return res.status(401).json({ status: 'error', message: 'Unauthorized: Invalid OpenWA API key.' });
+  if (incomingKey !== API_SECRET) {
+    return res.status(401).json({ status: 'error', message: 'Unauthorized: Missing or invalid OpenWA API key.' });
   }
   next();
 });
 
+// Session routes are shared by the key-protected API and the local pairing dashboard
+const sessionRouter = express.Router();
+apiApp.use('/api/v1', sessionRouter);
+
 // Session Status endpoint
-apiApp.get('/api/v1/session/status', async (req, res) => {
+sessionRouter.get('/session/status', async (req, res) => {
   res.json({
     status: 'success',
     ...sessionState,
@@ -240,7 +303,7 @@ apiApp.get('/api/v1/session/status', async (req, res) => {
 });
 
 // QR Code endpoint
-apiApp.get('/api/v1/session/qr', async (req, res) => {
+sessionRouter.get('/session/qr', async (req, res) => {
   res.json({
     status: 'success',
     qrDataUrl: currentQrDataUrl,
@@ -253,7 +316,7 @@ apiApp.get('/api/v1/session/qr', async (req, res) => {
 });
 
 // 8-Digit Phone Pairing Code endpoint (Link with phone number instead)
-apiApp.post('/api/v1/session/request-code', async (req, res) => {
+sessionRouter.post('/session/request-code', async (req, res) => {
   const { phoneNumber } = req.body;
   if (!phoneNumber) {
     return res.status(400).json({ status: 'error', message: 'Phone number is required.' });
@@ -300,7 +363,7 @@ apiApp.post('/api/v1/session/request-code', async (req, res) => {
 });
 
 // Refresh / Regenerate QR endpoint
-apiApp.post('/api/v1/session/refresh-qr', async (req, res) => {
+sessionRouter.post('/session/refresh-qr', async (req, res) => {
   try {
     if (!sessionState.phoneConnected) {
       currentRawQr = null;
@@ -319,7 +382,7 @@ apiApp.post('/api/v1/session/refresh-qr', async (req, res) => {
 });
 
 // Complete Session Reset endpoint
-apiApp.post('/api/v1/session/reset', async (req, res) => {
+sessionRouter.post('/session/reset', async (req, res) => {
   try {
     console.log('[OpenWA] Session reset requested. Clearing all auth keys...');
     if (sock) {
@@ -336,10 +399,7 @@ apiApp.post('/api/v1/session/reset', async (req, res) => {
     currentRawQr = null;
     currentQrDataUrl = null;
 
-    try {
-      fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-      fs.mkdirSync(AUTH_DIR, { recursive: true });
-    } catch (e) {}
+    await clearAuthState();
 
     setTimeout(() => {
       isStarting = false;
@@ -406,7 +466,15 @@ apiApp.listen(API_PORT, () => {
 // 2. Real-time Live Pairing Dashboard on Port 2886
 // ----------------------------------------------------
 const dashApp = express();
-dashApp.use(cors());
+dashApp.use(express.json());
+// Same-origin API for the dashboard page. The custom header forces a CORS preflight (which this
+// server never approves), so other websites cannot drive these endpoints from a visitor's browser.
+dashApp.use('/api/v1', (req, res, next) => {
+  if (req.method !== 'GET' && req.headers['x-requested-with'] !== 'openwa-dashboard') {
+    return res.status(403).json({ status: 'error', message: 'Forbidden.' });
+  }
+  next();
+}, sessionRouter);
 
 dashApp.get('/', async (req, res) => {
   res.send(`
@@ -546,7 +614,7 @@ dashApp.get('/', async (req, res) => {
 
         async function pollStatus() {
           try {
-            const res = await fetch('http://localhost:${API_PORT}/api/v1/session/status');
+            const res = await fetch('/api/v1/session/status');
             const data = await res.json();
             
             const statusEl = document.getElementById('status');
@@ -602,9 +670,9 @@ dashApp.get('/', async (req, res) => {
           codeBox.innerText = 'REQUESTING...';
 
           try {
-            const res = await fetch('http://localhost:${API_PORT}/api/v1/session/request-code', {
+            const res = await fetch('/api/v1/session/request-code', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'openwa-dashboard' },
               body: JSON.stringify({ phoneNumber: num })
             });
             const data = await res.json();
@@ -623,7 +691,7 @@ dashApp.get('/', async (req, res) => {
 
         async function refreshQR() {
           try {
-            await fetch('http://localhost:${API_PORT}/api/v1/session/refresh-qr', { method: 'POST' });
+            await fetch('/api/v1/session/refresh-qr', { method: 'POST', headers: { 'X-Requested-With': 'openwa-dashboard' } });
             pollStatus();
           } catch (e) {
             alert('Refresh failed: ' + e.message);
@@ -633,7 +701,7 @@ dashApp.get('/', async (req, res) => {
         async function resetSession() {
           if (!confirm('Are you sure you want to reset and generate a fresh session?')) return;
           try {
-            await fetch('http://localhost:${API_PORT}/api/v1/session/reset', { method: 'POST' });
+            await fetch('/api/v1/session/reset', { method: 'POST', headers: { 'X-Requested-With': 'openwa-dashboard' } });
             alert('Session reset initiated. Regenerating credentials...');
             pollStatus();
           } catch (e) {
@@ -649,6 +717,6 @@ dashApp.get('/', async (req, res) => {
   `);
 });
 
-dashApp.listen(DASHBOARD_PORT, () => {
-  console.log(`[OpenWA] WhatsApp Pairing Dashboard running on http://localhost:${DASHBOARD_PORT}`);
+dashApp.listen(DASHBOARD_PORT, DASHBOARD_HOST, () => {
+  console.log(`[OpenWA] WhatsApp Pairing Dashboard running on http://${DASHBOARD_HOST}:${DASHBOARD_PORT}`);
 });

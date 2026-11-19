@@ -38,7 +38,9 @@ public class WhatsAppController : ControllerBase
     }
 
     private string GetOpenWaUrl() => _config["OpenWA:Url"] ?? "http://localhost:2785/api/v1";
-    private string GetApiKey() => _config["OpenWA:ApiSecret"] ?? _config["OpenWA:ApiKey"] ?? "dailymart_openwa_secret_token_2026";
+    // Validated at startup (StartupSecrets) whenever OpenWA is enabled
+    private string GetApiKey() =>
+        string.IsNullOrWhiteSpace(_config["OpenWA:ApiSecret"]) ? _config["OpenWA:ApiKey"] ?? string.Empty : _config["OpenWA:ApiSecret"]!;
     private bool IsWhatsAppEnabled() => _config.GetValue<bool>("OpenWA:Enabled", true);
 
     private HttpClient CreateClient()

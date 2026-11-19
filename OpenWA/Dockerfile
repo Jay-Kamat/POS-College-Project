@@ -15,7 +15,8 @@ ENV PORT=2785
 ENV NODE_ENV=production
 EXPOSE 2785
 
-# Persist multi-device WhatsApp auth keys across container restarts
+# File-mode session storage. On hosts without persistent disks set DATABASE_URL
+# so the session is kept in PostgreSQL (wa_auth_state) instead.
 VOLUME ["/app/auth_info_baileys"]
 
 CMD ["node", "src/main.js"]

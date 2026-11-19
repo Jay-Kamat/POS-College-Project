@@ -100,3 +100,14 @@ Any structural, database schema, security rule, or dependency alteration to the 
   - Schema creation, indexing, and seed data managed directly via SQL scripts in `Backend/postgres.js`.
   - Zero Prisma dependencies or binaries required.
   - Full compatibility with React frontend (`POSUI`) via REST API on Port 5000.
+
+---
+
+### CR-008: `pg` driver in OpenWA for PostgreSQL-backed WhatsApp sessions
+- **Date Proposed:** 2026-11-19
+- **Status:** **Approved & Implemented** (approved by user 2026-11-19; `pg@8.23.1` installed)
+- **Reason & Context:** On hosts with ephemeral disks (Render free tier), a restart wipes `OpenWA/auth_info_baileys/` and the store has to re-pair WhatsApp. `OpenWA/src/pgAuthState.js` stores the Baileys session in the existing `wa_auth_state` table instead. This needs the official PostgreSQL driver `pg` (8.23.1) in `OpenWA`.
+- **Technical Scope & Impact:**
+  - Used only when `WA_AUTH_STORE=postgres` (the default whenever `DATABASE_URL` is set). Local runs with no `DATABASE_URL` keep using the disk store and do not need `pg`.
+  - `pg` is loaded on demand. If it is missing in Postgres mode, OpenWA exits at startup with a message that points here.
+  - Verified against local `pos_billing_db`: creds and keys round-trip with Buffers intact, app-state keys decode as protobuf, deletes and session clear work, and the gateway starts in Postgres mode and emits a QR code.

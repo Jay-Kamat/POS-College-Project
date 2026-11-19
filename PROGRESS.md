@@ -291,5 +291,13 @@ All 12 modules requested by the user have been systematically audited, enhanced,
   - `npm run build`: Vite production build passed in 28.57s (0 errors).
   - `dotnet test`: 35/35 .NET tests passing (0 failures).
 
-### Phase 5: Free-Tier Cloud Deployment (READY TO BEGIN)
+### Phase 5: Production Hardening & Free-Tier Deployment (COMPLETE, 2026-11-19)
 - Target: Frontend on Vercel, backend on Render, database on Supabase pooler, PostgreSQL-backed WhatsApp Baileys session storage.
+- **Secrets:** No hard-coded fallbacks. `StartupSecrets` refuses to start without `Jwt:Key` and the OpenWA key, and rejects placeholder or public values outside Development. Verified live: Production with no key exits, and Production with the placeholder key exits.
+- **OpenWA:** Mandatory API key on all non-health routes (verified 401 with no key or a wrong key, 200 with the right key). Localhost-only pairing dashboard with a CSRF guard. `wa_auth_state` session store via `WA_AUTH_STORE=postgres`.
+- **Rate limiting:** Per-client login limit (verified 429 on the 11th attempt per minute) plus a global per-user/IP limit.
+- **Deployment:** `render.yaml`, `POSUI/vercel.json`, fixed `docker-compose.yml` OpenWA URL and secrets.
+- **Run script:** `run-all.ps1` pre-flight checks.
+- **Validation:** `dotnet test` 48/48 passing, `npm test` 20/20 passing, live backend login/products/WhatsApp-status checks passing.
+- **CR-008:** `pg@8.23.1` installed in OpenWA. The PostgreSQL session store was round-trip tested against `pos_billing_db`, and the gateway was started in Postgres mode.
+- **Pending:** a real phone pairing in Postgres mode followed by a restart (needs a phone). The Render/Vercel/Supabase accounts still need to be created and linked.
