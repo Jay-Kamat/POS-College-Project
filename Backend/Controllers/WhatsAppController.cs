@@ -227,6 +227,7 @@ public class WhatsAppController : ControllerBase
                 return Ok(new
                 {
                     status = "success",
+                    success = true,
                     message = "Digital tax invoice receipt sent successfully via OpenWA Gateway",
                     recipient,
                     messageId = msgId
@@ -252,6 +253,7 @@ public class WhatsAppController : ControllerBase
         return Ok(new
         {
             status = "queued",
+            success = true,
             message = "Digital tax invoice receipt queued in Outbox for automatic retry",
             recipient,
             messageId = $"wamid.queued_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"

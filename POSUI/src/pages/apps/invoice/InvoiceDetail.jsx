@@ -123,10 +123,11 @@ export default function InvoiceDetail() {
   const handleSendWhatsApp = async () => {
     setToast({ open: true, message: `Sending receipt to ${invoice.MobileNumber || invoice.mobile_number}...`, severity: 'info' });
     const res = await whatsappService.sendInvoiceReceipt(invoice);
-    if (res.success) {
+    const isOk = res && (res.success === true || res.status === 'success' || res.status === 'queued');
+    if (isOk) {
       setToast({ open: true, message: 'WhatsApp receipt sent successfully!', severity: 'success' });
     } else {
-      setToast({ open: true, message: res.error || 'Failed to dispatch WhatsApp message.', severity: 'warning' });
+      setToast({ open: true, message: res?.error || res?.reason || 'Failed to dispatch WhatsApp message.', severity: 'warning' });
     }
   };
 
