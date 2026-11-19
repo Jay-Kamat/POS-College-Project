@@ -4,6 +4,26 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.1.0] - 2026-11-19 (Production Hardening & Free-Tier Deployment)
+
+### Security
+- Removed all hard-coded JWT and OpenWA secret fallbacks. New `StartupSecrets` stops the backend at boot if `Jwt:Key` (min 32 chars) or the OpenWA key is missing, or if a placeholder or publicly known value is used outside Development. Dev-only values moved to `appsettings.Development.json`.
+- OpenWA now rejects every non-health request without the correct `x-api-key`. Before this, a request with no key at all was accepted. The pairing dashboard binds to `127.0.0.1`, uses same-origin endpoints, and its POST calls need an `X-Requested-With` header (CSRF guard).
+- Global per-user/per-IP rate limit (`RateLimiting:PermitPerMinute`, default 300). The login limit is now per client instead of shared by every user.
+- `ReverseProxy:TrustForwardedHeaders` flag so that, behind Render, rate limits see real client IPs.
+
+### Added
+- PostgreSQL-backed WhatsApp session store (`OpenWA/src/pgAuthState.js`, table `wa_auth_state`), selected with `WA_AUTH_STORE=postgres` or by setting `DATABASE_URL`. Uses the `pg` driver (CR-008).
+- `render.yaml` (backend + OpenWA web services) and `POSUI/vercel.json` (SPA routing + `/api` proxy to Render).
+- `run-all.ps1` pre-flight checks: free ports, PostgreSQL reachable, `node_modules` present. Paths are now relative to the script.
+- 10 backend tests for secret validation (48 total).
+
+### Fixed
+- `docker-compose.yml` set `OpenWA__BaseUrl`, which the backend never reads, so in Docker the backend called `localhost` instead of the `openwa` container. It now sets `OpenWA__Url`, passes `OPENWA_API_KEY` to OpenWA, and requires both secrets from `.env`.
+- OpenWA honours `AUTH_DIR` and loads `.env` (both were documented but ignored).
+
+---
+
 ## [2.0.0-dev] - 2026-10-06 (Architecture Pivot: Node.js + NestJS + PostgreSQL 16)
 
 ### Added

@@ -29,11 +29,11 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Production
       - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=pos_billing_db;Username=postgres;Password=${DB_PASSWORD:-root};Include Error Detail=false;Maximum Pool Size=100;Minimum Pool Size=10;Connection Lifetime=300;
-      - Jwt__Key=${JWT_SECRET:-DailyMart_Super_Secure_Production_Jwt_Secret_Key_2026_Minimum_32_Chars!}
+      - Jwt__Key=${JWT_SECRET:?Set JWT_SECRET in .env (min 32 random chars)}
       - Jwt__Issuer=DailyMartPosApi
       - Jwt__Audience=DailyMartPosApp
-      - OpenWA__BaseUrl=http://openwa:2785
-      - OpenWA__ApiKey=${OPENWA_API_KEY:-daily_mart_openwa_secret_2026}
+      - OpenWA__Url=http://openwa:2785/api/v1
+      - OpenWA__ApiKey=${OPENWA_API_KEY:?Set OPENWA_API_KEY in .env}
     ports:
       - "5000:5000"
     depends_on:
@@ -64,7 +64,7 @@ services:
     restart: always
     environment:
       - PORT=2785
-      - API_SECRET=${OPENWA_API_KEY:-daily_mart_openwa_secret_2026}
+      - OPENWA_API_KEY=${OPENWA_API_KEY:?Set OPENWA_API_KEY in .env}
     ports:
       - "2785:2785"
     volumes:

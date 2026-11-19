@@ -27,21 +27,38 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddOpenApi();
 builder.Services.AddHttpClient();
 
-// Rate Limiter for Login Endpoint
+// Rate limiting: strict per-client policy on login, plus a global per-user/per-IP limit for every other endpoint
+var globalPermitPerMinute = builder.Configuration.GetValue("RateLimiting:PermitPerMinute", 300);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddFixedWindowLimiter("LoginPolicy", opt =>
-    {
-        opt.PermitLimit = 10;
-        opt.Window = TimeSpan.FromMinutes(1);
-        opt.QueueProcessingOrder = QueueProcessingOrder.OldestFirst;
-        opt.QueueLimit = 0;
-    });
+
+    options.AddPolicy("LoginPolicy", httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ClientPartitionKey(httpContext),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
+
+    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(httpContext =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ClientPartitionKey(httpContext),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = globalPermitPerMinute,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            }));
 });
 
 // JWT Configuration & Authentication
-var jwtKey = builder.Configuration["Jwt:Key"] ?? "DailyMart_Super_Secure_JWT_Secret_Key_Production_2026_!@#$%";
+// Secrets have no fallbacks: startup fails if they are missing (or weak/placeholder outside Development)
+var isDevelopment = builder.Environment.IsDevelopment();
+var jwtKey = StartupSecrets.RequireJwtKey(builder.Configuration, isDevelopment);
+StartupSecrets.RequireOpenWaApiKey(builder.Configuration, isDevelopment);
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "DailyMartPosApi";
 var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "DailyMartPosApp";
 
@@ -92,10 +109,17 @@ builder.Services.AddTransient<DatabaseMigrator>();
 var app = builder.Build();
 
 // Trust reverse proxy forwarded headers (Render, Docker)
-app.UseForwardedHeaders(new ForwardedHeadersOptions
+var forwardedOptions = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
-});
+};
+if (app.Configuration.GetValue("ReverseProxy:TrustForwardedHeaders", false))
+{
+    // Hosted behind a managed proxy (Render) whose address is not fixed: trust its X-Forwarded-* headers
+    forwardedOptions.KnownIPNetworks.Clear();
+    forwardedOptions.KnownProxies.Clear();
+}
+app.UseForwardedHeaders(forwardedOptions);
 
 // Run automated database migrations on startup (configurable via Migrations:AutoMigrate)
 using (var scope = app.Services.CreateScope())
@@ -129,9 +153,8 @@ else
 
 app.UseCors("ConfiguredCors");
 
-app.UseRateLimiter();
-
 app.UseAuthentication();
+app.UseRateLimiter(); // after authentication so limits partition by signed-in user
 app.UseAuthorization();
 
 app.MapControllers();
@@ -144,3 +167,11 @@ Console.WriteLine($"  Health Check: http://localhost:{port}/api/health");
 Console.WriteLine("==========================================================");
 
 app.Run();
+
+static string ClientPartitionKey(HttpContext httpContext)
+{
+    var userId = httpContext.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    return userId is not null
+        ? $"user:{userId}"
+        : $"ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+}

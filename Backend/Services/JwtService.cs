@@ -19,7 +19,7 @@ public class JwtService
     public JwtService(IConfiguration config)
     {
         _config = config;
-        _secretKey = _config["Jwt:Key"] ?? "DailyMart_Super_Secure_JWT_Secret_Key_Production_2026_!@#$%";
+        _secretKey = _config["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured.");
         _issuer = _config["Jwt:Issuer"] ?? "DailyMartPosApi";
         _audience = _config["Jwt:Audience"] ?? "DailyMartPosApp";
         _expiryMinutes = int.TryParse(_config["Jwt:ExpiryMinutes"], out var m) ? m : 120;
