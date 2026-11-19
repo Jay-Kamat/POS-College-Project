@@ -170,10 +170,11 @@ export default function InvoiceList() {
     if (e) e.stopPropagation();
     setToast({ open: true, message: `Sending receipt to ${inv.MobileNumber || inv.mobile_number}...`, severity: 'info' });
     const res = await whatsappService.sendInvoiceReceipt(inv);
-    if (res.success) {
+    const isOk = res && (res.success === true || res.status === 'success' || res.status === 'queued');
+    if (isOk) {
       setToast({ open: true, message: 'WhatsApp receipt sent successfully!', severity: 'success' });
     } else {
-      setToast({ open: true, message: res.error || 'Failed to dispatch WhatsApp receipt.', severity: 'warning' });
+      setToast({ open: true, message: res?.error || res?.reason || 'Failed to dispatch WhatsApp receipt.', severity: 'warning' });
     }
   };
 

@@ -54,13 +54,20 @@ export default function InvoiceSuccessDialog({ open, invoice, onClose }) {
     setWaStatus(null);
     setWaError('');
 
-    const res = await whatsappService.sendInvoiceReceipt(invoice);
-    setIsSendingWa(false);
-    if (res.success) {
-      setWaStatus('success');
-    } else {
+    try {
+      const res = await whatsappService.sendInvoiceReceipt(invoice);
+      setIsSendingWa(false);
+      const isOk = res && (res.success === true || res.status === 'success' || res.status === 'queued');
+      if (isOk) {
+        setWaStatus('success');
+      } else {
+        setWaStatus('error');
+        setWaError(res?.error || res?.reason || res?.message || 'WhatsApp delivery failed');
+      }
+    } catch (err) {
+      setIsSendingWa(false);
       setWaStatus('error');
-      setWaError(res.error || res.reason || 'WhatsApp gateway unreachable on port 2785');
+      setWaError(err.message || 'WhatsApp delivery failed');
     }
   };
 

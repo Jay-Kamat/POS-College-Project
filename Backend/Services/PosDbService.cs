@@ -2167,6 +2167,23 @@ public class PosDbService
                             transaction: tx
                         );
 
+                        if (prodRow == null)
+                        {
+                            prodRow = await conn.QueryFirstOrDefaultAsync(
+                                @"SELECT id, product_number, name, cost, days, is_exp_date 
+                                  FROM products 
+                                  WHERE (id = @Id OR product_number = @Id OR id = @Bc OR product_number = @Bc OR id = @Pn OR product_number = @Pn OR (name = @Nm AND @Nm <> ''))
+                                  LIMIT 1",
+                                new { Id = prodId, Bc = barcode, Pn = prodNumber, Nm = prodName },
+                                transaction: tx
+                            );
+                        }
+
+                        if (prodRow == null)
+                        {
+                            throw new InvalidOperationException($"Product '{prodName}' (ID: '{prodId}') was not found in catalog. Please ensure product exists before inwarding.");
+                        }
+
                         string resolvedProdId = prodId;
                         int days = 90;
                         if (prodRow != null)

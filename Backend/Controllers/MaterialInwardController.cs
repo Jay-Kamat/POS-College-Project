@@ -5,7 +5,7 @@ using PosBackend.Services;
 
 namespace PosBackend.Controllers;
 
-[Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager")]
+[Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager,Store Manager,Manager")]
 [Route("api/material-inward")]
 [Route("api/material_inward")]
 public class MaterialInwardController : BaseApiController

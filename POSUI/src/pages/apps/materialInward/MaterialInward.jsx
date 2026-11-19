@@ -1248,7 +1248,7 @@ export default function MaterialInward() {
                     <Button
                       variant="outlined"
                       startIcon={<ThermalIcon />}
-                      onClick={() => printBarcodeLabels(allGeneratedUnits, { layout: 'thermal', storeName: activeStore?.name || 'POS SUPERMARKET', paperWidth: thermalSize })}
+                      onClick={() => printBarcodeLabels(allGeneratedUnits, { layout: 'thermal', storeName: activeStore?.name || 'DailyMart', labelSize })}
                       sx={{
                         borderRadius: 2,
                         fontWeight: 700,
@@ -1257,12 +1257,12 @@ export default function MaterialInward() {
                         '&:hover': { bgcolor: '#F0FDF4', borderColor: '#047857' }
                       }}
                     >
-                      Thermal Roll ({thermalSize})
+                      Thermal Roll ({LABEL_SIZES[labelSize]?.name || labelSize})
                     </Button>
                     <Button
                       variant="contained"
                       startIcon={<PrintIcon />}
-                      onClick={() => printBarcodeLabels(allGeneratedUnits, { layout: 'sheet', storeName: activeStore?.name || 'POS SUPERMARKET' })}
+                      onClick={() => printBarcodeLabels(allGeneratedUnits, { layout: 'sheet', storeName: activeStore?.name || 'DailyMart', labelSize })}
                       sx={{
                         borderRadius: 2,
                         fontWeight: 700,

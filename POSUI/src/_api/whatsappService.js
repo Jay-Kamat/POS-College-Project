@@ -116,11 +116,27 @@ ${igst > 0 ? `IGST: ₹${igst.toFixed(2)}\n` : ''}${roundOff !== 0 ? `Round-off:
 Thank you for shopping with us!
 Visit again: https://dailymart.in`;
 
-    return await apiClient.post('/api/whatsapp/send', {
-      to: `+91${cleanMobile.slice(-10)}`,
-      message: formattedMessage,
-      invoiceId: invoiceId
-    });
+    try {
+      const res = await apiClient.post('/api/whatsapp/send', {
+        to: `+91${cleanMobile.slice(-10)}`,
+        message: formattedMessage,
+        invoiceId: invoiceId
+      });
+      const isOk = res && (res.status === 'success' || res.status === 'queued' || res.success === true);
+      return {
+        success: isOk,
+        status: res?.status || (isOk ? 'success' : 'error'),
+        message: res?.message || 'Digital tax invoice receipt sent successfully via OpenWA Gateway',
+        ...res
+      };
+    } catch (err) {
+      return {
+        success: false,
+        status: 'error',
+        error: err.message || 'WhatsApp gateway unreachable on port 2785',
+        reason: err.message || 'WhatsApp gateway unreachable on port 2785'
+      };
+    }
   },
 
   getOutboxMessages: async () => {
