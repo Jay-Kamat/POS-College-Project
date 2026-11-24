@@ -267,8 +267,14 @@ public class PermissionMatrixRowDto
 {
     public string Module { get; set; } = "";
     public object? Admin { get; set; }
+    public object? Manager { get; set; }
     public object? Cashier { get; set; }
     public object? Inventory { get; set; }
+}
+
+public class CreateUserRequest : UserDto
+{
+    public string? Password { get; set; }
 }
 
 public class PurchaseOrderItem
@@ -376,15 +382,24 @@ public class AuditLogEntry
 
 public class WhatsAppOutboxItem
 {
-    public long Id { get; set; }
-    public string InvoiceId { get; set; } = "";
-    public string MobileNumber { get; set; } = "";
+    public string Id { get; set; } = "";
+    public string StoreId { get; set; } = "store_mum_01";
+    public string? InvoiceId { get; set; }
+    public string RecipientMobile { get; set; } = "";
     public string MessageText { get; set; } = "";
     public string Status { get; set; } = "PENDING"; // PENDING, SENT, FAILED
-    public int RetryCount { get; set; }
+    public int Attempts { get; set; }
     public string? LastError { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime? ProcessedAt { get; set; }
+    public DateTime? SentAt { get; set; }
+
+    // Compatibility aliases for callers expecting legacy property names
+    [JsonIgnore]
+    public string MobileNumber { get => RecipientMobile; set => RecipientMobile = value; }
+    [JsonIgnore]
+    public int RetryCount { get => Attempts; set => Attempts = value; }
+    [JsonIgnore]
+    public DateTime? ProcessedAt { get => SentAt; set => SentAt = value; }
 }
 
 // =============================================================================
