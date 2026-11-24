@@ -49,10 +49,25 @@ if (-not $SkipChecks) {
     Write-Host "  [OK] Ports free, PostgreSQL reachable, dependencies installed." -ForegroundColor Green
 }
 
+# Load optional local dev defaults into process env (never committed into appsettings)
+if (-not $env:Jwt__Key) {
+    $bytes = New-Object byte[] 36
+    [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+    $env:Jwt__Key = [Convert]::ToBase64String($bytes)
+}
+if (-not $env:OpenWA__ApiKey) {
+    $env:OpenWA__ApiKey = if ($env:OPENWA_API_KEY) { $env:OPENWA_API_KEY } else { 'dailymart_openwa_secret_token_2026' }
+}
+if (-not $env:OPENWA_API_KEY) {
+    $env:OPENWA_API_KEY = $env:OpenWA__ApiKey
+}
+
 # 1. Start .NET Core Backend REST API in background job
 Write-Host "`n[1/3] Launching .NET Core Backend REST API (Port 5000)..." -ForegroundColor Magenta
-$backendJob = Start-Job -ArgumentList $root -ScriptBlock {
-    param($root)
+$backendJob = Start-Job -ArgumentList $root, $env:Jwt__Key, $env:OpenWA__ApiKey -ScriptBlock {
+    param($root, $jwtKey, $waKey)
+    $env:Jwt__Key = $jwtKey
+    $env:OpenWA__ApiKey = $waKey
     Set-Location (Join-Path $root "Backend")
     dotnet run
 }
@@ -61,8 +76,9 @@ Start-Sleep -Seconds 1
 
 # 2. Start OpenWA Gateway in background job
 Write-Host "`n[2/3] Launching OpenWA WhatsApp Gateway (Ports 2785 / 2886)..." -ForegroundColor Yellow
-$openWaJob = Start-Job -ArgumentList $root -ScriptBlock {
-    param($root)
+$openWaJob = Start-Job -ArgumentList $root, $env:OPENWA_API_KEY -ScriptBlock {
+    param($root, $waKey)
+    $env:OPENWA_API_KEY = $waKey
     Set-Location (Join-Path $root "OpenWA")
     node src\main.js
 }
