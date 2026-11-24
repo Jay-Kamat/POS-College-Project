@@ -29,6 +29,9 @@ builder.Services.AddHttpClient();
 
 // Rate limiting: strict per-client policy on login, plus a global per-user/per-IP limit for every other endpoint
 var globalPermitPerMinute = builder.Configuration.GetValue("RateLimiting:PermitPerMinute", 300);
+var loginPermitPerMinute = builder.Configuration.GetValue(
+    "RateLimiting:LoginPermitPerMinute",
+    builder.Environment.IsDevelopment() ? 60 : 15);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -38,7 +41,7 @@ builder.Services.AddRateLimiter(options =>
             ClientPartitionKey(httpContext),
             _ => new FixedWindowRateLimiterOptions
             {
-                PermitLimit = 10,
+                PermitLimit = loginPermitPerMinute,
                 Window = TimeSpan.FromMinutes(1),
                 QueueLimit = 0
             }));

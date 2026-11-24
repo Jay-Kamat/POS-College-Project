@@ -23,7 +23,7 @@ public class CategoriesController : BaseApiController
         return Ok(list);
     }
 
-    [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager")]
+    [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager,Store Manager,Manager")]
     [HttpPost]
     public async Task<IActionResult> CreateCategory([FromBody] Category cat)
     {

@@ -64,6 +64,9 @@ public class MaterialReturnsController : BaseApiController
         if (item == null)
             return NotFound(new { status = "error", message = "Material Return note not found" });
 
+        if (!CanAccessStore((string?)item.StoreId))
+            return Forbid();
+
         return Ok(item);
     }
 
@@ -79,6 +82,12 @@ public class MaterialReturnsController : BaseApiController
     [HttpPut("{id}/status")]
     public async Task<IActionResult> UpdateMaterialReturnStatus(string id, [FromBody] StatusUpdateRequest body)
     {
+        var existing = await _db.GetMaterialReturnByIdAsync(id);
+        if (existing == null)
+            return NotFound(new { status = "error", message = "Material Return note not found" });
+        if (!CanAccessStore((string?)existing.StoreId))
+            return Forbid();
+
         var status = !string.IsNullOrWhiteSpace(body?.Status) ? body.Status : "Dispatched to Supplier";
         var updated = await _db.UpdateMaterialReturnStatusAsync(id, status);
         if (updated == null)

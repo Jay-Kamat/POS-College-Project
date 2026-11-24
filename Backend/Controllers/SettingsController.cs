@@ -5,7 +5,7 @@ using PosBackend.Services;
 
 namespace PosBackend.Controllers;
 
-[Authorize(Roles = "Admin,admin")]
+[Authorize(Roles = "Admin,admin,Store Manager,Manager")]
 [Route("api/[controller]")]
 public class SettingsController : BaseApiController
 {
@@ -27,6 +27,7 @@ public class SettingsController : BaseApiController
     [HttpPut("store-profile")]
     public async Task<IActionResult> UpdateStoreProfile([FromBody] Store store)
     {
+        store.Id = ResolveStoreId(store.Id);
         var updated = await _db.UpdateStoreProfileAsync(store);
         return Ok(updated);
     }

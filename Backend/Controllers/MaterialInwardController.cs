@@ -54,6 +54,9 @@ public class MaterialInwardController : BaseApiController
         if (item == null)
             return NotFound(new { status = "error", message = "Material Inward not found" });
 
+        if (!CanAccessStore((string?)item.StoreId))
+            return Forbid();
+
         return Ok(item);
     }
 
