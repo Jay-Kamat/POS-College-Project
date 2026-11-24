@@ -70,6 +70,9 @@ public class InvoicesController : BaseApiController
         if (found == null)
             return NotFound(new { status = "error", message = "Invoice not found" });
 
+        if (!CanAccessStore(found.StoreId))
+            return Forbid();
+
         return Ok(new { status = "success", data = found });
     }
 
@@ -91,13 +94,17 @@ public class InvoicesController : BaseApiController
         }
 
         var targetStoreId = ResolveStoreId(req.ActiveStore?.Id);
+        var authoritativeStore = await _db.GetStoreProfileAsync(targetStoreId);
         if (req.ActiveStore == null)
         {
-            req.ActiveStore = new Store { Id = targetStoreId };
+            req.ActiveStore = authoritativeStore;
         }
         else
         {
             req.ActiveStore.Id = targetStoreId;
+            if (string.IsNullOrWhiteSpace(req.ActiveStore.Name)) req.ActiveStore.Name = authoritativeStore.Name;
+            if (string.IsNullOrWhiteSpace(req.ActiveStore.State)) req.ActiveStore.State = authoritativeStore.State;
+            if (string.IsNullOrWhiteSpace(req.ActiveStore.InvoicePrefix)) req.ActiveStore.InvoicePrefix = authoritativeStore.InvoicePrefix;
         }
 
         try
@@ -107,7 +114,18 @@ public class InvoicesController : BaseApiController
 
             if (!string.IsNullOrWhiteSpace(idempotencyKey))
             {
-                _idempotencyCache[idempotencyKey] = (created, DateTime.UtcNow);
+                var now = DateTime.UtcNow;
+                foreach (var kv in _idempotencyCache)
+                {
+                    if (kv.Value.Timestamp <= now.AddMinutes(-15))
+                        _idempotencyCache.TryRemove(kv.Key, out _);
+                }
+                if (_idempotencyCache.Count >= 500)
+                {
+                    var oldestKey = _idempotencyCache.OrderBy(kv => kv.Value.Timestamp).Select(kv => kv.Key).FirstOrDefault();
+                    if (oldestKey != null) _idempotencyCache.TryRemove(oldestKey, out _);
+                }
+                _idempotencyCache[idempotencyKey] = (created, now);
             }
 
             return StatusCode(201, new { status = "success", data = created });
@@ -138,6 +156,13 @@ public class InvoicesController : BaseApiController
         {
             return StatusCode(403, new { status = "error", message = "Cashier role is not permitted to cancel invoices. Manager or Admin approval required." });
         }
+
+        var existing = await _db.GetInvoiceByIdAsync(id);
+        if (existing == null)
+            return NotFound(new { status = "error", message = "Invoice not found" });
+
+        if (!CanAccessStore(existing.StoreId))
+            return Forbid();
 
         var userId = GetCurrentUserId();
         var cancelled = await _db.CancelInvoiceAsync(id, req?.Reason, userId);

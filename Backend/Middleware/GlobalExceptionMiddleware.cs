@@ -42,6 +42,17 @@ public class GlobalExceptionMiddleware
                 "Insufficient Stock",
                 stockEx.Message
             ),
+            Npgsql.PostgresException pgEx when pgEx.SqlState == "23505" => (
+                (int)HttpStatusCode.Conflict,
+                "Duplicate Record Conflict",
+                pgEx.ConstraintName switch
+                {
+                    "idx_products_barcode_store" => "A product with this barcode/number already exists in this store.",
+                    "vendors_vendor_code_key" => "A vendor with this vendor code already exists.",
+                    "users_email_key" => "A user account with this email address already exists.",
+                    _ => "A record with this unique identifier already exists."
+                }
+            ),
             UnauthorizedAccessException => (
                 (int)HttpStatusCode.Forbidden,
                 "Forbidden",

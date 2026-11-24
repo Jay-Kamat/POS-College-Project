@@ -58,6 +58,9 @@ public class PurchaseOrdersController : BaseApiController
         if (item == null)
             return NotFound(new { status = "error", message = "Purchase Order not found" });
 
+        if (!CanAccessStore((string?)item.StoreId))
+            return Forbid();
+
         return Ok(item);
     }
 
@@ -72,6 +75,12 @@ public class PurchaseOrdersController : BaseApiController
     [HttpPut("{id}/status")]
     public async Task<IActionResult> UpdatePurchaseOrderStatus(string id, [FromBody] StatusUpdateRequest body)
     {
+        var existing = await _db.GetPurchaseOrderByIdAsync(id);
+        if (existing == null)
+            return NotFound(new { status = "error", message = "Purchase Order not found" });
+        if (!CanAccessStore((string?)existing.StoreId))
+            return Forbid();
+
         var status = !string.IsNullOrWhiteSpace(body?.Status) ? body.Status : "Received";
         var updated = await _db.UpdatePurchaseOrderStatusAsync(id, status);
         if (updated == null)

@@ -7,10 +7,15 @@ namespace PosBackend.Controllers;
 
 public class UpdatePermissionRequest
 {
-    public string Module { get; set; } = "";
-    public string Role { get; set; } = "cashier";
-    public string Action { get; set; } = "read";
-    public bool Value { get; set; } = true;
+    public string? Module { get; set; }
+    public string? Role { get; set; }
+    public string? Action { get; set; }
+    public bool? Value { get; set; }
+
+    // Compatibility with legacy frontend payload keys
+    public int? ModuleIndex { get; set; }
+    public string? RoleKey { get; set; }
+    public string? ActionKey { get; set; }
 }
 
 public class UpdateRoleRequest
@@ -18,7 +23,7 @@ public class UpdateRoleRequest
     public string Role { get; set; } = "Cashier";
 }
 
-[Authorize(Roles = "Admin,admin")]
+[Authorize(Roles = "Admin,admin,Store Manager,Manager")]
 [Route("api/[controller]")]
 public class UsersController : BaseApiController
 {
@@ -53,30 +58,40 @@ public class UsersController : BaseApiController
         return Ok(stats);
     }
 
+    [Authorize(Roles = "Admin,admin")]
     [HttpPost]
-    public async Task<IActionResult> CreateUser([FromBody] UserDto user)
+    public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest user)
     {
         if (string.IsNullOrWhiteSpace(user.Name) || string.IsNullOrWhiteSpace(user.Email))
             return BadRequest(new { status = "error", message = "Name and Email are required." });
 
-        var created = await _db.CreateUserAsync(user);
+        var created = await _db.CreateUserAsync(user, user.Password);
         return StatusCode(201, created);
     }
 
+    [Authorize(Roles = "Admin,admin")]
     [HttpPut("{id}")]
-    public async Task<IActionResult> UpdateUser(string id, [FromBody] UserDto user)
+    public async Task<IActionResult> UpdateUser(string id, [FromBody] CreateUserRequest user)
     {
-        var updated = await _db.UpdateUserAsync(id, user);
+        var updated = await _db.UpdateUserAsync(id, user, user.Password);
+        if (updated == null)
+            return NotFound(new { status = "error", message = "User not found." });
+
         return Ok(updated);
     }
 
+    [Authorize(Roles = "Admin,admin")]
     [HttpPut("{id}/role")]
     public async Task<IActionResult> UpdateUserRole(string id, [FromBody] UpdateRoleRequest req)
     {
         var updated = await _db.UpdateUserRoleAsync(id, req.Role);
+        if (updated == null)
+            return NotFound(new { status = "error", message = "User not found." });
+
         return Ok(updated);
     }
 
+    [Authorize(Roles = "Admin,admin")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteUser(string id)
     {
@@ -91,14 +106,30 @@ public class UsersController : BaseApiController
         return Ok(matrix);
     }
 
+    [Authorize(Roles = "Admin,admin")]
     [HttpPut("permissions-matrix")]
     public async Task<IActionResult> UpdatePermission([FromBody] UpdatePermissionRequest req)
     {
-        await _db.UpdatePermissionAsync(req.Module, req.Role, req.Action, req.Value);
+        var matrixRows = (await _db.GetPermissionsMatrixAsync()).ToList();
+        var moduleName = !string.IsNullOrWhiteSpace(req.Module)
+            ? req.Module.Trim()
+            : (req.ModuleIndex.HasValue && req.ModuleIndex.Value >= 0 && req.ModuleIndex.Value < matrixRows.Count
+                ? (string)matrixRows[req.ModuleIndex.Value].module
+                : string.Empty);
+
+        var roleName = !string.IsNullOrWhiteSpace(req.Role) ? req.Role! : (req.RoleKey ?? "cashier");
+        var actionName = !string.IsNullOrWhiteSpace(req.Action) ? req.Action! : (req.ActionKey ?? "view");
+        var value = req.Value ?? true;
+
+        if (string.IsNullOrWhiteSpace(moduleName))
+            return BadRequest(new { status = "error", message = "Module is required." });
+
+        await _db.UpdatePermissionAsync(moduleName, roleName, actionName, value);
         var matrix = await _db.GetPermissionsMatrixAsync();
         return Ok(matrix);
     }
 
+    [Authorize(Roles = "Admin,admin")]
     [HttpPost("permissions-matrix/bulk")]
     public async Task<IActionResult> SavePermissionsMatrixBulk([FromBody] List<PermissionMatrixRowDto> rows)
     {

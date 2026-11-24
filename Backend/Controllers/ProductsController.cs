@@ -70,7 +70,7 @@ public class ProductsController : BaseApiController
         return Ok(new { status = "success", data = item });
     }
 
-    [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager")]
+    [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager,Store Manager,Manager")]
     [HttpPost]
     public async Task<IActionResult> CreateProduct([FromBody] Product product)
     {
@@ -83,10 +83,17 @@ public class ProductsController : BaseApiController
         return StatusCode(201, new { status = "success", data = created });
     }
 
-    [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager")]
+    [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager,Store Manager,Manager")]
     [HttpPut("{id}")]
     public async Task<IActionResult> UpdateProduct(string id, [FromBody] Product product)
     {
+        var storeScope = IsAdminRole() ? null : ResolveStoreId();
+        var existing = await _db.GetProductByIdAsync(id, storeScope);
+        if (existing == null)
+            return NotFound(new { status = "error", message = "Product not found" });
+        if (!CanAccessStore(existing.StoreId))
+            return Forbid();
+
         product.StoreId = ResolveStoreId(product.StoreId);
         var updated = await _db.UpdateProductAsync(id, product);
         if (updated == null)
@@ -95,10 +102,17 @@ public class ProductsController : BaseApiController
         return Ok(new { status = "success", data = updated });
     }
 
-    [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager")]
+    [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager,Store Manager,Manager")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteProduct(string id)
     {
+        var storeScope = IsAdminRole() ? null : ResolveStoreId();
+        var existing = await _db.GetProductByIdAsync(id, storeScope);
+        if (existing == null)
+            return NotFound(new { status = "error", message = "Product not found" });
+        if (!CanAccessStore(existing.StoreId))
+            return Forbid();
+
         await _db.DeleteProductAsync(id);
         return Ok(new { status = "success", message = "Product soft deleted" });
     }

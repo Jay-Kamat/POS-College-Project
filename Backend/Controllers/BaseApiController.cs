@@ -6,30 +6,39 @@ namespace PosBackend.Controllers;
 [ApiController]
 public abstract class BaseApiController : ControllerBase
 {
+    protected bool IsAdminRole()
+    {
+        var role = User.FindFirstValue(ClaimTypes.Role)?.Trim();
+        return string.Equals(role, "Admin", StringComparison.OrdinalIgnoreCase);
+    }
+
     protected string ResolveStoreId(string? requestedStoreId = null)
     {
-        // 1. If explicit query parameter is provided and non-empty, use it
-        if (!string.IsNullOrWhiteSpace(requestedStoreId))
+        var userStoreId = User.FindFirst("store_id")?.Value?.Trim();
+
+        // Only Admin users may switch or explicitly target another outlet
+        if (IsAdminRole())
         {
-            return requestedStoreId.Trim();
+            if (!string.IsNullOrWhiteSpace(requestedStoreId))
+                return requestedStoreId.Trim();
+
+            var header = Request.Headers["X-Store-Id"].FirstOrDefault();
+            if (!string.IsNullOrWhiteSpace(header))
+                return header.Trim();
+
+            return !string.IsNullOrWhiteSpace(userStoreId) ? userStoreId : "store_mum_01";
         }
 
-        // 2. If client sent X-Store-Id header, use it
-        var header = Request.Headers["X-Store-Id"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(header))
-        {
-            return header.Trim();
-        }
+        // Non-Admin roles remain strictly locked to their JWT store_id claim
+        return !string.IsNullOrWhiteSpace(userStoreId) ? userStoreId : "store_mum_01";
+    }
 
-        // 3. If authenticated user has an assigned store claim, use it
-        var userStoreId = User.FindFirst("store_id")?.Value;
-        if (!string.IsNullOrWhiteSpace(userStoreId))
-        {
-            return userStoreId.Trim();
-        }
+    protected bool CanAccessStore(string? entityStoreId)
+    {
+        if (IsAdminRole() || string.IsNullOrWhiteSpace(entityStoreId))
+            return true;
 
-        // 4. Safe fallback to primary default store
-        return "store_mum_01";
+        return string.Equals(entityStoreId.Trim(), ResolveStoreId(), StringComparison.OrdinalIgnoreCase);
     }
 
     protected string GetCurrentUserId()
