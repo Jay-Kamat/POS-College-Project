@@ -1,30 +1,23 @@
 import apiClient from './apiClient';
+import { formatLabelCode } from '../utils/labelHelper';
 
 // Helper to generate unique serial barcode & QR payload for every individual unit/packet
 export function generateUnitBarcodesForItem(item, inwardId = '', itemIdx = 0) {
   const baseBarcode = item.Barcode || item.ProductNumber || `200100${String(Date.now()).slice(-4)}${String(itemIdx + 1).padStart(2, '0')}`;
+  const batchNo = item.BatchNo || item.batchNo || item.BatchBarcode || `BAT${String(itemIdx + 1).padStart(2, '0')}`;
   const qty = Math.max(1, Math.round(Number(item.ReceivedQty || item.Quantity || 1)));
-  const padLen = qty >= 100 ? 3 : 2;
   const unitBarcodes = [];
 
   for (let i = 1; i <= qty; i++) {
-    const serialSuffix = String(i).padStart(padLen, '0');
-    const unitSerial = `${baseBarcode}-${serialSuffix}`;
-    const qrPayload = JSON.stringify({
-      barcode: baseBarcode,
-      serial: unitSerial,
-      id: item.ProductId,
-      name: item.ProductName,
-      unit: `${i}/${qty}`,
-      exp: item.ExpiryDate || '',
-      mrp: Number((Number(item.Rate || item.Cost || 0) * 1.3).toFixed(2)),
-      inw: inwardId || `inw_${Date.now()}`
-    });
+    const unitSerial = formatLabelCode(baseBarcode, batchNo, i);
+    const qrPayload = unitSerial;
 
     unitBarcodes.push({
       UnitIndex: i,
       TotalUnits: qty,
+      Code: unitSerial,
       Serial: unitSerial,
+      BatchNo: batchNo,
       Barcode: baseBarcode,
       QrPayload: qrPayload,
       ProductName: item.ProductName,

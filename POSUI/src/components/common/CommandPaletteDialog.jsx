@@ -40,7 +40,7 @@ import {
 export default function CommandPaletteDialog({ open, onClose }) {
   const navigate = useNavigate();
   const { user } = useSelector(state => state.auth);
-  const currentRole = user?.role || 'Admin';
+  const currentRole = user?.role || 'Cashier';
 
   const [search, setSearch] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);

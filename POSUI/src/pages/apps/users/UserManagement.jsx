@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import {
   Box,
   Paper,
@@ -54,10 +55,15 @@ import {
   Email as EmailIcon
 } from '@mui/icons-material';
 import userService from '../../../_api/userService';
+import settingService from '../../../_api/settingService';
 
 export default function UserManagement() {
+  const { user: currentUser } = useSelector((state) => state.auth);
+  const canManageUsers = (currentUser?.role || '').toLowerCase() === 'admin';
+
   const [activeTab, setActiveTab] = useState(0);
   const [users, setUsers] = useState([]);
+  const [stores, setStores] = useState([]);
   const [stats, setStats] = useState({ totalUsers: 3, admins: 1, cashiers: 1, inventoryManagers: 1 });
   const [matrix, setMatrix] = useState([]);
   const [isMatrixDirty, setIsMatrixDirty] = useState(false);
@@ -68,14 +74,17 @@ export default function UserManagement() {
   const [inviteOpen, setInviteOpen] = useState(false);
   const [newUserName, setNewUserName] = useState('');
   const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserRole, setNewUserRole] = useState('Cashier');
-  const [newUserStore, setNewUserStore] = useState('DailyMart Express (Mumbai)');
+  const [newUserStoreId, setNewUserStoreId] = useState('store_mum_01');
 
   // Edit / Role Change Modal State
   const [editOpen, setEditOpen] = useState(false);
   const [selectedUser, setSelectedUser] = useState(null);
   const [editRole, setEditRole] = useState('Cashier');
   const [editStatus, setEditStatus] = useState('Active');
+  const [editStoreId, setEditStoreId] = useState('store_mum_01');
+  const [editPassword, setEditPassword] = useState('');
 
   // Delete Confirmation Modal State
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -85,14 +94,18 @@ export default function UserManagement() {
 
   const loadData = async () => {
     try {
-      const [u, s, m] = await Promise.all([
+      const [u, s, m, stList] = await Promise.all([
         userService.getUsers(),
         userService.getUserStats(),
-        userService.getPermissionsMatrix()
+        userService.getPermissionsMatrix(),
+        settingService.getStores().catch(() => [])
       ]);
       setUsers(u || []);
       if (s) setStats(s);
       setMatrix(m || []);
+      if (Array.isArray(stList) && stList.length > 0) {
+        setStores(stList);
+      }
       setIsMatrixDirty(false);
     } catch (err) {
       console.error('Error loading user data:', err);
@@ -104,25 +117,33 @@ export default function UserManagement() {
   }, []);
 
   const handleInvite = async () => {
-    if (!newUserName.trim() || !newUserEmail.trim()) {
-      setToast({ open: true, message: 'Please enter staff member name and corporate email.', severity: 'warning' });
+    if (!canManageUsers) {
+      setToast({ open: true, message: 'Only Administrators can create new staff accounts.', severity: 'error' });
       return;
     }
+    if (!newUserName.trim() || !newUserEmail.trim() || newUserPassword.trim().length < 6) {
+      setToast({ open: true, message: 'Please enter name, corporate email, and an initial password (min 6 characters).', severity: 'warning' });
+      return;
+    }
+    const targetStore = stores.find((s) => (s.Id || s.id) === newUserStoreId);
     try {
       const created = await userService.inviteUser({
         Name: newUserName.trim(),
         Email: newUserEmail.trim(),
+        Password: newUserPassword.trim(),
         Role: newUserRole,
-        Store: newUserStore
+        StoreId: newUserStoreId,
+        Store: targetStore?.Name || targetStore?.name || 'DailyMart Express (Mumbai)'
       });
       setToast({ open: true, message: `Staff account created for ${created.Name || newUserName}!`, severity: 'success' });
       setInviteOpen(false);
       setNewUserName('');
       setNewUserEmail('');
+      setNewUserPassword('');
       setNewUserRole('Cashier');
       await loadData();
     } catch (err) {
-      setToast({ open: true, message: 'Failed to create user account.', severity: 'error' });
+      setToast({ open: true, message: err.message || 'Failed to create user account.', severity: 'error' });
     }
   };
 
@@ -130,25 +151,31 @@ export default function UserManagement() {
     setSelectedUser(user);
     setEditRole(user.Role || 'Cashier');
     setEditStatus(user.Status || 'Active');
+    setEditStoreId(user.StoreId || 'store_mum_01');
+    setEditPassword('');
     setEditOpen(true);
   };
 
   const handleSaveEdit = async () => {
-    if (!selectedUser) return;
+    if (!selectedUser || !canManageUsers) return;
+    const targetStore = stores.find((s) => (s.Id || s.id) === editStoreId);
     try {
       await userService.updateUser(selectedUser.Id, {
         Name: selectedUser.Name,
         Email: selectedUser.Email,
         Role: editRole,
-        Store: selectedUser.Store,
-        Status: editStatus
+        StoreId: editStoreId,
+        Store: targetStore?.Name || targetStore?.name || selectedUser.Store,
+        Status: editStatus,
+        ...(editPassword.trim().length >= 6 ? { Password: editPassword.trim() } : {})
       });
       setToast({ open: true, message: `Updated credentials for ${selectedUser.Name}.`, severity: 'success' });
       setEditOpen(false);
       setSelectedUser(null);
+      setEditPassword('');
       await loadData();
     } catch (err) {
-      setToast({ open: true, message: 'Failed to update user profile.', severity: 'error' });
+      setToast({ open: true, message: err.message || 'Failed to update user profile.', severity: 'error' });
     }
   };
 
@@ -244,20 +271,22 @@ export default function UserManagement() {
           >
             Refresh
           </Button>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<InviteIcon />}
-            onClick={() => setInviteOpen(true)}
-            sx={{
-              fontWeight: 700,
-              boxShadow: '0 4px 14px rgba(79, 70, 229, 0.3)',
-              background: 'linear-gradient(135deg, #4F46E5 0%, #3B82F6 100%)',
-              '&:hover': { background: 'linear-gradient(135deg, #4338CA 0%, #2563EB 100%)' }
-            }}
-          >
-            Invite Staff Member
-          </Button>
+          {canManageUsers && (
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<InviteIcon />}
+              onClick={() => setInviteOpen(true)}
+              sx={{
+                fontWeight: 700,
+                boxShadow: '0 4px 14px rgba(79, 70, 229, 0.3)',
+                background: 'linear-gradient(135deg, #4F46E5 0%, #3B82F6 100%)',
+                '&:hover': { background: 'linear-gradient(135deg, #4338CA 0%, #2563EB 100%)' }
+              }}
+            >
+              Invite Staff Member
+            </Button>
+          )}
         </Stack>
       </Box>
 
@@ -794,21 +823,41 @@ export default function UserManagement() {
             value={newUserEmail}
             onChange={(e) => setNewUserEmail(e.target.value)}
           />
+          <TextField
+            fullWidth
+            label="Initial Password *"
+            type="password"
+            placeholder="Minimum 6 characters"
+            margin="normal"
+            value={newUserPassword}
+            onChange={(e) => setNewUserPassword(e.target.value)}
+            helperText="Staff member uses this password on first sign-in."
+          />
           <FormControl fullWidth margin="normal">
             <InputLabel>Assigned Role *</InputLabel>
             <Select value={newUserRole} label="Assigned Role *" onChange={(e) => setNewUserRole(e.target.value)}>
               <MenuItem value="Admin">Admin (Full Access & Switch Outlets)</MenuItem>
               <MenuItem value="Store Manager">Store Manager (Edit Store Profile & Operations)</MenuItem>
               <MenuItem value="Cashier">Cashier (Front-Counter POS & Billing)</MenuItem>
-              <MenuItem value="Inventory">Inventory (Stock, Inward & POs)</MenuItem>
+              <MenuItem value="Inventory Manager">Inventory Manager (Stock, Inward & POs)</MenuItem>
             </Select>
           </FormControl>
           <FormControl fullWidth margin="normal">
             <InputLabel>Branch Store Assignment *</InputLabel>
-            <Select value={newUserStore} label="Branch Store Assignment *" onChange={(e) => setNewUserStore(e.target.value)}>
-              <MenuItem value="DailyMart Express (Mumbai)">DailyMart Express (Mumbai - Central)</MenuItem>
-              <MenuItem value="DailyMart Supercenter (Pune)">DailyMart Supercenter (Pune - West)</MenuItem>
-              <MenuItem value="DailyMart Metro (Bangalore)">DailyMart Metro (Bangalore - Urban)</MenuItem>
+            <Select value={newUserStoreId} label="Branch Store Assignment *" onChange={(e) => setNewUserStoreId(e.target.value)}>
+              {stores.length > 0 ? (
+                stores.map((s) => (
+                  <MenuItem key={s.Id || s.id} value={s.Id || s.id}>
+                    {s.Name || s.name} ({s.State || s.state})
+                  </MenuItem>
+                ))
+              ) : (
+                [
+                  <MenuItem key="store_mum_01" value="store_mum_01">DailyMart Express (Mumbai)</MenuItem>,
+                  <MenuItem key="store_pune_02" value="store_pune_02">DailyMart Supercenter (Pune)</MenuItem>,
+                  <MenuItem key="store_blr_03" value="store_blr_03">DailyMart Metro (Bangalore)</MenuItem>
+                ]
+              )}
             </Select>
           </FormControl>
         </DialogContent>
@@ -849,7 +898,25 @@ export default function UserManagement() {
               <MenuItem value="Admin">Admin</MenuItem>
               <MenuItem value="Store Manager">Store Manager</MenuItem>
               <MenuItem value="Cashier">Cashier</MenuItem>
-              <MenuItem value="Inventory">Inventory</MenuItem>
+              <MenuItem value="Inventory Manager">Inventory Manager</MenuItem>
+            </Select>
+          </FormControl>
+          <FormControl fullWidth margin="normal">
+            <InputLabel>Branch Store</InputLabel>
+            <Select value={editStoreId} label="Branch Store" onChange={(e) => setEditStoreId(e.target.value)}>
+              {stores.length > 0 ? (
+                stores.map((s) => (
+                  <MenuItem key={s.Id || s.id} value={s.Id || s.id}>
+                    {s.Name || s.name}
+                  </MenuItem>
+                ))
+              ) : (
+                [
+                  <MenuItem key="store_mum_01" value="store_mum_01">DailyMart Express (Mumbai)</MenuItem>,
+                  <MenuItem key="store_pune_02" value="store_pune_02">DailyMart Supercenter (Pune)</MenuItem>,
+                  <MenuItem key="store_blr_03" value="store_blr_03">DailyMart Metro (Bangalore)</MenuItem>
+                ]
+              )}
             </Select>
           </FormControl>
           <FormControl fullWidth margin="normal">
@@ -859,6 +926,15 @@ export default function UserManagement() {
               <MenuItem value="Suspended">Suspended (Blocked)</MenuItem>
             </Select>
           </FormControl>
+          <TextField
+            fullWidth
+            label="Reset Password (Optional)"
+            type="password"
+            placeholder="Leave blank to keep existing"
+            margin="normal"
+            value={editPassword}
+            onChange={(e) => setEditPassword(e.target.value)}
+          />
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>
           <Button onClick={() => setEditOpen(false)} sx={{ color: '#64748B' }}>

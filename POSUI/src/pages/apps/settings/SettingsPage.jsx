@@ -142,6 +142,13 @@ export default function SettingsPage() {
   const [toast, setToast] = useState({ open: false, message: '', severity: 'info' });
   const [saving, setSaving] = useState(false);
 
+  // Keep selectedStoreId synchronized when activeStore switches from header
+  useEffect(() => {
+    if (activeStore?.id) {
+      setSelectedStoreId(activeStore.id);
+    }
+  }, [activeStore?.id]);
+
   // Load stores list and target store profile
   useEffect(() => {
     async function load() {
@@ -149,11 +156,13 @@ export default function SettingsPage() {
         const storeList = await settingService.getStores();
         setStores(storeList || []);
 
-        const targetId = isAdmin 
+        const targetId = isAdmin
           ? (selectedStoreId || activeStore?.id || storeList[0]?.Id || 'store_mum_01')
           : (activeStore?.id || 'store_mum_01');
-        
-        setSelectedStoreId(targetId);
+
+        if (targetId !== selectedStoreId) {
+          setSelectedStoreId(targetId);
+        }
 
         const p = await settingService.getStoreProfile(targetId);
         if (p) {
@@ -194,7 +203,7 @@ export default function SettingsPage() {
       }
     }
     load();
-  }, [isAdmin]);
+  }, [isAdmin, activeStore?.id, selectedStoreId]);
 
   // Real-time polling when WhatsApp tab is active and phone is not yet connected
   useEffect(() => {
@@ -1099,7 +1108,7 @@ export default function SettingsPage() {
                 )}
                 <Chip
                   icon={<BatteryIcon sx={{ fontSize: '15px !important', color: '#16A34A !important' }} />}
-                  label={`Gateway Engine: D:\\POS\\OpenWA (:2785)`}
+                  label="Gateway Engine: OpenWA (:2785)"
                   sx={{ fontWeight: 600, bgcolor: '#F0FDF4', color: '#16A34A' }}
                 />
               </Box>

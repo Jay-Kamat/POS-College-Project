@@ -425,7 +425,7 @@ export default function VendorWiseSalesReport() {
                             height: 38
                           }}
                         >
-                          {row.VendorCode.replace('VND-', '')}
+                          {(row.VendorCode || 'VND').replace('VND-', '').slice(0, 4)}
                         </Avatar>
                         <Box>
                           <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1E293B' }}>

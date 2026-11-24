@@ -136,11 +136,33 @@ export default function MaterialInward() {
     return () => { isMounted = false; };
   }, [viewDocket?.Id]);
 
+  const enrichLabelUnits = (labels) => {
+    const countsByGroup = {};
+    labels.forEach((u) => {
+      const grp = `${u.ProductId || u.productId || 'p'}::${u.BatchNo || u.batchNo || u.BatchId || ''}`;
+      countsByGroup[grp] = (countsByGroup[grp] || 0) + 1;
+    });
+    const seenByGroup = {};
+    return labels.map((u, idx) => {
+      const grp = `${u.ProductId || u.productId || 'p'}::${u.BatchNo || u.batchNo || u.BatchId || ''}`;
+      seenByGroup[grp] = (seenByGroup[grp] || 0) + 1;
+      const code = u.Code || u.code || u.Serial || u.serial || '';
+      return {
+        ...u,
+        Code: code,
+        Serial: u.Serial || code,
+        UnitIndex: u.UnitIndex || seenByGroup[grp],
+        TotalUnits: u.TotalUnits || countsByGroup[grp] || 1,
+        _reactKey: u.Id || u.id || code || `${idx}`
+      };
+    });
+  };
+
   // Memoized Unit Barcodes for Step 3
   const allGeneratedUnits = useMemo(() => {
-    if (generatedLabels.length > 0) return generatedLabels;
+    if (generatedLabels.length > 0) return enrichLabelUnits(generatedLabels);
     if (!generatedInward || !Array.isArray(generatedInward.Items)) return [];
-    return generatedInward.Items.flatMap((itm) => itm.UnitBarcodes || []);
+    return enrichLabelUnits(generatedInward.Items.flatMap((itm) => itm.UnitBarcodes || []));
   }, [generatedInward, generatedLabels]);
 
   const filteredGeneratedUnits = useMemo(() => {
@@ -150,9 +172,9 @@ export default function MaterialInward() {
 
   // Memoized Unit Barcodes for Docket View Dialog
   const allDocketUnits = useMemo(() => {
-    if (docketLabels.length > 0) return docketLabels;
+    if (docketLabels.length > 0) return enrichLabelUnits(docketLabels);
     if (!viewDocket || !Array.isArray(viewDocket.Items)) return [];
-    return viewDocket.Items.flatMap((itm) => itm.UnitBarcodes || []);
+    return enrichLabelUnits(viewDocket.Items.flatMap((itm) => itm.UnitBarcodes || []));
   }, [viewDocket, docketLabels]);
 
   const filteredDocketUnits = useMemo(() => {
@@ -1161,7 +1183,7 @@ export default function MaterialInward() {
                 {/* Barcode Labels Preview Grid */}
                 <Grid container spacing={2.5}>
                   {filteredGeneratedUnits.map((unit, idx) => (
-                    <Grid item xs={12} sm={6} md={4} key={unit.Serial || idx}>
+                    <Grid item xs={12} sm={6} md={4} key={unit._reactKey || unit.Code || unit.Serial || idx}>
                       <Card sx={{
                         p: 2,
                         border: '1.5px solid #CBD5E1',
@@ -1402,7 +1424,7 @@ export default function MaterialInward() {
 
                   <Grid container spacing={2}>
                     {filteredDocketUnits.map((unit, idx) => (
-                      <Grid item xs={12} sm={6} md={4} key={unit.Serial || idx}>
+                      <Grid item xs={12} sm={6} md={4} key={unit._reactKey || unit.Code || unit.Serial || idx}>
                         <Card sx={{ p: 1.5, border: '1px solid #E2E8F0', borderRadius: 2, textAlign: 'center' }}>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
                             <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B' }}>DailyMart</Typography>
