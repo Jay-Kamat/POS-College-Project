@@ -17,8 +17,8 @@ import apiClient, { setAuthTokens } from '../../_api/apiClient';
 
 const PRECONFIGURED_CREDENTIALS = [
   { role: 'Admin', email: 'admin@dailymart.in', pass: 'Admin@Pass123', color: 'primary' },
-  { role: 'Store Manager', email: 'manager@dailymart.in', pass: 'Manager@Pass123', color: 'success' },
-  { role: 'Cashier', email: 'cashier@dailymart.in', pass: 'Cashier@Pass123', color: 'info' },
+  { role: 'Store Manager', email: 'manager.mumbai@dailymart.in', pass: 'Manager@Pass123', color: 'success' },
+  { role: 'Cashier', email: 'cashier1@dailymart.in', pass: 'Cashier@Pass123', color: 'info' },
   { role: 'Inventory', email: 'inventory@dailymart.in', pass: 'Inventory@Pass123', color: 'warning' }
 ];
 
@@ -90,6 +90,8 @@ export default function Login() {
       console.error('Login failure:', err);
       if (err.status === 423) {
         setErrorMessage('Account is temporarily locked due to consecutive failed login attempts. Please wait 15 minutes.');
+      } else if (err.status === 429) {
+        setErrorMessage('Too many login attempts. Please wait a minute and try again.');
       } else if (err.status === 401) {
         setErrorMessage('Invalid email or password. Please verify credentials.');
       } else {

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import {
   Box,
   Paper,
@@ -35,12 +36,13 @@ import {
 } from '@mui/icons-material';
 import invoiceService from '../../../_api/invoiceService';
 import whatsappService from '../../../_api/whatsappService';
-import { printThermalReceipt, printA4Invoice, numberToWordsINR } from '../../../utils/printService';
+import { printThermalReceipt, printA4Invoice, numberToWordsINR, getGstStateCode } from '../../../utils/printService';
 import { formatQtyWithUnit, getUnitMeta } from '../../../utils/uomHelper';
 
 export default function InvoiceDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { user, activeStore } = useSelector(state => state.auth);
   const [invoice, setInvoice] = useState(null);
   const [loading, setLoading] = useState(true);
   const [cancelOpen, setCancelOpen] = useState(false);
@@ -169,7 +171,7 @@ export default function InvoiceDetail() {
             variant="contained"
             color="primary"
             startIcon={<PrintIcon />}
-            onClick={() => printA4Invoice(invoice)}
+            onClick={() => printA4Invoice(invoice, { cashierName: user?.displayName })}
             sx={{ fontWeight: 600, bgcolor: '#3B5BDB', '&:hover': { bgcolor: '#2B44B8' } }}
           >
             Print A4 Invoice
@@ -180,7 +182,7 @@ export default function InvoiceDetail() {
             onClick={() => printThermalReceipt(invoice)}
             sx={{ fontWeight: 600 }}
           >
-            Print Thermal (80mm)
+            Print Thermal ({invoice.Store?.PaperSize || '80mm'})
           </Button>
           {(invoice.MobileNumber || invoice.mobile_number) && (
             <Button
@@ -289,7 +291,7 @@ export default function InvoiceDetail() {
                 GSTIN: {invoice.Store?.GstNumber || invoice.StoreGst || '27AABCU9603R1ZM'} | FSSAI: {invoice.Store?.FoodLicenseNumber || invoice.StoreFssai || '11522001000123'}
               </Typography>
               <Typography variant="body2" sx={{ color: '#4B5563' }}>
-                State: {invoice.Store?.State || 'Maharashtra'} (Code: 27) | Email: {invoice.Store?.Email || 'billing@dailymart.in'}
+                State: {invoice.Store?.State || 'Maharashtra'} (Code: {getGstStateCode(invoice.Store?.State || 'Maharashtra')}) | Email: {invoice.Store?.Email || 'billing@dailymart.in'}
               </Typography>
             </Box>
           </Box>
@@ -340,7 +342,7 @@ export default function InvoiceDetail() {
                 </Typography>
               )}
               <Typography variant="body2" color="text.secondary">
-                Place of Supply: Maharashtra (27)
+                Place of Supply: {invoice.CustomerState || invoice.customerState || invoice.Store?.State || 'Maharashtra'} ({getGstStateCode(invoice.CustomerState || invoice.customerState || invoice.Store?.State || 'Maharashtra')})
               </Typography>
             </Box>
           </Grid>
@@ -369,12 +371,12 @@ export default function InvoiceDetail() {
                 </Typography>
               </Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5 }}>
-                <Typography variant="body2" color="text.secondary">POS Terminal:</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>Counter 01 (Station A)</Typography>
+                <Typography variant="body2" color="text.secondary">POS Outlet:</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{invoice.Store?.Name || invoice.StoreName || activeStore?.name || 'Counter 01'}</Typography>
               </Box>
               <Box sx={{ display: 'flex', justifyContent: 'space-between', mt: 0.5 }}>
-                <Typography variant="body2" color="text.secondary">Cashier:</Typography>
-                <Typography variant="body2" sx={{ fontWeight: 600 }}>Admin Cashier</Typography>
+                <Typography variant="body2" color="text.secondary">Operator:</Typography>
+                <Typography variant="body2" sx={{ fontWeight: 600 }}>{invoice.CashierName || user?.displayName || 'Store Staff'}</Typography>
               </Box>
             </Box>
           </Grid>

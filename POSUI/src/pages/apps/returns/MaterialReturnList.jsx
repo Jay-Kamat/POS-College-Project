@@ -226,7 +226,7 @@ export default function MaterialReturnList() {
       const newNote = await returnService.createReturn({
         VendorId: vnd.Id,
         VendorName: vnd.Name,
-        StoreId: 'store_mum_01',
+        StoreId: activeStore?.id || 'store_mum_01',
         MaterialReturnId: rsn.Id,
         ReturnReason: rsn.Name,
         TotalReturnAmount: totalDebit,
@@ -267,7 +267,7 @@ export default function MaterialReturnList() {
   };
 
   const handlePrintNote = (note) => {
-    printDebitNote(note);
+    printDebitNote(note, { store: activeStore });
   };
 
   const getReasonChip = (reason) => {
@@ -1034,7 +1034,7 @@ export default function MaterialReturnList() {
                 Total Items: {formItems.length} lines | Return Qty: {formItems.reduce((s, i) => s + (parseInt(i.quantity, 10) || 0), 0)} units
               </Typography>
               <Typography variant="caption" sx={{ color: '#64748B' }}>
-                Store: store_mum_01 (Mumbai Central Superstore)
+                Store: {activeStore?.id || 'store_mum_01'} ({activeStore?.name || 'DailyMart Express'})
               </Typography>
             </Box>
             <Box sx={{ textAlign: 'right' }}>
@@ -1118,13 +1118,13 @@ export default function MaterialReturnList() {
                   />
                   <Box>
                     <Typography variant="h5" sx={{ fontWeight: 900, color: '#1E293B', letterSpacing: '-0.5px' }}>
-                      DAILYMART EXPRESS SUPERSTORE
+                      {(activeStore?.longName || activeStore?.name || 'DAILYMART EXPRESS').toUpperCase()}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Central Distribution & Logistics Hub, Andheri East
+                      {activeStore?.address || 'Plot 12, Commercial Hub, MG Road, Mumbai'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Mumbai, Maharashtra 400069 | GSTIN: 27AABCU9603R1ZM
+                      {activeStore?.state || 'Maharashtra'} | GSTIN: {activeStore?.gstin || activeStore?.gstNumber || '27AABCU9603R1ZM'}
                     </Typography>
                   </Box>
                 </Box>
@@ -1181,7 +1181,7 @@ export default function MaterialReturnList() {
                       {getReasonChip(activeNote.ReturnReason)}
                     </Box>
                     <Typography variant="body2" color="text.secondary">
-                      Store Location: store_mum_01 (Mumbai Superstore)
+                      Store Location: {activeNote.StoreId || activeStore?.id || 'store_mum_01'} ({activeStore?.name || 'DailyMart Express'})
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       Inspection Log: Passed receiving dock verification

@@ -13,6 +13,39 @@ import { parseLabelDimensions, formatLabelCode, parseLabelCode, DEFAULT_LABEL_SI
  *  4. printDebitNote(note, options)         - Vendor Material Return Debit Note
  */
 
+const GST_STATE_CODES = {
+  'jammu and kashmir': '01',
+  'himachal pradesh': '02',
+  punjab: '03',
+  chandigarh: '04',
+  uttarakhand: '05',
+  haryana: '06',
+  delhi: '07',
+  rajasthan: '08',
+  'uttar pradesh': '09',
+  bihar: '10',
+  sikkim: '11',
+  assam: '18',
+  'west bengal': '19',
+  jharkhand: '20',
+  odisha: '21',
+  chhattisgarh: '22',
+  'madhya pradesh': '23',
+  gujarat: '24',
+  maharashtra: '27',
+  'andhra pradesh': '37',
+  karnataka: '29',
+  goa: '30',
+  kerala: '32',
+  'tamil nadu': '33',
+  telangana: '36'
+};
+
+export function getGstStateCode(stateName = 'Maharashtra') {
+  const key = String(stateName || 'Maharashtra').trim().toLowerCase();
+  return GST_STATE_CODES[key] || '27';
+}
+
 /**
  * Converts numeric amount to Indian Rupee Words (e.g. 315 -> Three Hundred and Fifteen Rupees Only)
  */
@@ -379,15 +412,20 @@ export function printA4Invoice(invoice, options = {}) {
   const isCancelled = (invoice.recordStatus ?? invoice.RecordStatus) === 1;
   const items = Array.isArray(invoice.items) ? invoice.items : (Array.isArray(invoice.Items) ? invoice.Items : []);
   const docNum = invoice.documentNumber || invoice.DocumentNumber || 'INV';
-  const storeName = invoice.storeName || invoice.StoreName || 'DailyMart Express';
-  const storeAddress = invoice.storeAddress || invoice.StoreAddress || 'Plot 12, Commercial Hub, MG Road, Mumbai, Maharashtra 400001';
-  const storeGst = invoice.storeGst || invoice.StoreGst || '27AABCU9603R1ZM';
-  const storeFssai = invoice.storeFssai || invoice.StoreFssai || '11522001000123';
+  const storeName = invoice.storeName || invoice.StoreName || invoice.Store?.Name || 'DailyMart Express';
+  const storeAddress = invoice.storeAddress || invoice.StoreAddress || invoice.Store?.Address || 'Plot 12, Commercial Hub, MG Road, Mumbai, Maharashtra 400001';
+  const storeGst = invoice.storeGst || invoice.StoreGst || invoice.Store?.GstNumber || '27AABCU9603R1ZM';
+  const storeFssai = invoice.storeFssai || invoice.StoreFssai || invoice.Store?.FoodLicenseNumber || '11522001000123';
+  const storeState = invoice.storeState || invoice.StoreState || invoice.Store?.State || 'Maharashtra';
+  const storePhone = invoice.storePhone || invoice.StorePhone || invoice.Store?.MobileNumber || invoice.Store?.PhoneNumber || '+91 98765 43210';
+  const storeStateCode = getGstStateCode(storeState);
   const custName = invoice.customerName || invoice.CustomerName || 'Walk-in Customer';
   const rawMobile = invoice.mobileNumber || invoice.MobileNumber || '';
   const cleanMobile = rawMobile.replace(/[^0-9]/g, '');
   const custGst = invoice.customerGst || invoice.CustomerGst || invoice.customer?.gstin || '';
-  const custState = invoice.customerState || invoice.CustomerState || invoice.customer?.state || 'Maharashtra';
+  const custState = invoice.customerState || invoice.CustomerState || invoice.customer?.state || storeState;
+  const custStateCode = getGstStateCode(custState);
+  const cashierLabel = options.cashierName || invoice.cashierName || invoice.CashierName || 'Store Staff';
   const modeOfPayment = invoice.modeOfPayment !== undefined ? invoice.modeOfPayment : (invoice.ModeOfPayment !== undefined ? invoice.ModeOfPayment : 0);
   const paymentModeStr = modeOfPayment === 0 ? 'Cash' : (modeOfPayment === 1 ? 'UPI' : 'Card');
 
@@ -601,7 +639,7 @@ export function printA4Invoice(invoice, options = {}) {
             </div>
           </div>
           <div class="store-address"><strong>GSTIN:</strong> ${storeGst} | <strong>FSSAI:</strong> ${storeFssai}</div>
-          <div class="store-address">State: Maharashtra (Code: 27) | Phone: +91 98765 43210</div>
+          <div class="store-address">State: ${storeState} (Code: ${storeStateCode}) | Phone: ${storePhone}</div>
         </td>
         <td style="width: 40%;">
           <div class="invoice-title">TAX INVOICE</div>
@@ -621,14 +659,14 @@ export function printA4Invoice(invoice, options = {}) {
             <div style="font-size: 13px; font-weight: 700;">${custName}</div>
             ${cleanMobile ? `<div>Phone: +91 ${cleanMobile.slice(-10)}</div>` : ''}
             ${custGst ? `<div><strong>Customer GSTIN:</strong> ${custGst}</div>` : ''}
-            <div>State: ${custState} (Code: 27)</div>
+            <div>State: ${custState} (Code: ${custStateCode})</div>
           </td>
           <td>
             <div class="meta-title">Invoice & Dispatch Details</div>
-            <div><strong>Place of Supply:</strong> Maharashtra (27)</div>
+            <div><strong>Place of Supply:</strong> ${custState} (${custStateCode})</div>
             <div><strong>Reverse Charge:</strong> No</div>
-            <div><strong>Terminal:</strong> POS Terminal 01</div>
-            <div><strong>Cashier:</strong> Jay (Admin)</div>
+            <div><strong>Outlet:</strong> ${storeName}</div>
+            <div><strong>Cashier:</strong> ${cashierLabel}</div>
           </td>
         </tr>
       </table>
@@ -1129,12 +1167,18 @@ export function printDebitNote(note, options = {}) {
   const formattedDate = note.Date ? new Date(note.Date).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
   const amountWords = numberToWordsINR(note.TotalReturnAmount || 0);
 
+  const noteNo = note.DocumentNumber || note.ReturnNoteNumber || 'MRN-2026-00000';
+  const store = options.store || note.Store || {};
+  const storeName = store.name || store.Name || 'DailyMart Express';
+  const storeAddress = store.address || store.Address || 'Plot 12, Commercial Hub, MG Road, Mumbai';
+  const storeGst = store.gstin || store.gstNumber || store.GstNumber || '27AABCU9603R1ZM';
+
   const html = `
 <!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Debit Note - ${note.ReturnNoteNumber || 'MRN'}</title>
+  <title>Debit Note - ${noteNo}</title>
   <style>
     @page {
       size: A4 portrait;
@@ -1197,14 +1241,14 @@ export function printDebitNote(note, options = {}) {
     <div style="display: flex; align-items: center; gap: 10px;">
       <img src="/favicon.svg" alt="Logo" style="width: 44px; height: 44px; border-radius: 8px; object-fit: contain;" />
       <div>
-        <h2 style="margin: 0;">DailyMart Express</h2>
-        <div style="font-size: 11px; color: #4B5563;">Plot 12, Commercial Hub, MG Road, Mumbai</div>
-        <div style="font-size: 11px;">GSTIN: 27AABCU9603R1ZM</div>
+        <h2 style="margin: 0;">${storeName}</h2>
+        <div style="font-size: 11px; color: #4B5563;">${storeAddress}</div>
+        <div style="font-size: 11px;">GSTIN: ${storeGst}</div>
       </div>
     </div>
     <div style="text-align: right;">
       <div class="title">DEBIT NOTE</div>
-      <div><strong>Note No:</strong> ${note.DocumentNumber || note.ReturnNoteNumber || 'MRN-2026-00000'}</div>
+      <div><strong>Note No:</strong> ${noteNo}</div>
       <div><strong>Date:</strong> ${formattedDate}</div>
     </div>
   </div>
@@ -1270,7 +1314,7 @@ export function printDebitNote(note, options = {}) {
 </html>
 `;
 
-  return printHtmlViaIframe(html, `DebitNote_${note.DocumentNumber || note.ReturnNoteNumber || 'MRN'}`);
+  return printHtmlViaIframe(html, `DebitNote_${noteNo}`);
 }
 
 export default {

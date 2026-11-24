@@ -37,7 +37,7 @@ export default function ReportsHub() {
 
   useEffect(() => {
     async function loadStats() {
-      setLoading(false);
+      setLoading(true);
       try {
         const [dailyData, vendorSales, expiredStock] = await Promise.all([
           reportService.getDailySalesReport(),
@@ -57,6 +57,8 @@ export default function ReportsHub() {
         });
       } catch (err) {
         console.warn('Failed to load reports hub overview metrics:', err);
+      } finally {
+        setLoading(false);
       }
     }
     loadStats();
@@ -85,7 +87,7 @@ export default function ReportsHub() {
       gradient: 'linear-gradient(135deg, #ECFDF5 0%, #D1FAE5 100%)',
       badge: 'Margin Audit',
       statLabel: 'Suppliers Tracked',
-      statValue: `${metrics.vendorSalesCount || 5} Vendors`
+      statValue: `${metrics.vendorSalesCount} Vendors`
     },
     {
       title: 'Vendor-Wise Expired Stock',
@@ -191,7 +193,7 @@ export default function ReportsHub() {
                   Suppliers Monitored
                 </Typography>
                 <Typography variant="h5" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
-                  {metrics.vendorSalesCount || 5} Suppliers
+                  {metrics.vendorSalesCount} Suppliers
                 </Typography>
               </Box>
               <Avatar sx={{ bgcolor: '#ECFDF5', color: '#059669', width: 44, height: 44 }}>

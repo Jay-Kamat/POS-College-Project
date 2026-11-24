@@ -34,23 +34,36 @@ export const userService = {
   getPermissionsMatrix: async () => {
     const data = await apiClient.get('/api/users/permissions-matrix');
     if (Array.isArray(data)) {
+      const parsePerm = (val, fallback) => typeof val === 'string' ? JSON.parse(val) : (val || fallback);
       return data.map(row => ({
         module: row.module || row.Module,
-        admin: typeof row.admin === 'string' ? JSON.parse(row.admin) : (row.admin || { view: true, create: true, edit: true, delete: true, export: true }),
-        storeManager: typeof row.storeManager === 'string' ? JSON.parse(row.storeManager) : (row.storeManager || { view: true, create: true, edit: true, delete: false, export: true }),
-        cashier: typeof row.cashier === 'string' ? JSON.parse(row.cashier) : (row.cashier || { view: false, create: false, edit: false, delete: false, export: false }),
-        inventory: typeof row.inventory === 'string' ? JSON.parse(row.inventory) : (row.inventory || { view: false, create: false, edit: false, delete: false, export: false })
+        admin: parsePerm(row.admin, { view: true, create: true, edit: true, delete: true, export: true }),
+        storeManager: parsePerm(row.manager || row.storeManager, { view: true, create: true, edit: true, delete: false, export: true }),
+        cashier: parsePerm(row.cashier, { view: false, create: false, edit: false, delete: false, export: false }),
+        inventory: parsePerm(row.inventory, { view: false, create: false, edit: false, delete: false, export: false })
       }));
     }
     return [];
   },
 
   savePermissionsMatrix: async (matrix) => {
-    return await apiClient.post('/api/users/permissions-matrix/bulk', matrix);
+    const payload = Array.isArray(matrix)
+      ? matrix.map(row => ({
+          Module: row.module || row.Module,
+          Admin: row.admin,
+          Manager: row.storeManager || row.manager,
+          Cashier: row.cashier,
+          Inventory: row.inventory
+        }))
+      : matrix;
+    return await apiClient.post('/api/users/permissions-matrix/bulk', payload);
   },
 
-  updatePermission: async (moduleIndex, roleKey, actionKey, value) => {
-    return await apiClient.put('/api/users/permissions-matrix', { moduleIndex, roleKey, actionKey, value });
+  updatePermission: async (moduleOrIndex, roleKey, actionKey, value) => {
+    const payload = typeof moduleOrIndex === 'number'
+      ? { moduleIndex: moduleOrIndex, role: roleKey, roleKey, action: actionKey, actionKey, value }
+      : { module: moduleOrIndex, role: roleKey, action: actionKey, value };
+    return await apiClient.put('/api/users/permissions-matrix', payload);
   }
 };
 

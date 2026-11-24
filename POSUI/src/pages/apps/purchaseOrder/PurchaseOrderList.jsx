@@ -229,7 +229,7 @@ export default function PurchaseOrderList() {
       const created = await purchaseOrderService.createPurchaseOrder({
         VendorId: selectedVendor.Id,
         VendorName: selectedVendor.Name,
-        StoreId: 'store_mum_01',
+        StoreId: activeStore?.id || 'store_mum_01',
         Date: new Date().toISOString(),
         TotalAmount: totalAmount,
         Items: formattedItems,
@@ -987,7 +987,7 @@ export default function PurchaseOrderList() {
                 Total Items: {formItems.length} lines | Total Qty: {formItems.reduce((s, i) => s + (parseInt(i.quantity, 10) || 0), 0)} units
               </Typography>
               <Typography variant="caption" sx={{ color: '#64748B' }}>
-                Store: store_mum_01 (Mumbai Superstore Central Hub)
+                Store: {activeStore?.id || 'store_mum_01'} ({activeStore?.name || 'DailyMart Express'})
               </Typography>
             </Box>
             <Box sx={{ textAlign: 'right' }}>
@@ -1082,16 +1082,16 @@ export default function PurchaseOrderList() {
                   />
                   <Box>
                     <Typography variant="h5" sx={{ fontWeight: 900, color: '#1E293B', letterSpacing: '-0.5px' }}>
-                      RETAILPOS SUPERMARKET PVT LTD
+                      {(activeStore?.longName || activeStore?.name || 'DAILYMART EXPRESS').toUpperCase()}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Central Distribution & Logistics Hub, Andheri East
+                      {activeStore?.address || 'Plot 12, Commercial Hub, MG Road, Mumbai'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Mumbai, Maharashtra 400069 | GSTIN: 27AABCR1234F1Z9
+                      {activeStore?.state || 'Maharashtra'} | GSTIN: {activeStore?.gstin || activeStore?.gstNumber || '27AABCU9603R1ZM'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Email: procurement@retailpos.com | Ph: +91 (022) 555-0199
+                      Email: {activeStore?.email || 'procurement@dailymart.in'} | Ph: {activeStore?.mobile || activeStore?.mobileNumber || '+91 98765 43210'}
                     </Typography>
                   </Box>
                 </Box>
@@ -1145,13 +1145,13 @@ export default function PurchaseOrderList() {
                       Ship To / Delivery Destination
                     </Typography>
                     <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1E293B' }}>
-                      Mumbai Superstore (Store 01)
+                      {activeStore?.name || 'DailyMart Express'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Destination Store ID: store_mum_01
+                      Destination Store ID: {activePO.StoreId || activeStore?.id || 'store_mum_01'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
-                      Receiving Dock #2, MIDC Logistics Hub
+                      {activeStore?.address || 'Receiving Dock, Central Logistics Hub'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
                       Attn: Receiving & Inventory Audit Team

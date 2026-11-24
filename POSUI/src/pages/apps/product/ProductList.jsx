@@ -225,7 +225,7 @@ export default function ProductList() {
     if (!deleteConfirm.product) return;
     const { Id, Name } = deleteConfirm.product;
     try {
-      await productService.softDeleteProduct(Id);
+      await productService.deleteProduct(Id);
       setToast({ open: true, message: `Product "${Name}" successfully archived.`, severity: 'info' });
       setDeleteConfirm({ open: false, product: null });
       loadData();

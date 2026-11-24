@@ -58,6 +58,7 @@ import {
 
   removeItem,
   setCustomer,
+  setStoreState,
   setPaymentMode,
   setCashReceived,
   setIsPaymentReceived,
@@ -228,6 +229,13 @@ export default function PosTerminal() {
     }
     loadHeldBuckets();
   }, [activeStore?.id]);
+
+  // Sync store state for accurate IGST vs CGST/SGST calculation when active store changes
+  useEffect(() => {
+    if (activeStore?.state) {
+      dispatch(setStoreState(activeStore.state));
+    }
+  }, [activeStore?.id, activeStore?.state, dispatch]);
 
   // Load initial catalog and categories when component mounts or active store changes
   useEffect(() => {
@@ -481,12 +489,14 @@ export default function PosTerminal() {
           const prodId = String(prod.Id || prod.id || '');
           let reserveSuccess = false;
           let newStock = undefined;
+          const resolvedLabelId = labelData.LabelId || labelData.Id || labelData.id;
+          const resolvedLabelCode = labelData.LabelCode || labelData.Code || labelData.code || parsed.rawCode;
           try {
             const reserveRes = await bucketService.reserveItem({
               productId: prodId,
               quantity: 1,
-              labelUnitId: labelData.Id || labelData.id,
-              labelCode: labelData.Code || labelData.code,
+              labelUnitId: resolvedLabelId,
+              labelCode: resolvedLabelCode,
               storeId: activeStore?.id
             });
             reserveSuccess = reserveRes?.success === true || reserveRes?.status === 'success';
@@ -511,7 +521,7 @@ export default function PosTerminal() {
           // Decrement local product stock in products state
           setProducts(prev => prev.map(p => {
             if (String(p.Id || p.id) === prodId) {
-              const updatedStock = reserveRes.newStock !== undefined ? reserveRes.newStock : Math.max(0, parseFloat(p.StockQuantity || 0) - 1);
+              const updatedStock = newStock !== undefined ? newStock : Math.max(0, parseFloat(p.StockQuantity || 0) - 1);
               return { ...p, StockQuantity: updatedStock };
             }
             return p;
@@ -526,9 +536,9 @@ export default function PosTerminal() {
             Rate: prod.Cost !== undefined ? prod.Cost : prod.cost,
             Unit: prod.Unit || prod.unit || 'PCS',
             TaxPercent: prod.TaxPercent !== undefined ? prod.TaxPercent : prod.taxPercent,
-            StockQuantity: reserveRes.newStock !== undefined ? reserveRes.newStock : prod.StockQuantity,
-            LabelUnitId: labelData.Id || labelData.id,
-            LabelCode: labelData.Code || labelData.code,
+            StockQuantity: newStock !== undefined ? newStock : prod.StockQuantity,
+            LabelUnitId: resolvedLabelId,
+            LabelCode: resolvedLabelCode,
             BatchNo: batch.BatchNo || batch.batchNo,
             BatchId: batch.Id || batch.id,
             ExpiryDate: batch.ExpiryDate || batch.expiryDate,
@@ -555,7 +565,7 @@ export default function PosTerminal() {
         }
       } catch (err) {
         posAudio.playErrorBeep();
-        const errData = err.response?.data;
+        const errData = err.data || err.response?.data;
         if (errData?.isSold) {
           setToast({
             open: true,
@@ -676,7 +686,7 @@ export default function PosTerminal() {
 
   const handleSelectCustomer = (selectedCust) => {
     if (!selectedCust) {
-      dispatch(setCustomer({ name: 'Walk-in Customer', mobileNumber: '', state: 'Maharashtra', gstin: '' }));
+      dispatch(setCustomer({ name: 'Walk-in Customer', mobileNumber: '', state: activeStore?.state || 'Maharashtra', gstin: '' }));
       return;
     }
 
@@ -689,7 +699,7 @@ export default function PosTerminal() {
       id: selectedCust.Id,
       name: selectedCust.Name,
       mobileNumber: selectedCust.MobileNumber,
-      state: selectedCust.State || 'Maharashtra',
+      state: selectedCust.State || activeStore?.state || 'Maharashtra',
       gstin: selectedCust.GstNumber || ''
     }));
     setToast({
@@ -884,14 +894,14 @@ export default function PosTerminal() {
         ...invoice,
         storeName: invoice.storeName || invoice.StoreName || activeStore?.name || 'DailyMart Express',
         storeAddress: invoice.storeAddress || invoice.StoreAddress || activeStore?.address || 'Plot 12, Commercial Hub, MG Road, Mumbai',
-        storeGst: invoice.storeGst || invoice.StoreGst || activeStore?.gstNumber || '27AABCU9603R1ZM',
-        storeFssai: invoice.storeFssai || invoice.StoreFssai || activeStore?.fssaiNumber || '11522001000123'
+        storeGst: invoice.storeGst || invoice.StoreGst || activeStore?.gstin || activeStore?.gstNumber || '27AABCU9603R1ZM',
+        storeFssai: invoice.storeFssai || invoice.StoreFssai || activeStore?.fssai || activeStore?.foodLicenseNumber || activeStore?.fssaiNumber || '11522001000123'
       };
 
       setCreatedInvoice(enrichedInvoice);
       setShowSuccessDialog(true);
       dispatch(clearCart());
-      posAudio.playSuccess();
+      posAudio.playSuccessBeep();
 
       // Immediately re-fetch updated catalog from backend so stock deductions reflect live on screen!
       const refreshed = await productService.getProducts({
@@ -900,7 +910,7 @@ export default function PosTerminal() {
       });
       setProducts(refreshed);
     } catch (err) {
-      posAudio.playError();
+      posAudio.playErrorBeep();
       const is409 = err.status === 409 || err.message?.includes('Insufficient stock');
       setToast({
         open: true,
@@ -1690,14 +1700,23 @@ export default function PosTerminal() {
                   <Typography variant="caption" color="text.secondary">Taxable Subtotal</Typography>
                   <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.subtotal.toFixed(2)}</Typography>
                 </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
-                  <Typography variant="caption" color="text.secondary">CGST</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.cgst.toFixed(2)}</Typography>
-                </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
-                  <Typography variant="caption" color="text.secondary">SGST</Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.sgst.toFixed(2)}</Typography>
-                </Box>
+                {cart.igst > 0 ? (
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                    <Typography variant="caption" color="text.secondary">IGST (Inter-State)</Typography>
+                    <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.igst.toFixed(2)}</Typography>
+                  </Box>
+                ) : (
+                  <>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                      <Typography variant="caption" color="text.secondary">CGST</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.cgst.toFixed(2)}</Typography>
+                    </Box>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                      <Typography variant="caption" color="text.secondary">SGST</Typography>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.sgst.toFixed(2)}</Typography>
+                    </Box>
+                  </>
+                )}
                 {cart.roundOff !== 0 && (
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
                     <Typography variant="caption" color="text.secondary">Round Off</Typography>

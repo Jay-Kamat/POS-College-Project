@@ -10,6 +10,7 @@ const initialCustomer = {
 const initialState = {
   bucketId: 'bkt_temp_01',
   bucketNumber: 'BKT-01',
+  storeState: 'Maharashtra',
   customer: { ...initialCustomer },
   items: [],
   subtotal: 0,
@@ -24,7 +25,7 @@ const initialState = {
   isPaymentReceived: false
 };
 
-const recalculateTotals = (state, storeState = 'Maharashtra') => {
+const recalculateTotals = (state, storeState = state.storeState || 'Maharashtra') => {
   let sub = 0;
   let cgstSum = 0;
   let sgstSum = 0;
@@ -236,8 +237,17 @@ export const cartSlice = createSlice({
       state.customer = { ...state.customer, ...action.payload };
       recalculateTotals(state);
     },
+    setStoreState: (state, action) => {
+      const nextStoreState = action.payload || 'Maharashtra';
+      const prevStoreState = state.storeState || 'Maharashtra';
+      state.storeState = nextStoreState;
+      if (!state.customer?.mobileNumber && state.customer?.name === 'Walk-in Customer' && (!state.customer?.state || state.customer.state === prevStoreState)) {
+        state.customer.state = nextStoreState;
+      }
+      recalculateTotals(state, nextStoreState);
+    },
     resetCustomer: (state) => {
-      state.customer = { ...initialCustomer };
+      state.customer = { ...initialCustomer, state: state.storeState || 'Maharashtra' };
       recalculateTotals(state);
     },
     setPaymentMode: (state, action) => {
@@ -262,7 +272,7 @@ export const cartSlice = createSlice({
     },
     clearCart: (state) => {
       state.items = [];
-      state.customer = { ...initialCustomer };
+      state.customer = { ...initialCustomer, state: state.storeState || 'Maharashtra' };
       state.amountReceived = 0;
       state.changeDue = 0;
       state.isPaymentReceived = false;
@@ -305,6 +315,7 @@ export const {
   setQuantity,
   removeItem,
   setCustomer,
+  setStoreState,
   resetCustomer,
   setPaymentMode,
   setCashReceived,

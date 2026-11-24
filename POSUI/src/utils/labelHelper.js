@@ -105,10 +105,10 @@ export function parseLabelCode(rawInput) {
   }
 
   // Canonical label regex: <ProductNumber>-<BatchNo>-<Serial>
-  // Product numbers can be numeric (200100008401) or alphanumeric (PRD001, PRD_01)
-  // Batch numbers typically B0001, B0007, BATCH-1
-  // Serial is numeric digits
-  const labelRegex = /^([A-Za-z0-9_]+)-([A-Za-z0-9_]+)-(\d+)$/;
+  // Product numbers can be numeric (200100008401) or alphanumeric (PRD001, prd_milk_01)
+  // Batch numbers typically B0001, B0007, BCH-INIT-200100101001, BAT-20261020-0101-1
+  // Serial is the trailing numeric segment after the final '-'
+  const labelRegex = /^([A-Za-z0-9_]+)-([A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*)-(\d+)$/;
   const match = codeStr.match(labelRegex);
 
   if (match) {

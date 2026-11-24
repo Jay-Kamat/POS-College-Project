@@ -74,7 +74,6 @@ export default function MainLayout() {
   const { user, activeStore } = useSelector(state => state.auth);
 
   const [open, setOpen] = useState(true);
-  const [roleAnchor, setRoleAnchor] = useState(null);
   const [storeAnchor, setStoreAnchor] = useState(null);
   const [userAnchor, setUserAnchor] = useState(null);
   const [availableStores, setAvailableStores] = useState([]);
@@ -171,12 +170,27 @@ export default function MainLayout() {
       try {
         const stores = await settingService.getStores();
         setAvailableStores(stores || []);
+        const currentStoreId = activeStore?.id || user?.storeId || 'store_mum_01';
+        const match = Array.isArray(stores)
+          ? stores.find(s => (s.Id || s.id) === currentStoreId)
+          : null;
+        if (match) {
+          dispatch(setActiveStore({
+            id: match.Id || match.id,
+            name: match.Name || match.name,
+            address: match.Address || match.address,
+            state: match.State || match.state,
+            gstin: match.GstNumber || match.gstNumber,
+            fssai: match.FoodLicenseNumber || match.foodLicenseNumber,
+            phone: match.MobileNumber || match.mobileNumber
+          }));
+        }
       } catch (err) {
         console.warn('Failed to load stores for topbar:', err);
       }
     }
     loadStores();
-  }, []);
+  }, [user?.storeId]);
 
   const handleToggleDrawer = () => setOpen(!open);
 
@@ -195,12 +209,17 @@ export default function MainLayout() {
     { text: 'Users & Roles', path: '/apps/users', icon: <CustomerIcon />, roles: ['Admin', 'Store Manager'] },
   ];
 
-  const currentRole = user?.role || 'Admin';
+  const currentRole = user?.role || 'Cashier';
   const filteredNavItems = navigationItems.filter(item => 
     !user || item.roles.includes(currentRole)
   );
 
   const isAdmin = currentRole === 'Admin';
+  const homePath = currentRole === 'Cashier'
+    ? '/apps/bucket'
+    : (currentRole === 'Inventory' || currentRole === 'Inventory Manager')
+      ? '/apps/materialInward'
+      : '/dashboard';
 
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: '#F5F7FB' }}>
@@ -221,7 +240,7 @@ export default function MainLayout() {
             <IconButton edge="start" onClick={handleToggleDrawer} sx={{ color: '#4B5563' }}>
               {open ? <ChevronLeftIcon /> : <MenuIcon />}
             </IconButton>
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, cursor: 'pointer' }} onClick={() => navigate('/dashboard')}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.25, cursor: 'pointer' }} onClick={() => navigate(homePath)}>
               <Box
                 component="img"
                 src="/favicon.svg"
@@ -380,33 +399,14 @@ export default function MainLayout() {
               />
             </Tooltip>
 
-            {/* Role Switcher for Simulation & Testing */}
-            <Tooltip title="Switch Role for Simulation">
+            {/* Authenticated Role Indicator */}
+            <Tooltip title={`Authenticated Role: ${currentRole}`}>
               <Chip
                 label={`Role: ${currentRole}`}
                 color={isAdmin ? 'primary' : (currentRole === 'Store Manager' ? 'success' : 'default')}
-                onClick={(e) => setRoleAnchor(e.currentTarget)}
-                sx={{ fontWeight: 700, cursor: 'pointer' }}
+                sx={{ fontWeight: 700 }}
               />
             </Tooltip>
-            <Menu
-              anchorEl={roleAnchor}
-              open={Boolean(roleAnchor)}
-              onClose={() => setRoleAnchor(null)}
-            >
-              <MenuItem onClick={() => { dispatch(setRole('Admin')); setRoleAnchor(null); }}>
-                Admin (Full Access & Switch Outlets)
-              </MenuItem>
-              <MenuItem onClick={() => { dispatch(setRole('Store Manager')); setRoleAnchor(null); }}>
-                Store Manager (Edit Store Profile & Operations)
-              </MenuItem>
-              <MenuItem onClick={() => { dispatch(setRole('Cashier')); setRoleAnchor(null); navigate('/apps/bucket'); }}>
-                Cashier (POS Terminal & Invoices)
-              </MenuItem>
-              <MenuItem onClick={() => { dispatch(setRole('Inventory')); setRoleAnchor(null); navigate('/apps/materialInward'); }}>
-                Inventory (POs & Material Inward)
-              </MenuItem>
-            </Menu>
 
             {/* User Avatar & Profile / Logout Menu */}
             <Tooltip title={`${user?.displayName || 'User'} (${currentRole})`}>

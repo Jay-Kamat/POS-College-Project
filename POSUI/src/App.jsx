@@ -48,7 +48,7 @@ function RoleRoute({ allowedRoles, children }) {
 
 function RootIndexRedirect() {
   const { user } = useSelector((state) => state.auth);
-  const role = user?.role || 'Admin';
+  const role = user?.role || 'Cashier';
 
   if (role === 'Cashier') {
     return <Navigate to="/apps/bucket" replace />;
