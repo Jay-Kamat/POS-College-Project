@@ -51,8 +51,12 @@ Backend.NodeBackup/
 *.userosscache
 *.sln.docstates
 
-# Frontend Build Artifacts
+# Frontend Build & Test Artifacts
 POSUI/dist/
+POSUI/test-results/
+POSUI/playwright-report/
+test-results/
+playwright-report/
 dist/
 build/
 
