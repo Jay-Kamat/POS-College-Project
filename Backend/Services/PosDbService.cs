@@ -18,6 +18,83 @@ public class PosDbService
 
     public IDbConnection CreateConn() => _connectionFactory.CreateConnection();
 
+    private static string? GetJsonString(JsonElement el, params string[] names)
+    {
+        if (el.ValueKind != JsonValueKind.Object) return null;
+        foreach (var prop in el.EnumerateObject())
+        {
+            foreach (var n in names)
+            {
+                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.String)
+                        return prop.Value.GetString();
+                    if (prop.Value.ValueKind == JsonValueKind.Number)
+                        return prop.Value.GetRawText();
+                }
+            }
+        }
+        return null;
+    }
+
+    private static decimal GetJsonDecimal(JsonElement el, params string[] names)
+    {
+        if (el.ValueKind != JsonValueKind.Object) return 0m;
+        foreach (var prop in el.EnumerateObject())
+        {
+            foreach (var n in names)
+            {
+                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.Number)
+                        return prop.Value.GetDecimal();
+                    if (prop.Value.ValueKind == JsonValueKind.String && decimal.TryParse(prop.Value.GetString(), out var d))
+                        return d;
+                }
+            }
+        }
+        return 0m;
+    }
+
+    private static int GetJsonInt(JsonElement el, params string[] names)
+    {
+        if (el.ValueKind != JsonValueKind.Object) return 0;
+        foreach (var prop in el.EnumerateObject())
+        {
+            foreach (var n in names)
+            {
+                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetInt32(out var i))
+                        return i;
+                    if (prop.Value.ValueKind == JsonValueKind.Number)
+                        return (int)prop.Value.GetDecimal();
+                    if (prop.Value.ValueKind == JsonValueKind.String && int.TryParse(prop.Value.GetString(), out var parsed))
+                        return parsed;
+                }
+            }
+        }
+        return 0;
+    }
+
+    private static bool TryGetJsonProperty(JsonElement el, out JsonElement value, params string[] names)
+    {
+        value = default;
+        if (el.ValueKind != JsonValueKind.Object) return false;
+        foreach (var prop in el.EnumerateObject())
+        {
+            foreach (var n in names)
+            {
+                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = prop.Value;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
     public static string GetCurrentFinancialYear(DateTime? date = null)
     {
         var d = date ?? DateTime.UtcNow;
@@ -524,17 +601,17 @@ public class PosDbService
     public async Task<dynamic> SaveBucketAsync(JsonElement bucket, string? storeId = null)
     {
         using var conn = CreateConn();
-        var id = bucket.TryGetProperty("id", out var idProp) ? idProp.GetString() : $"bkt_held_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
-        var bucketNum = bucket.TryGetProperty("bucketNumber", out var bnProp) ? bnProp.GetString() : "BKT-01";
-        var custName = bucket.TryGetProperty("customerName", out var cnProp) ? cnProp.GetString() : "Walk-in";
-        var itemsCount = bucket.TryGetProperty("itemsCount", out var icProp) ? icProp.GetInt32() : 0;
-        var total = bucket.TryGetProperty("total", out var totProp) ? totProp.GetDecimal() : 0m;
-        var time = bucket.TryGetProperty("timestamp", out var tsProp) ? tsProp.GetString() : DateTime.UtcNow.ToString("HH:mm");
-        var cartDataJson = bucket.TryGetProperty("cartData", out var cdProp) ? cdProp.GetRawText() : "{}";
+        var id = GetJsonString(bucket, "id") ?? $"bkt_held_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+        var bucketNum = GetJsonString(bucket, "bucketNumber") ?? "BKT-01";
+        var custName = GetJsonString(bucket, "customerName") ?? "Walk-in";
+        var itemsCount = GetJsonInt(bucket, "itemsCount");
+        var total = GetJsonDecimal(bucket, "total");
+        var time = GetJsonString(bucket, "timestamp") ?? DateTime.UtcNow.ToString("HH:mm");
+        var cartDataJson = TryGetJsonProperty(bucket, out var cdProp, "cartData") ? cdProp.GetRawText() : "{}";
+        var requestedStoreId = GetJsonString(bucket, "storeId");
         var targetStoreId = !string.IsNullOrWhiteSpace(storeId)
             ? storeId.Trim()
-            : (bucket.TryGetProperty("storeId", out var stProp) ? stProp.GetString() : "store_mum_01");
-        if (string.IsNullOrWhiteSpace(targetStoreId)) targetStoreId = "store_mum_01";
+            : (!string.IsNullOrWhiteSpace(requestedStoreId) ? requestedStoreId.Trim() : "store_mum_01");
 
         var sql = @"
             INSERT INTO staged_buckets (id, bucket_number, customer_name, items_count, total, cart_data, timestamp, store_id, record_status)
@@ -1018,7 +1095,7 @@ public class PosDbService
         {
             try { inv.Items = JsonSerializer.Deserialize<List<InvoiceItem>>((string)r.itemsraw.ToString()) ?? new(); } catch { }
         }
-        inv.Store = await GetStoreProfileAsync();
+        inv.Store = await GetStoreProfileAsync(inv.StoreId);
         return inv;
     }
 
@@ -1121,6 +1198,7 @@ public class PosDbService
                 )).ToList();
 
                 decimal qtyNeeded = qty;
+                decimal runningStockAfter = Convert.ToDecimal(prodRow.stock_quantity ?? 0m);
                 foreach (var b in batches)
                 {
                     if (qtyNeeded <= 0) break;
@@ -1134,12 +1212,14 @@ public class PosDbService
                         transaction: tx
                     );
 
+                    if (!cart.IsStockPreDeducted)
+                        runningStockAfter = Math.Max(0m, runningStockAfter - take);
+
                     string mvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
-                    decimal curStock = Convert.ToDecimal(prodRow.stock_quantity ?? 0m);
                     await conn.ExecuteAsync(
                         @"INSERT INTO stock_movements (id, product_id, store_id, batch_id, movement_type, qty_delta, qty_after, reference_doc, created_by)
                           VALUES (@Id, @ProdId, @StoreId, @BId, 'SALE', @QtyDelta, @QtyAfter, @RefDoc, @CreatedBy)",
-                        new { Id = mvtId, ProdId = actualProdId, StoreId = targetStoreId, BId = bId, QtyDelta = -take, QtyAfter = Math.Max(0, curStock - take), RefDoc = documentNumber, CreatedBy = userId ?? "system" },
+                        new { Id = mvtId, ProdId = actualProdId, StoreId = targetStoreId, BId = bId, QtyDelta = -take, QtyAfter = runningStockAfter, RefDoc = documentNumber, CreatedBy = userId ?? "system" },
                         transaction: tx
                     );
 
@@ -1148,12 +1228,14 @@ public class PosDbService
 
                 if (qtyNeeded > 0)
                 {
+                    if (!cart.IsStockPreDeducted)
+                        runningStockAfter = Math.Max(0m, runningStockAfter - qtyNeeded);
+
                     string mvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
-                    decimal curStock = Convert.ToDecimal(prodRow.stock_quantity ?? 0m);
                     await conn.ExecuteAsync(
                         @"INSERT INTO stock_movements (id, product_id, store_id, batch_id, movement_type, qty_delta, qty_after, reference_doc, created_by)
                           VALUES (@Id, @ProdId, @StoreId, NULL, 'SALE', @QtyDelta, @QtyAfter, @RefDoc, @CreatedBy)",
-                        new { Id = mvtId, ProdId = actualProdId, StoreId = targetStoreId, QtyDelta = -qtyNeeded, QtyAfter = Math.Max(0, curStock - qtyNeeded), RefDoc = documentNumber, CreatedBy = userId ?? "system" },
+                        new { Id = mvtId, ProdId = actualProdId, StoreId = targetStoreId, QtyDelta = -qtyNeeded, QtyAfter = runningStockAfter, RefDoc = documentNumber, CreatedBy = userId ?? "system" },
                         transaction: tx
                     );
                 }
@@ -1412,19 +1494,20 @@ public class PosDbService
                         );
                     }
 
-                    await conn.ExecuteAsync(
+                    var restoredQtyAfter = await conn.ExecuteScalarAsync<decimal?>(
                         @"UPDATE products 
                           SET stock_quantity = stock_quantity + @Qty, updated_at = NOW() 
-                          WHERE id = @PId AND (store_id = @StoreId OR store_id IS NULL)",
+                          WHERE id = @PId AND (store_id = @StoreId OR store_id IS NULL)
+                          RETURNING stock_quantity",
                         new { Qty = qty, PId = pId, StoreId = invStoreId },
                         transaction: tx
-                    );
+                    ) ?? 0m;
 
                     string cancelMvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
                     await conn.ExecuteAsync(
                         @"INSERT INTO stock_movements (id, product_id, store_id, batch_id, movement_type, qty_delta, qty_after, reference_doc, created_by)
-                          VALUES (@Id, @PId, @StoreId, @BId, 'SALE_CANCEL', @QtyDelta, 0, @RefDoc, @CreatedBy)",
-                        new { Id = cancelMvtId, PId = pId, StoreId = invStoreId, BId = bId, QtyDelta = qty, RefDoc = docNum, CreatedBy = userId ?? "system" },
+                          VALUES (@Id, @PId, @StoreId, @BId, 'SALE_CANCEL', @QtyDelta, @QtyAfter, @RefDoc, @CreatedBy)",
+                        new { Id = cancelMvtId, PId = pId, StoreId = invStoreId, BId = bId, QtyDelta = qty, QtyAfter = restoredQtyAfter, RefDoc = docNum, CreatedBy = userId ?? "system" },
                         transaction: tx
                     );
                 }
@@ -1515,16 +1598,17 @@ public class PosDbService
             await conn.ExecuteAsync(seedSql);
         }
 
-        var sql = "SELECT id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus FROM stores WHERE record_status = 0 ORDER BY id;";
+        var sql = "SELECT id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, COALESCE(label_size, '50x30') as LabelSize, COALESCE(label_brand_name, 'DailyMart') as LabelBrandName, COALESCE(label_printer_offset_x, 0)::int as LabelPrinterOffsetX, COALESCE(label_printer_offset_y, 0)::int as LabelPrinterOffsetY, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus FROM stores WHERE record_status = 0 ORDER BY id;";
         return await conn.QueryAsync<Store>(sql);
     }
 
     public async Task<Store> GetStoreProfileAsync(string? storeId = null)
     {
         using var conn = CreateConn();
+        const string storeCols = "id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, COALESCE(label_size, '50x30') as LabelSize, COALESCE(label_brand_name, 'DailyMart') as LabelBrandName, COALESCE(label_printer_offset_x, 0)::int as LabelPrinterOffsetX, COALESCE(label_printer_offset_y, 0)::int as LabelPrinterOffsetY, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus";
         var sql = string.IsNullOrEmpty(storeId)
-            ? "SELECT id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus FROM stores WHERE record_status = 0 ORDER BY id LIMIT 1"
-            : "SELECT id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus FROM stores WHERE id = @StoreId LIMIT 1";
+            ? $"SELECT {storeCols} FROM stores WHERE record_status = 0 ORDER BY id LIMIT 1"
+            : $"SELECT {storeCols} FROM stores WHERE id = @StoreId LIMIT 1";
         
         var store = await conn.QueryFirstOrDefaultAsync<Store>(sql, new { StoreId = storeId });
         if (store != null) return store;
@@ -1532,7 +1616,7 @@ public class PosDbService
         // If specific store was queried and not found, fallback to first active store
         if (!string.IsNullOrEmpty(storeId))
         {
-            var fallback = await conn.QueryFirstOrDefaultAsync<Store>("SELECT id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus FROM stores WHERE record_status = 0 ORDER BY id LIMIT 1");
+            var fallback = await conn.QueryFirstOrDefaultAsync<Store>($"SELECT {storeCols} FROM stores WHERE record_status = 0 ORDER BY id LIMIT 1");
             if (fallback != null) return fallback;
         }
 
@@ -1546,7 +1630,9 @@ public class PosDbService
             Email = "mumbai01@dailymart.in",
             GstNumber = "27AABCU9603R1ZM",
             State = "Maharashtra",
-            PaperSize = "80mm"
+            PaperSize = "80mm",
+            LabelSize = "50x30",
+            LabelBrandName = "DailyMart"
         };
     }
 
@@ -1555,8 +1641,8 @@ public class PosDbService
         using var conn = CreateConn();
         if (string.IsNullOrEmpty(s.Id)) s.Id = $"store_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
         var sql = @"
-            INSERT INTO stores (id, name, long_name, address, mobile_number, phone_number, email, food_license_number, gst_number, country, state, invoice_prefix, receipt_footer_text, paper_size, enable_whatsapp_receipt, record_status)
-            VALUES (@Id, @Name, @LongName, @Address, @MobileNumber, @PhoneNumber, @Email, @FoodLicenseNumber, @GstNumber, COALESCE(@Country, 'India'), @State, COALESCE(@InvoicePrefix, 'INV'), @ReceiptFooterText, COALESCE(@PaperSize, '80mm'), @EnableWhatsAppReceipt, 0)
+            INSERT INTO stores (id, name, long_name, address, mobile_number, phone_number, email, food_license_number, gst_number, country, state, invoice_prefix, receipt_footer_text, paper_size, label_size, label_brand_name, label_printer_offset_x, label_printer_offset_y, enable_whatsapp_receipt, record_status)
+            VALUES (@Id, @Name, @LongName, @Address, @MobileNumber, @PhoneNumber, @Email, @FoodLicenseNumber, @GstNumber, COALESCE(@Country, 'India'), @State, COALESCE(@InvoicePrefix, 'INV'), @ReceiptFooterText, COALESCE(@PaperSize, '80mm'), COALESCE(@LabelSize, '50x30'), COALESCE(@LabelBrandName, 'DailyMart'), @LabelPrinterOffsetX, @LabelPrinterOffsetY, @EnableWhatsAppReceipt, 0)
             ON CONFLICT (id) DO UPDATE SET
                 name = EXCLUDED.name,
                 long_name = EXCLUDED.long_name,
@@ -1571,9 +1657,13 @@ public class PosDbService
                 invoice_prefix = EXCLUDED.invoice_prefix,
                 receipt_footer_text = EXCLUDED.receipt_footer_text,
                 paper_size = EXCLUDED.paper_size,
+                label_size = EXCLUDED.label_size,
+                label_brand_name = EXCLUDED.label_brand_name,
+                label_printer_offset_x = EXCLUDED.label_printer_offset_x,
+                label_printer_offset_y = EXCLUDED.label_printer_offset_y,
                 enable_whatsapp_receipt = EXCLUDED.enable_whatsapp_receipt,
                 updated_at = NOW()
-            RETURNING id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus;
+            RETURNING id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, COALESCE(label_size, '50x30') as LabelSize, COALESCE(label_brand_name, 'DailyMart') as LabelBrandName, COALESCE(label_printer_offset_x, 0)::int as LabelPrinterOffsetX, COALESCE(label_printer_offset_y, 0)::int as LabelPrinterOffsetY, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus;
         ";
         var created = await conn.QuerySingleAsync<Store>(sql, s);
 
@@ -1628,10 +1718,14 @@ public class PosDbService
                 invoice_prefix = COALESCE(@InvoicePrefix, invoice_prefix),
                 receipt_footer_text = COALESCE(@ReceiptFooterText, receipt_footer_text),
                 paper_size = COALESCE(@PaperSize, paper_size),
+                label_size = COALESCE(NULLIF(@LabelSize, ''), label_size),
+                label_brand_name = COALESCE(NULLIF(@LabelBrandName, ''), label_brand_name),
+                label_printer_offset_x = @LabelPrinterOffsetX,
+                label_printer_offset_y = @LabelPrinterOffsetY,
                 enable_whatsapp_receipt = @EnableWhatsAppReceipt,
                 updated_at = NOW()
             WHERE id = @Id
-            RETURNING id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus;
+            RETURNING id as Id, name as Name, long_name as LongName, address as Address, mobile_number as MobileNumber, phone_number as PhoneNumber, email as Email, food_license_number as FoodLicenseNumber, gst_number as GstNumber, country as Country, state as State, invoice_prefix as InvoicePrefix, receipt_footer_text as ReceiptFooterText, paper_size as PaperSize, COALESCE(label_size, '50x30') as LabelSize, COALESCE(label_brand_name, 'DailyMart') as LabelBrandName, COALESCE(label_printer_offset_x, 0)::int as LabelPrinterOffsetX, COALESCE(label_printer_offset_y, 0)::int as LabelPrinterOffsetY, enable_whatsapp_receipt as EnableWhatsAppReceipt, record_status as RecordStatus;
         ";
         return await conn.QuerySingleAsync<Store>(sql, new {
             s.Name,
@@ -1647,6 +1741,10 @@ public class PosDbService
             s.InvoicePrefix,
             s.ReceiptFooterText,
             s.PaperSize,
+            s.LabelSize,
+            s.LabelBrandName,
+            s.LabelPrinterOffsetX,
+            s.LabelPrinterOffsetY,
             s.EnableWhatsAppReceipt,
             Id = targetId
         });
@@ -1706,8 +1804,8 @@ public class PosDbService
     {
         var id = $"vnd_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
         using var conn = CreateConn();
-        var count = await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM vendors");
-        var code = string.IsNullOrWhiteSpace(v.VendorCode) ? $"VND-{101 + count}" : v.VendorCode;
+        var maxCodeNum = await conn.ExecuteScalarAsync<int>("SELECT COALESCE(MAX(NULLIF(regexp_replace(vendor_code, '\\D', '', 'g'), '')::int), 100) FROM vendors");
+        var code = string.IsNullOrWhiteSpace(v.VendorCode) ? $"VND-{maxCodeNum + 1}" : v.VendorCode.Trim();
 
         var sql = @"
             INSERT INTO vendors (id, vendor_code, name, address, city, pin, email, mobile_number, note)
@@ -1865,17 +1963,17 @@ public class PosDbService
 
         try
         {
+            var requestedStoreId = GetJsonString(data, "storeId", "StoreId");
             var targetStoreId = !string.IsNullOrWhiteSpace(storeId)
                 ? storeId.Trim()
-                : (data.TryGetProperty("StoreId", out var sId) ? sId.GetString() : "store_mum_01");
-            if (string.IsNullOrWhiteSpace(targetStoreId)) targetStoreId = "store_mum_01";
+                : (!string.IsNullOrWhiteSpace(requestedStoreId) ? requestedStoreId.Trim() : "store_mum_01");
 
             var fy = GetCurrentFinancialYear();
             var seq = await AllocateDocumentSequenceAsync(targetStoreId, "PO", fy, tx);
             var docNum = $"PO-{fy}-{seq:D6}";
 
-            var vendorId = data.TryGetProperty("VendorId", out var vId) ? vId.GetString() : "vnd_01";
-            var vendorName = data.TryGetProperty("VendorName", out var vNm) ? vNm.GetString() : null;
+            var vendorId = GetJsonString(data, "vendorId", "VendorId") ?? "vnd_01";
+            var vendorName = GetJsonString(data, "vendorName", "VendorName");
             if (string.IsNullOrWhiteSpace(vendorName))
             {
                 var vRow = await conn.QueryFirstOrDefaultAsync<string>(
@@ -1883,14 +1981,19 @@ public class PosDbService
                 vendorName = vRow ?? "Supplier";
             }
 
-            decimal totalAmount = 0;
-            if (data.TryGetProperty("TotalAmount", out var ta))
-            {
-                if (ta.ValueKind == JsonValueKind.Number) totalAmount = ta.GetDecimal();
-                else if (decimal.TryParse(ta.GetString(), out var parsedTa)) totalAmount = parsedTa;
-            }
+            decimal totalAmount = GetJsonDecimal(data, "totalAmount", "TotalAmount");
+            var hasItems = TryGetJsonProperty(data, out var itms, "items", "Items") && itms.ValueKind == JsonValueKind.Array;
+            var itemsJson = hasItems ? itms.GetRawText() : "[]";
 
-            var itemsJson = data.TryGetProperty("Items", out var itms) ? itms.GetRawText() : "[]";
+            if (totalAmount <= 0 && hasItems)
+            {
+                foreach (var itm in itms.EnumerateArray())
+                {
+                    var q = GetJsonDecimal(itm, "quantity", "orderedQty", "qty");
+                    var r = GetJsonDecimal(itm, "rate", "cost", "costPrice", "unitCost");
+                    totalAmount += q * r;
+                }
+            }
 
             var sql = @"
                 INSERT INTO purchase_orders (id, document_number, vendor_id, vendor_name, store_id, status, total_amount, items)
@@ -1996,44 +2099,6 @@ public class PosDbService
             ActiveVendors = activeVendors,
             PoInwards = poInwards
         };
-    }
-
-    private static string? GetJsonString(JsonElement el, params string[] names)
-    {
-        if (el.ValueKind != JsonValueKind.Object) return null;
-        foreach (var prop in el.EnumerateObject())
-        {
-            foreach (var n in names)
-            {
-                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (prop.Value.ValueKind == JsonValueKind.String)
-                        return prop.Value.GetString();
-                    if (prop.Value.ValueKind == JsonValueKind.Number)
-                        return prop.Value.GetRawText();
-                }
-            }
-        }
-        return null;
-    }
-
-    private static decimal GetJsonDecimal(JsonElement el, params string[] names)
-    {
-        if (el.ValueKind != JsonValueKind.Object) return 0m;
-        foreach (var prop in el.EnumerateObject())
-        {
-            foreach (var n in names)
-            {
-                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (prop.Value.ValueKind == JsonValueKind.Number)
-                        return prop.Value.GetDecimal();
-                    if (prop.Value.ValueKind == JsonValueKind.String && decimal.TryParse(prop.Value.GetString(), out var d))
-                        return d;
-                }
-            }
-        }
-        return 0m;
     }
 
     public async Task<dynamic> CreateMaterialInwardAsync(JsonElement data, string? storeId = null, string? userId = "user_admin_01")
@@ -2429,62 +2494,47 @@ public class PosDbService
 
         try
         {
+            var requestedStoreId = GetJsonString(data, "storeId", "StoreId");
             var targetStoreId = !string.IsNullOrWhiteSpace(storeId)
                 ? storeId.Trim()
-                : (data.TryGetProperty("StoreId", out var sId) ? sId.GetString() : "store_mum_01");
-            if (string.IsNullOrWhiteSpace(targetStoreId)) targetStoreId = "store_mum_01";
+                : (!string.IsNullOrWhiteSpace(requestedStoreId) ? requestedStoreId.Trim() : "store_mum_01");
 
             var fy = GetCurrentFinancialYear();
             var mrnSeq = await AllocateDocumentSequenceAsync(targetStoreId, "MRN", fy, tx);
             var docNum = $"MRN-{fy}-{mrnSeq:D6}";
 
-            var vendorId = data.TryGetProperty("VendorId", out var vId) ? vId.GetString() : "vnd_01";
-            var vendorName = data.TryGetProperty("VendorName", out var vNm) ? vNm.GetString() : null;
+            var vendorId = GetJsonString(data, "vendorId", "VendorId") ?? "vnd_01";
+            var vendorName = GetJsonString(data, "vendorName", "VendorName");
             if (string.IsNullOrWhiteSpace(vendorName))
             {
                 vendorName = await conn.QueryFirstOrDefaultAsync<string>(
                     "SELECT name FROM vendors WHERE id = @Id", new { Id = vendorId }, transaction: tx) ?? "Supplier";
             }
 
-            var materialReturnId = data.TryGetProperty("MaterialReturnId", out var mrId) ? mrId.GetString() : "ret_01";
-            var returnReason = data.TryGetProperty("ReturnReason", out var rr) ? rr.GetString() : null;
+            var materialReturnId = GetJsonString(data, "materialReturnId", "returnReasonId", "reasonId") ?? "ret_01";
+            var returnReason = GetJsonString(data, "returnReason", "reason");
             if (string.IsNullOrWhiteSpace(returnReason))
             {
                 returnReason = await conn.QueryFirstOrDefaultAsync<string>(
                     "SELECT name FROM return_reasons WHERE id = @Id", new { Id = materialReturnId }, transaction: tx) ?? "Expired Goods";
             }
 
-            decimal totalAmount = 0;
-            if (data.TryGetProperty("TotalReturnAmount", out var tra))
-            {
-                if (tra.ValueKind == JsonValueKind.Number) totalAmount = tra.GetDecimal();
-                else if (decimal.TryParse(tra.GetString(), out var parsedTra)) totalAmount = parsedTra;
-            }
-            else if (data.TryGetProperty("TotalAmount", out var ta))
-            {
-                if (ta.ValueKind == JsonValueKind.Number) totalAmount = ta.GetDecimal();
-                else if (decimal.TryParse(ta.GetString(), out var parsedTa)) totalAmount = parsedTa;
-            }
-
-            var itemsJson = data.TryGetProperty("Items", out var itms) ? itms.GetRawText() : "[]";
+            decimal totalAmount = GetJsonDecimal(data, "totalReturnAmount", "totalAmount");
+            var hasItems = TryGetJsonProperty(data, out var itemsArray, "items", "Items") && itemsArray.ValueKind == JsonValueKind.Array;
+            var itemsJson = hasItems ? itemsArray.GetRawText() : "[]";
 
             // Decrement inventory stock and deduct from batches
-            if (data.TryGetProperty("Items", out var itemsArray) && itemsArray.ValueKind == JsonValueKind.Array)
+            if (hasItems)
             {
                 foreach (var itm in itemsArray.EnumerateArray())
                 {
-                    var prodId = itm.TryGetProperty("ProductId", out var pid) ? pid.GetString() : "";
-                    var batchBarcode = itm.TryGetProperty("BatchBarcode", out var bbc) ? bbc.GetString() : null;
-                    decimal qty = 0;
-                    if (itm.TryGetProperty("Quantity", out var q))
+                    var prodId = GetJsonString(itm, "productId", "id") ?? "";
+                    var batchBarcode = GetJsonString(itm, "batchBarcode", "batchNo");
+                    decimal qty = GetJsonDecimal(itm, "quantity", "returnQty", "qty");
+                    decimal rate = GetJsonDecimal(itm, "rate", "cost", "costPrice", "unitCost");
+                    if (totalAmount <= 0 && qty > 0 && rate > 0)
                     {
-                        if (q.ValueKind == JsonValueKind.Number) qty = q.GetDecimal();
-                        else if (decimal.TryParse(q.GetString(), out var pq)) qty = pq;
-                    }
-                    else if (itm.TryGetProperty("ReturnQty", out var rq))
-                    {
-                        if (rq.ValueKind == JsonValueKind.Number) qty = rq.GetDecimal();
-                        else if (decimal.TryParse(rq.GetString(), out var prq)) qty = prq;
+                        totalAmount += qty * rate;
                     }
 
                     if (!string.IsNullOrWhiteSpace(prodId) && qty > 0)
@@ -2643,9 +2693,18 @@ public class PosDbService
         var products = (await conn.QueryAsync<(string Id, string Name, string ProductNumber, decimal Cost, bool IsExpDate, int? Days, decimal StockQuantity)>(
             prodSql, p
         )).ToList();
-        var lowStockCount = products.Count(p => p.StockQuantity < 20);
-        var expiringCount = products.Count(p => p.IsExpDate && p.Days.HasValue && p.Days.Value <= 5);
-        var expiredCount = products.Count(p => p.IsExpDate && p.Days.HasValue && p.Days.Value <= 0);
+        var lowStockCount = products.Count(prod => prod.StockQuantity < 20);
+
+        var batchExpirySql = @"
+            SELECT
+                COUNT(*) FILTER (WHERE qty_remaining > 0 AND expiry_date <= (CURRENT_DATE + INTERVAL '7 days')) AS ExpiringCount,
+                COUNT(*) FILTER (WHERE qty_remaining > 0 AND expiry_date <= CURRENT_DATE) AS ExpiredCount
+            FROM stock_batches
+            WHERE (@StoreId IS NULL OR store_id = @StoreId);
+        ";
+        var batchExpiryRow = await conn.QueryFirstOrDefaultAsync(batchExpirySql, new { StoreId = !string.IsNullOrWhiteSpace(storeId) ? storeId.Trim() : null });
+        int expiringCount = batchExpiryRow != null ? (int)(batchExpiryRow.expiringcount ?? 0) : 0;
+        int expiredCount = batchExpiryRow != null ? (int)(batchExpiryRow.expiredcount ?? 0) : 0;
 
         var recentInvoices = (await GetInvoicesAsync(null, null, null, null, "all", storeId)).Take(5);
 
@@ -2752,39 +2811,97 @@ public class PosDbService
         var vendors = (await GetVendorsAsync(null)).ToList();
         var invoices = (await GetInvoicesAsync(null, null, null, null, "active", storeId)).ToList();
 
+        // Derive product -> supplier vendor dynamically from stock_batches + material_inward & purchase_orders
+        var productToVendor = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        var batchSql = @"
+            SELECT b.product_id, mi.vendor_id
+            FROM stock_batches b
+            JOIN material_inward mi ON b.grn_id = mi.id
+            WHERE mi.vendor_id IS NOT NULL
+              AND (@StoreId IS NULL OR b.store_id = @StoreId)
+            ORDER BY b.created_at ASC;
+        ";
+        var batchMappings = await conn.QueryAsync(batchSql, new { StoreId = !string.IsNullOrWhiteSpace(storeId) ? storeId.Trim() : null });
+        foreach (var bm in batchMappings)
+        {
+            if (bm.product_id != null && bm.vendor_id != null)
+                productToVendor[(string)bm.product_id] = (string)bm.vendor_id;
+        }
+
+        var inwardAndPoRows = await conn.QueryAsync(@"
+            SELECT vendor_id, items::text AS items_raw FROM material_inward WHERE record_status = 0 AND vendor_id IS NOT NULL
+            UNION ALL
+            SELECT vendor_id, items::text AS items_raw FROM purchase_orders WHERE record_status = 0 AND vendor_id IS NOT NULL
+        ");
+        foreach (var row in inwardAndPoRows)
+        {
+            if (row.vendor_id == null || row.items_raw == null) continue;
+            string vId = (string)row.vendor_id;
+            try
+            {
+                using var doc = JsonDocument.Parse((string)row.items_raw);
+                if (doc.RootElement.ValueKind != JsonValueKind.Array) continue;
+                foreach (var itm in doc.RootElement.EnumerateArray())
+                {
+                    var pId = GetJsonString(itm, "productId", "ProductId", "id");
+                    var pNum = GetJsonString(itm, "productNumber", "ProductNumber", "barcode", "Barcode");
+                    if (!string.IsNullOrWhiteSpace(pId) && !productToVendor.ContainsKey(pId))
+                        productToVendor[pId] = vId;
+                    if (!string.IsNullOrWhiteSpace(pNum) && !productToVendor.ContainsKey(pNum))
+                        productToVendor[pNum] = vId;
+                }
+            }
+            catch { }
+        }
+
+        var totalsByVendor = new Dictionary<string, (int ItemsSold, decimal TotalQty, decimal SalesValue)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var inv in invoices)
+        {
+            if (inv.Items == null) continue;
+            foreach (var itm in inv.Items)
+            {
+                string? mappedVendorId = null;
+                if (!string.IsNullOrWhiteSpace(itm.ProductId) && productToVendor.TryGetValue(itm.ProductId, out var vid1))
+                    mappedVendorId = vid1;
+                else if (!string.IsNullOrWhiteSpace(itm.ProductNumber) && productToVendor.TryGetValue(itm.ProductNumber, out var vid2))
+                    mappedVendorId = vid2;
+
+                if (mappedVendorId == null)
+                    mappedVendorId = "__UNASSIGNED__";
+
+                totalsByVendor.TryGetValue(mappedVendorId, out var curr);
+                totalsByVendor[mappedVendorId] = (curr.ItemsSold + 1, curr.TotalQty + itm.Quantity, curr.SalesValue + itm.Total);
+            }
+        }
+
         var result = new List<dynamic>();
         foreach (var v in vendors)
         {
-            int itemsSold = 0;
-            decimal totalQty = 0;
-            decimal salesValue = 0;
-
-            foreach (var inv in invoices)
-            {
-                if (inv.Items == null) continue;
-                foreach (var itm in inv.Items)
-                {
-                    var name = itm.ProductName ?? "";
-                    if ((v.VendorCode == "VND-101" && (name.Contains("Milk", StringComparison.OrdinalIgnoreCase) || name.Contains("Butter", StringComparison.OrdinalIgnoreCase) || name.Contains("Coffee", StringComparison.OrdinalIgnoreCase))) ||
-                        (v.VendorCode == "VND-102" && (name.Contains("Bread", StringComparison.OrdinalIgnoreCase) || name.Contains("Cake", StringComparison.OrdinalIgnoreCase) || name.Contains("Chips", StringComparison.OrdinalIgnoreCase))) ||
-                        (v.VendorCode == "VND-103" && (name.Contains("Rice", StringComparison.OrdinalIgnoreCase) || name.Contains("Tea", StringComparison.OrdinalIgnoreCase))))
-                    {
-                        itemsSold++;
-                        totalQty += itm.Quantity;
-                        salesValue += itm.Total;
-                    }
-                }
-            }
-
+            totalsByVendor.TryGetValue(v.Id, out var agg);
             result.Add(new
             {
                 VendorCode = v.VendorCode,
                 VendorName = v.Name,
                 City = v.City ?? "Mumbai",
-                ItemsSold = itemsSold,
-                TotalQuantity = totalQty,
-                SalesValue = salesValue,
-                MarginEarned = Math.Round(salesValue * 0.15m, 2)
+                ItemsSold = agg.ItemsSold,
+                TotalQuantity = agg.TotalQty,
+                SalesValue = agg.SalesValue,
+                MarginEarned = Math.Round(agg.SalesValue * 0.15m, 2)
+            });
+        }
+
+        if (totalsByVendor.TryGetValue("__UNASSIGNED__", out var unassigned) && unassigned.SalesValue > 0)
+        {
+            result.Add(new
+            {
+                VendorCode = "DIRECT",
+                VendorName = "Direct / Unassigned Inventory",
+                City = "-",
+                ItemsSold = unassigned.ItemsSold,
+                TotalQuantity = unassigned.TotalQty,
+                SalesValue = unassigned.SalesValue,
+                MarginEarned = Math.Round(unassigned.SalesValue * 0.15m, 2)
             });
         }
         return result;
@@ -2827,25 +2944,51 @@ public class PosDbService
     public async Task<IEnumerable<UserDto>> GetUsersAsync()
     {
         using var conn = CreateConn();
-        var sql = "SELECT id as Id, name as Name, email as Email, role as Role, store as Store, status as Status, last_login as LastLogin FROM users WHERE record_status = 0 ORDER BY created_at";
+        var sql = "SELECT id as Id, name as Name, email as Email, role as Role, store as Store, store_id as StoreId, status as Status, last_login as LastLogin FROM users WHERE record_status = 0 ORDER BY created_at";
         return await conn.QueryAsync<UserDto>(sql);
     }
 
-    public async Task<UserDto> CreateUserAsync(UserDto u)
+    public async Task<UserDto> CreateUserAsync(UserDto u, string? password = null)
     {
         var id = $"user_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
         using var conn = CreateConn();
+
+        var resolvedStoreId = !string.IsNullOrWhiteSpace(u.StoreId) ? u.StoreId.Trim() : null;
+        var resolvedStoreName = !string.IsNullOrWhiteSpace(u.Store) ? u.Store.Trim() : null;
+
+        if (resolvedStoreId == null && resolvedStoreName != null)
+        {
+            resolvedStoreId = await conn.QueryFirstOrDefaultAsync<string?>(
+                "SELECT id FROM stores WHERE LOWER(name) = LOWER(@Name) AND record_status = 0 LIMIT 1",
+                new { Name = resolvedStoreName });
+        }
+        resolvedStoreId ??= "store_mum_01";
+
+        if (resolvedStoreName == null)
+        {
+            resolvedStoreName = await conn.QueryFirstOrDefaultAsync<string?>(
+                "SELECT name FROM stores WHERE id = @Id LIMIT 1",
+                new { Id = resolvedStoreId }) ?? "DailyMart Express (Mumbai)";
+        }
+
+        string? passwordHash = !string.IsNullOrWhiteSpace(password)
+            ? BCrypt.Net.BCrypt.HashPassword(password.Trim(), 11)
+            : null;
+
         var sql = @"
-            INSERT INTO users (id, name, email, role, store, status, last_login)
-            VALUES (@Id, @Name, @Email, @Role, @Store, 'Active', 'Never')
-            RETURNING id as Id, name as Name, email as Email, role as Role, store as Store, status as Status, last_login as LastLogin;
+            INSERT INTO users (id, name, email, role, store, store_id, password_hash, status, last_login)
+            VALUES (@Id, @Name, @Email, @Role, @Store, @StoreId, @PasswordHash, COALESCE(NULLIF(@Status, ''), 'Active'), 'Never')
+            RETURNING id as Id, name as Name, email as Email, role as Role, store as Store, store_id as StoreId, status as Status, last_login as LastLogin;
         ";
         return await conn.QuerySingleAsync<UserDto>(sql, new {
             Id = id,
             u.Name,
-            u.Email,
+            Email = u.Email.Trim(),
             Role = string.IsNullOrEmpty(u.Role) ? "Cashier" : u.Role,
-            Store = string.IsNullOrEmpty(u.Store) ? "DailyMart Express (Mumbai)" : u.Store
+            Store = resolvedStoreName,
+            StoreId = resolvedStoreId,
+            PasswordHash = passwordHash,
+            u.Status
         });
     }
 
@@ -2856,6 +2999,7 @@ public class PosDbService
             SELECT 
                 COUNT(*) FILTER (WHERE record_status = 0) as TotalUsers,
                 COUNT(*) FILTER (WHERE record_status = 0 AND LOWER(role) = 'admin') as Admins,
+                COUNT(*) FILTER (WHERE record_status = 0 AND LOWER(role) LIKE '%manager%' AND LOWER(role) NOT LIKE '%inventory%') as StoreManagers,
                 COUNT(*) FILTER (WHERE record_status = 0 AND LOWER(role) = 'cashier') as Cashiers,
                 COUNT(*) FILTER (WHERE record_status = 0 AND LOWER(role) LIKE '%inventory%') as InventoryManagers
             FROM users;
@@ -2865,6 +3009,7 @@ public class PosDbService
         {
             totalUsers = (int)(row?.totalusers ?? 0),
             admins = (int)(row?.admins ?? 0),
+            storeManagers = (int)(row?.storemanagers ?? 0),
             cashiers = (int)(row?.cashiers ?? 0),
             inventoryManagers = (int)(row?.inventorymanagers ?? 0)
         };
@@ -2873,23 +3018,37 @@ public class PosDbService
     public async Task<UserDto?> UpdateUserRoleAsync(string id, string role)
     {
         using var conn = CreateConn();
-        var sql = "UPDATE users SET role = @Role, updated_at = NOW() WHERE id = @Id RETURNING id as Id, name as Name, email as Email, role as Role, store as Store, status as Status, last_login as LastLogin";
+        var sql = "UPDATE users SET role = @Role, updated_at = NOW() WHERE id = @Id RETURNING id as Id, name as Name, email as Email, role as Role, store as Store, store_id as StoreId, status as Status, last_login as LastLogin";
         return await conn.QueryFirstOrDefaultAsync<UserDto>(sql, new { Id = id, Role = role });
     }
 
-    public async Task<UserDto?> UpdateUserAsync(string id, UserDto u)
+    public async Task<UserDto?> UpdateUserAsync(string id, UserDto u, string? password = null)
     {
         using var conn = CreateConn();
+        var resolvedStoreId = !string.IsNullOrWhiteSpace(u.StoreId) ? u.StoreId.Trim() : null;
+        if (resolvedStoreId == null && !string.IsNullOrWhiteSpace(u.Store))
+        {
+            resolvedStoreId = await conn.QueryFirstOrDefaultAsync<string?>(
+                "SELECT id FROM stores WHERE LOWER(name) = LOWER(@Name) AND record_status = 0 LIMIT 1",
+                new { Name = u.Store.Trim() });
+        }
+
+        string? passwordHash = !string.IsNullOrWhiteSpace(password)
+            ? BCrypt.Net.BCrypt.HashPassword(password.Trim(), 11)
+            : null;
+
         var sql = @"
             UPDATE users
             SET name = COALESCE(@Name, name),
                 email = COALESCE(@Email, email),
                 role = COALESCE(@Role, role),
                 store = COALESCE(@Store, store),
+                store_id = COALESCE(@StoreId, store_id),
                 status = COALESCE(@Status, status),
+                password_hash = COALESCE(@PasswordHash, password_hash),
                 updated_at = NOW()
             WHERE id = @Id
-            RETURNING id as Id, name as Name, email as Email, role as Role, store as Store, status as Status, last_login as LastLogin;
+            RETURNING id as Id, name as Name, email as Email, role as Role, store as Store, store_id as StoreId, status as Status, last_login as LastLogin;
         ";
         return await conn.QueryFirstOrDefaultAsync<UserDto>(sql, new {
             Id = id,
@@ -2897,7 +3056,9 @@ public class PosDbService
             u.Email,
             u.Role,
             u.Store,
-            u.Status
+            StoreId = resolvedStoreId,
+            u.Status,
+            PasswordHash = passwordHash
         });
     }
 
@@ -2911,17 +3072,30 @@ public class PosDbService
     public async Task<IEnumerable<dynamic>> GetPermissionsMatrixAsync()
     {
         using var conn = CreateConn();
-        return await conn.QueryAsync("SELECT module as \"module\", admin_perm as \"admin\", cashier_perm as \"cashier\", inventory_perm as \"inventory\" FROM permissions_matrix ORDER BY id");
+        return await conn.QueryAsync("SELECT module as \"module\", admin_perm as \"admin\", COALESCE(manager_perm, '{\"view\": true, \"create\": true, \"edit\": true, \"delete\": false, \"export\": true}'::jsonb) as \"manager\", cashier_perm as \"cashier\", inventory_perm as \"inventory\" FROM permissions_matrix ORDER BY id");
     }
 
     public async Task<bool> UpdatePermissionAsync(string module, string role, string action, bool val)
     {
+        var col = role?.Trim().ToLowerInvariant() switch
+        {
+            "admin" => "admin_perm",
+            "manager" or "storemanager" or "store_manager" or "store manager" => "manager_perm",
+            "cashier" => "cashier_perm",
+            "inventory" or "inventorymanager" or "inventory_manager" or "inventory manager" => "inventory_perm",
+            _ => throw new ArgumentException($"Unsupported role '{role}'.", nameof(role))
+        };
+
+        var normalizedAction = action?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalizedAction is not ("view" or "create" or "edit" or "delete" or "export"))
+        {
+            throw new ArgumentException($"Unsupported permission action '{action}'.", nameof(action));
+        }
+
         using var conn = CreateConn();
-        var col = role == "admin" ? "admin_perm" : (role == "cashier" ? "cashier_perm" : "inventory_perm");
-        // Update jsonb value in PostgreSQL
-        var sql = $"UPDATE permissions_matrix SET {col} = jsonb_set({col}, ARRAY['{action}'], to_jsonb(@Val)) WHERE module = @Module";
-        await conn.ExecuteAsync(sql, new { Val = val, Module = module });
-        return true;
+        var sql = $"UPDATE permissions_matrix SET {col} = jsonb_set({col}, ARRAY[@Action]::text[], to_jsonb(@Val), true) WHERE module = @Module";
+        var rows = await conn.ExecuteAsync(sql, new { Action = normalizedAction, Val = val, Module = module });
+        return rows > 0;
     }
 
     public async Task<bool> SavePermissionsMatrixBulkAsync(IEnumerable<PermissionMatrixRowDto> rows)
@@ -2932,14 +3106,19 @@ public class PosDbService
             var adminJson = row.Admin is string aStr ? aStr : System.Text.Json.JsonSerializer.Serialize(row.Admin);
             var cashierJson = row.Cashier is string cStr ? cStr : System.Text.Json.JsonSerializer.Serialize(row.Cashier);
             var invJson = row.Inventory is string iStr ? iStr : System.Text.Json.JsonSerializer.Serialize(row.Inventory);
+            var managerJson = row.Manager != null
+                ? (row.Manager is string mStr ? mStr : System.Text.Json.JsonSerializer.Serialize(row.Manager))
+                : null;
 
             var sql = @"UPDATE permissions_matrix 
                         SET admin_perm = @Admin::jsonb, 
+                            manager_perm = COALESCE(@Manager::jsonb, manager_perm),
                             cashier_perm = @Cashier::jsonb, 
                             inventory_perm = @Inventory::jsonb 
                         WHERE LOWER(module) = LOWER(@Module)";
             await conn.ExecuteAsync(sql, new {
                 Admin = adminJson,
+                Manager = managerJson,
                 Cashier = cashierJson,
                 Inventory = invJson,
                 Module = row.Module
@@ -3032,7 +3211,7 @@ public class PosDbService
     public async Task<Dictionary<string, object>> GetRolePermissionsAsync(string role)
     {
         using var conn = CreateConn();
-        var rows = await conn.QueryAsync("SELECT module, admin_perm, cashier_perm, inventory_perm FROM permissions_matrix ORDER BY id");
+        var rows = await conn.QueryAsync("SELECT module, admin_perm, COALESCE(manager_perm, '{\"view\": true, \"create\": true, \"edit\": true, \"delete\": false, \"export\": true}'::jsonb) AS manager_perm, cashier_perm, inventory_perm FROM permissions_matrix ORDER BY id");
         var result = new Dictionary<string, object>(StringComparer.OrdinalIgnoreCase);
         var normRole = role?.Trim().ToLowerInvariant() ?? "cashier";
 
@@ -3042,6 +3221,7 @@ public class PosDbService
             object perm = normRole switch
             {
                 "admin" => row.admin_perm,
+                "store manager" or "manager" or "storemanager" or "store_manager" => row.manager_perm,
                 "inventory" or "inventory manager" => row.inventory_perm,
                 _ => row.cashier_perm
             };
@@ -3053,13 +3233,15 @@ public class PosDbService
     // -------------------------------------------------------------
     // WhatsApp Outbox & Retry Engine
     // -------------------------------------------------------------
-    public async Task EnqueueWhatsAppMessageAsync(string invoiceId, string mobileNumber, string messageText, IDbTransaction? tx = null)
+    public async Task EnqueueWhatsAppMessageAsync(string? invoiceId, string mobileNumber, string messageText, IDbTransaction? tx = null, string? storeId = null)
     {
+        var outboxId = $"wmsg_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
+        var targetStoreId = string.IsNullOrWhiteSpace(storeId) ? "store_mum_01" : storeId.Trim();
         var sql = @"
-            INSERT INTO whatsapp_outbox (invoice_id, mobile_number, message_text, status)
-            VALUES (@InvoiceId, @Mobile, @Msg, 'PENDING');
+            INSERT INTO whatsapp_outbox (id, store_id, recipient_mobile, invoice_id, message_text, status, attempts)
+            VALUES (@Id, @StoreId, @Mobile, @InvoiceId, @Msg, 'PENDING', 0);
         ";
-        var param = new { InvoiceId = invoiceId, Mobile = mobileNumber, Msg = messageText };
+        var param = new { Id = outboxId, StoreId = targetStoreId, InvoiceId = invoiceId, Mobile = mobileNumber, Msg = messageText };
         if (tx != null)
         {
             await tx.Connection!.ExecuteAsync(sql, param, transaction: tx);
@@ -3075,26 +3257,27 @@ public class PosDbService
     {
         using var conn = CreateConn();
         var sql = @"
-            SELECT id as Id, invoice_id as InvoiceId, mobile_number as MobileNumber,
-                   message_text as MessageText, status as Status, retry_count as RetryCount,
-                   last_error as LastError, created_at as CreatedAt, processed_at as ProcessedAt
+            SELECT id AS Id, store_id AS StoreId, recipient_mobile AS RecipientMobile,
+                   invoice_id AS InvoiceId, message_text AS MessageText, status AS Status,
+                   attempts AS Attempts, last_error AS LastError,
+                   created_at AS CreatedAt, sent_at AS SentAt
             FROM whatsapp_outbox
-            WHERE status = 'PENDING' AND retry_count < 5
+            WHERE status = 'PENDING' AND attempts < 5
             ORDER BY created_at ASC
             LIMIT @Limit;
         ";
         return await conn.QueryAsync<WhatsAppOutboxItem>(sql, new { Limit = limit });
     }
 
-    public async Task UpdateWhatsAppOutboxStatusAsync(long id, string status, string? error = null)
+    public async Task UpdateWhatsAppOutboxStatusAsync(string id, string status, string? error = null)
     {
         using var conn = CreateConn();
         var sql = @"
             UPDATE whatsapp_outbox
             SET status = @Status,
-                retry_count = retry_count + 1,
+                attempts = attempts + 1,
                 last_error = @Error,
-                processed_at = NOW()
+                sent_at = CASE WHEN @Status = 'SENT' THEN NOW() ELSE sent_at END
             WHERE id = @Id;
         ";
         await conn.ExecuteAsync(sql, new { Id = id, Status = status, Error = error });
