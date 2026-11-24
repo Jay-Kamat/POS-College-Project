@@ -16,9 +16,8 @@ public class WhatsAppSendRequest
 }
 
 [Authorize]
-[ApiController]
 [Route("api/[controller]")]
-public class WhatsAppController : ControllerBase
+public class WhatsAppController : BaseApiController
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _config;
@@ -249,7 +248,7 @@ public class WhatsAppController : ControllerBase
         // Enqueue to outbox for retry so delivery is never dropped
         if (!string.IsNullOrWhiteSpace(req.InvoiceId))
         {
-            await _db.EnqueueWhatsAppMessageAsync(req.InvoiceId, recipient, message);
+            await _db.EnqueueWhatsAppMessageAsync(req.InvoiceId, recipient, message, null, ResolveStoreId(null));
         }
 
         return Ok(new
@@ -270,10 +269,10 @@ public class WhatsAppController : ControllerBase
     }
 
     [HttpPost("outbox/{id}/retry")]
-    public async Task<IActionResult> RetryOutboxMessage(long id)
+    public async Task<IActionResult> RetryOutboxMessage(string id)
     {
         var items = await _db.GetPendingWhatsAppMessagesAsync(100);
-        var target = items.FirstOrDefault(i => i.Id == id);
+        var target = items.FirstOrDefault(i => string.Equals(i.Id, id, StringComparison.OrdinalIgnoreCase));
         if (target == null)
         {
             return NotFound(new { status = "error", message = "Outbox message not found or already processed." });
@@ -282,7 +281,7 @@ public class WhatsAppController : ControllerBase
         try
         {
             var client = CreateClient();
-            var payload = new { to = target.MobileNumber, message = target.MessageText };
+            var payload = new { to = target.RecipientMobile, message = target.MessageText };
             var jsonPayload = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
             var res = await client.PostAsync($"{GetOpenWaUrl()}/messages/send-text", jsonPayload);
 

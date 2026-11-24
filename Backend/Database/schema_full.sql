@@ -26,6 +26,10 @@ CREATE TABLE IF NOT EXISTS stores (
   invoice_prefix VARCHAR(16) DEFAULT 'INV',
   receipt_footer_text TEXT,
   paper_size VARCHAR(16) DEFAULT '80mm',
+  label_size VARCHAR(32) DEFAULT '50x30',
+  label_brand_name VARCHAR(128) DEFAULT 'DailyMart',
+  label_printer_offset_x NUMERIC(6, 2) DEFAULT 0.0,
+  label_printer_offset_y NUMERIC(6, 2) DEFAULT 0.0,
   enable_whatsapp_receipt BOOLEAN DEFAULT true,
   record_status INT DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -235,14 +239,13 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE TABLE IF NOT EXISTS refresh_tokens (
-  id SERIAL PRIMARY KEY,
+  id VARCHAR(64) PRIMARY KEY,
   user_id VARCHAR(64) NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   token_hash VARCHAR(255) NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT NOW(),
   revoked_at TIMESTAMPTZ,
-  replaced_by_token VARCHAR(255),
-  device_info VARCHAR(255)
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  created_by_ip VARCHAR(64)
 );
 
 CREATE TABLE IF NOT EXISTS document_sequences (
@@ -274,7 +277,7 @@ CREATE TABLE IF NOT EXISTS label_units (
   batch_id VARCHAR(64) REFERENCES stock_batches(id) ON DELETE SET NULL,
   grn_id VARCHAR(64) REFERENCES material_inward(id) ON DELETE SET NULL,
   code VARCHAR(64) NOT NULL UNIQUE,
-  status VARCHAR(32) NOT NULL DEFAULT 'InStock' CHECK (status IN ('InStock', 'Sold', 'Returned', 'Void')),
+  status VARCHAR(32) NOT NULL DEFAULT 'InStock' CHECK (status IN ('InStock', 'Reserved', 'Sold', 'Returned', 'Void')),
   sold_invoice_id VARCHAR(64) REFERENCES invoices(id) ON DELETE SET NULL,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -334,6 +337,7 @@ CREATE TABLE IF NOT EXISTS permissions_matrix (
   id SERIAL PRIMARY KEY,
   module VARCHAR(128) NOT NULL,
   admin_perm JSONB NOT NULL,
+  manager_perm JSONB NOT NULL DEFAULT '{"view": true, "create": true, "edit": true, "delete": false, "export": true}'::jsonb,
   cashier_perm JSONB NOT NULL,
   inventory_perm JSONB NOT NULL
 );

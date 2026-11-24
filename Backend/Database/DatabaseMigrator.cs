@@ -39,10 +39,59 @@ public class DatabaseMigrator
                 _logger.LogInformation("[DatabaseMigrator] Migrations:SkipCreateDatabase is true (e.g. Supabase hosted DB). Skipping database creation.");
             }
             await ApplyPendingMigrationsAsync();
+            await EnsureSeededUserPasswordsAsync();
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "[DatabaseMigrator] Database migration check encountered an error: {Message}", ex.Message);
+        }
+    }
+
+    private async Task EnsureSeededUserPasswordsAsync()
+    {
+        var envName = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT");
+        var isProduction = string.Equals(envName, "Production", StringComparison.OrdinalIgnoreCase);
+
+        // In Development/non-Production, seed default demo user hashes only when password_hash is NULL.
+        // In Production, use explicitly configured SEED_*_PASSWORD environment variables if present.
+        var config = new ConfigurationBuilder()
+            .AddEnvironmentVariables()
+            .Build();
+
+        var seeds = new[]
+        {
+            (Email: config["SEED_ADMIN_EMAIL"] ?? "admin@dailymart.in", Password: config["SEED_ADMIN_PASSWORD"] ?? (isProduction ? null : "Admin@Pass123")),
+            (Email: config["SEED_MANAGER_EMAIL"] ?? "manager.mumbai@dailymart.in", Password: config["SEED_MANAGER_PASSWORD"] ?? (isProduction ? null : "Manager@Pass123")),
+            (Email: config["SEED_CASHIER_EMAIL"] ?? "cashier1@dailymart.in", Password: config["SEED_CASHIER_PASSWORD"] ?? (isProduction ? null : "Cashier@Pass123")),
+            (Email: config["SEED_INVENTORY_EMAIL"] ?? "inventory@dailymart.in", Password: config["SEED_INVENTORY_PASSWORD"] ?? (isProduction ? null : "Inventory@Pass123"))
+        };
+
+        await using var conn = new NpgsqlConnection(_connectionString);
+        await conn.OpenAsync();
+
+        foreach (var seed in seeds)
+        {
+            if (string.IsNullOrWhiteSpace(seed.Email) || string.IsNullOrWhiteSpace(seed.Password))
+                continue;
+
+            var existingHash = await conn.QueryFirstOrDefaultAsync<string?>(
+                "SELECT password_hash FROM users WHERE LOWER(email) = LOWER(@Email) LIMIT 1",
+                new { seed.Email }
+            );
+
+            if (existingHash != null && !string.IsNullOrWhiteSpace(existingHash))
+                continue;
+
+            var hash = BCrypt.Net.BCrypt.HashPassword(seed.Password, 11);
+            await conn.ExecuteAsync(@"
+                UPDATE users
+                SET password_hash = @Hash,
+                    failed_attempts = 0,
+                    locked_until = NULL,
+                    updated_at = NOW()
+                WHERE LOWER(email) = LOWER(@Email)
+                  AND (password_hash IS NULL OR BTRIM(password_hash) = '')
+            ", new { Hash = hash, seed.Email });
         }
     }
 
