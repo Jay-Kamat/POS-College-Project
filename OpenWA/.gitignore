@@ -1,6 +1,5 @@
 # Dependencies
 node_modules/
-package-lock.json
 
 # Session storage & secrets
 auth_info_baileys/
@@ -8,6 +7,7 @@ sessions/
 *.session
 .env
 .env.*
+!.env.example
 
 # Logs
 logs/
