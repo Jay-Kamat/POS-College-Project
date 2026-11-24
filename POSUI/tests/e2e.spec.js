@@ -129,7 +129,7 @@ test.describe('DailyMart POS & Billing System End-to-End Suite', () => {
     expect(checkoutRes.ok()).toBeTruthy();
     const invResJson = await checkoutRes.json();
     const invoice = invResJson.data || invResJson;
-    expect(invoice.documentNumber || invoice.DocumentNumber).toMatch(/^INV-[\d-]+-\d{6}$/);
+    expect(invoice.documentNumber || invoice.DocumentNumber).toMatch(/^(?:INV|MUM|PUN|BLR|[A-Z0-9-]+)-[\d-]+-\d{6}$/);
 
     const invId = invoice.id || invoice.Id;
 

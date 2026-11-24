@@ -79,8 +79,11 @@ describe('Label Helper & Parser Tests', () => {
   test('isValidLabelCode accurately distinguishes serialized codes from plain barcodes', () => {
     assert.equal(isValidLabelCode('200100008401-B0007-001'), true);
     assert.equal(isValidLabelCode('prd_01-b1-1'), true);
+    assert.equal(isValidLabelCode('1002-BAT-20261020-001'), true);
+    assert.equal(isValidLabelCode('200100101001-BCH-INIT-200100101001-001'), true);
     assert.equal(isValidLabelCode('8901030865412'), false);
     assert.equal(isValidLabelCode('plain-text-without-serial'), false);
+    assert.equal(isValidLabelCode('INVALID--001'), false);
     assert.equal(isValidLabelCode(''), false);
   });
 
