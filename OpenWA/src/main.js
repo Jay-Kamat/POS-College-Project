@@ -528,7 +528,7 @@ dashApp.get('/', async (req, res) => {
           <div class="logo">💬</div>
           <div>
             <h2>OpenWA Live Gateway</h2>
-            <div style="font-size: 11px; color: #22C55E; font-weight: 700;">D:\\POS\\OpenWA Active Service</div>
+            <div style="font-size: 11px; color: #22C55E; font-weight: 700;">OpenWA WhatsApp Socket Service</div>
           </div>
         </div>
         <p class="subtitle">Direct WhatsApp Web socket engine for POS & Billing receipts</p>
