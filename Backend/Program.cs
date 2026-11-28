@@ -13,7 +13,8 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Configure Port 5000 (or from environment PORT)
 var port = Environment.GetEnvironmentVariable("PORT") ?? "5000";
-builder.WebHost.UseUrls($"http://*:{port}");
+// Explicit IPv4 any-address: Render's port scan looks for a listener on 0.0.0.0
+builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
 
 // Add services to the container
 builder.Services.AddControllers()
