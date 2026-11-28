@@ -42,9 +42,7 @@ import {
   Delete as DeleteIcon,
   MoreVert as MoreVertIcon,
   WarningAmber as WarningIcon,
-  MonetizationOn as MoneyIcon,
-  LocalShipping as ShippingIcon,
-  EventBusy as ExpiredIcon
+  LocalShipping as ShippingIcon
 } from '@mui/icons-material';
 import returnService from '../../../_api/returnService';
 import vendorService from '../../../_api/vendorService';
@@ -342,31 +340,9 @@ export default function MaterialReturnList() {
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       {/* Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 2,
-                bgcolor: '#E03131',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(224, 49, 49, 0.3)'
-              }}
-            >
-              <ReturnIcon />
-            </Box>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
-              Vendor Material Returns
-            </Typography>
-          </Box>
-          <Typography variant="body2" color="text.secondary">
-            Process outward return dockets for damaged, expired, or non-compliant supplier stock and audit debit notes.
-          </Typography>
-        </Box>
+        <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
+          Material Returns
+        </Typography>
 
         <Box sx={{ display: 'flex', gap: 1.5 }}>
           <Button
@@ -406,37 +382,15 @@ export default function MaterialReturnList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#FFF5F5',
-                color: '#E03131',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <ReturnIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Total Return Notes
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.TotalReturns}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#E03131', fontWeight: 500 }}>
-                Outward debit dockets
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Return Notes
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.TotalReturns}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -448,37 +402,15 @@ export default function MaterialReturnList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#FFF5F5',
-                color: '#C92A2A',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <MoneyIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Total Debit Value
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                ₹{Number(stats.TotalReturnValue).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#C92A2A', fontWeight: 500 }}>
-                Claimed from vendors
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Total Debit Value
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              ₹{Number(stats.TotalReturnValue).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -490,37 +422,15 @@ export default function MaterialReturnList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#FFF9DB',
-                color: '#F59F00',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <PendingIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Pending Credit Notes
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.PendingCreditNotes}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#F59F00', fontWeight: 500 }}>
-                Awaiting supplier credit
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Pending Credit Notes
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.PendingCreditNotes}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -532,37 +442,15 @@ export default function MaterialReturnList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#FFF4E6',
-                color: '#E8590C',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <ExpiredIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Expired Stock Claims
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.ExpiredReturns}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#E8590C', fontWeight: 500 }}>
-                FEFO audit batches
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Expired Stock Claims
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.ExpiredReturns}
+            </Typography>
           </Paper>
         </Grid>
       </Grid>

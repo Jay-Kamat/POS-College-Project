@@ -44,7 +44,6 @@ import {
   Cancel as CancelIcon,
   LocalShipping as ShippingIcon,
   Inventory as InventoryIcon,
-  AttachMoney as MoneyIcon,
   PendingActions as PendingIcon,
   Delete as DeleteIcon,
   MoreVert as MoreVertIcon,
@@ -338,31 +337,9 @@ export default function PurchaseOrderList() {
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       {/* Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 2,
-                bgcolor: '#4361EE',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(67, 97, 238, 0.3)'
-              }}
-            >
-              <PoIcon />
-            </Box>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
-              Purchase Orders
-            </Typography>
-          </Box>
-          <Typography variant="body2" color="text.secondary">
-            Manage procurement lifecycles, issue orders to verified suppliers, and audit shipment fulfillment.
-          </Typography>
-        </Box>
+        <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
+          Purchase Orders
+        </Typography>
 
         <Box sx={{ display: 'flex', gap: 1.5 }}>
           <Button
@@ -402,37 +379,15 @@ export default function PurchaseOrderList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#EEF2FF',
-                color: '#4361EE',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <PoIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Total Orders
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.TotalOrders}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#4361EE', fontWeight: 500 }}>
-                Procurement logs
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Total Orders
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.TotalOrders}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -444,37 +399,15 @@ export default function PurchaseOrderList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#FFF9DB',
-                color: '#F59F00',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <PendingIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Pending Delivery
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.PendingOrders}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#F59F00', fontWeight: 500 }}>
-                Awaiting supplier dispatch
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Pending Delivery
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.PendingOrders}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -486,37 +419,15 @@ export default function PurchaseOrderList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#EBFBEE',
-                color: '#2F9E44',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <CheckCircleIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Fulfilled / Received
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.ReceivedOrders}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#2F9E44', fontWeight: 500 }}>
-                Stock inwarded
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Fulfilled
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.ReceivedOrders}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -528,37 +439,15 @@ export default function PurchaseOrderList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#F3F0FF',
-                color: '#7950F2',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <MoneyIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Procurement Volume
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                ₹{Number(stats.TotalSpend).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#7950F2', fontWeight: 500 }}>
-                Total PO commitment
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Procurement Volume
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              ₹{Number(stats.TotalSpend).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            </Typography>
           </Paper>
         </Grid>
       </Grid>

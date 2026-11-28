@@ -153,26 +153,23 @@ export default function Login() {
 
         <Box>
           <Typography variant="h1" sx={{ color: 'white', fontWeight: 800, mb: 2, fontSize: 38 }}>
-            Fast billing.<br />Smart inventory.
+            Point of sale and GST billing
           </Typography>
           <Typography variant="body1" sx={{ color: '#DCE4F5', maxWidth: 440, fontSize: 16 }}>
-            Enterprise-grade Point of Sale and GST billing system for Indian supermarkets, retail chains, and cafes.
+            Manage counter sales and GST inventory across retail stores.
           </Typography>
         </Box>
 
         <Typography variant="caption" sx={{ color: '#BAC8FF' }}>
-          © 2026 POS & Billing System. Production PostgreSQL Backend Architecture.
+          © 2026 POS & Billing System
         </Typography>
       </Box>
 
       {/* Right Login Form */}
       <Box sx={{ flex: 1.2, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
         <Paper sx={{ p: 4, width: '100%', maxWidth: 440, borderRadius: 3, boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 1, color: '#1F2937' }}>
+          <Typography variant="h4" sx={{ fontWeight: 700, mb: 3, color: '#1F2937' }}>
             Sign In
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-            Authenticate to access your store terminal or administrative hub.
           </Typography>
 
           {errorMessage && (
@@ -215,20 +212,17 @@ export default function Login() {
               startIcon={loading ? <CircularProgress size={20} color="inherit" /> : null}
               sx={{ mt: 3, mb: 2, py: 1.3, fontWeight: 700, borderRadius: 2 }}
             >
-              {loading ? 'Authenticating...' : 'Sign In to System'}
+              {loading ? 'Signing in...' : 'Sign in'}
             </Button>
           </Box>
 
           <Divider sx={{ my: 2.5 }}>
             <Typography variant="caption" color="text.secondary">
-              Seeded Production Credentials
+              Demo accounts
             </Typography>
           </Divider>
 
           {/* Quick-fill credential chips for seeded users */}
-          <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748B', display: 'block', mb: 1.5, textAlign: 'center' }}>
-            Click to fill pre-configured user credentials:
-          </Typography>
           <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
             {PRECONFIGURED_CREDENTIALS.map((cred) => (
               <Chip

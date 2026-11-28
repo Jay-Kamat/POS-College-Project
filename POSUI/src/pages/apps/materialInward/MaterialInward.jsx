@@ -46,13 +46,8 @@ import {
   Add as AddIcon,
   DeleteOutline as DeleteIcon,
   Visibility as ViewIcon,
-  Inventory2 as ProductIcon,
-  LocalShipping as VendorIcon,
-  AssignmentTurnedIn as PoIcon,
   Close as CloseIcon,
   FileDownload as ExportIcon,
-  CalendarMonth as CalendarIcon,
-  WarningAmber as WarningIcon,
   ReceiptLong as ThermalIcon
 } from '@mui/icons-material';
 import { QRCodeSVG } from 'qrcode.react';
@@ -465,15 +460,9 @@ export default function MaterialInward() {
     <Box sx={{ pb: 6 }}>
       {/* Header & Main Actions */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Box>
-          <Typography variant="h3" sx={{ fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <InwardIcon sx={{ fontSize: 32, color: '#10B981' }} />
-            Material Inward & GRN Registry
-          </Typography>
-          <Typography variant="body2" sx={{ color: '#64748B', mt: 0.5 }}>
-            Receive vendor consignments, reconcile POs, track batch shelf-life expiry, and print thermal barcode stickers.
-          </Typography>
-        </Box>
+        <Typography variant="h3" sx={{ fontWeight: 800, color: '#0F172A' }}>
+          Material Inward
+        </Typography>
         <Box sx={{ display: 'flex', gap: 1.5 }}>
           <Button
             variant="outlined"
@@ -516,22 +505,12 @@ export default function MaterialInward() {
         <Grid item xs={12} sm={6} md={3}>
           <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Inward Dockets
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
-                    {stats.TotalInwards || inwards.length}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#10B981', display: 'flex', alignItems: 'center', mt: 0.5, fontWeight: 600 }}>
-                    <SuccessIcon sx={{ fontSize: 14, mr: 0.5 }} /> Live PostgreSQL Records
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: '#ECFDF5', color: '#10B981' }}>
-                  <InwardIcon sx={{ fontSize: 24 }} />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Inward Dockets
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
+                {stats.TotalInwards || inwards.length}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -539,22 +518,12 @@ export default function MaterialInward() {
         <Grid item xs={12} sm={6} md={3}>
           <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Today's Receipts
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#3B82F6', mt: 0.5 }}>
-                    {stats.TodayInwards || 0}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
-                    Active Dock Deliveries
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: '#EFF6FF', color: '#3B82F6' }}>
-                  <CalendarIcon sx={{ fontSize: 24 }} />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Today's Receipts
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#3B82F6', mt: 0.5 }}>
+                {stats.TodayInwards || 0}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -562,22 +531,12 @@ export default function MaterialInward() {
         <Grid item xs={12} sm={6} md={3}>
           <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Active Suppliers
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#8B5CF6', mt: 0.5 }}>
-                    {stats.ActiveVendors || vendors.length}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
-                    Supplying Warehouses
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: '#F5F3FF', color: '#8B5CF6' }}>
-                  <VendorIcon sx={{ fontSize: 24 }} />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Active Vendors
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#8B5CF6', mt: 0.5 }}>
+                {stats.ActiveVendors || vendors.length}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -585,22 +544,12 @@ export default function MaterialInward() {
         <Grid item xs={12} sm={6} md={3}>
           <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    POs Fulfilled
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
-                    {stats.PoInwards || 0}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
-                    Reconciled Purchase Orders
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: '#FEF3C7', color: '#D97706' }}>
-                  <PoIcon sx={{ fontSize: 24 }} />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                POs Fulfilled
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
+                {stats.PoInwards || 0}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -777,11 +726,8 @@ export default function MaterialInward() {
             {/* STEP 1: PO & Mode Selection */}
             {activeStep === 0 && (
               <Box sx={{ maxWidth: 680, mx: 'auto', py: 2 }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mb: 1 }}>
-                  Step 1: Select Inward Receipt Mode
-                </Typography>
-                <Typography variant="body2" sx={{ color: '#64748B', mb: 3 }}>
-                  Specify whether stock is being received against an approved Purchase Order or directly from a supplier.
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mb: 3 }}>
+                  Select inward mode
                 </Typography>
 
                 <FormControl fullWidth margin="normal">
@@ -849,7 +795,7 @@ export default function MaterialInward() {
                           return (
                             <MenuItem key={poKey} value={poKey}>
                               <Box sx={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
-                                <span><strong>{po.DocumentNumber || po.documentNumber}</strong> &mdash; {po.VendorName || po.vendorName}</span>
+                                <span><strong>{po.DocumentNumber || po.documentNumber}</strong> ({po.VendorName || po.vendorName})</span>
                                 <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                                   <Chip label={po.Status || po.status || 'Sent'} size="small" sx={{ fontSize: 11, height: 20 }} />
                                   <Typography variant="caption" sx={{ fontWeight: 700 }}>₹{Number(po.TotalAmount || po.totalAmount || 0).toFixed(2)}</Typography>
@@ -860,7 +806,7 @@ export default function MaterialInward() {
                         })}
                       </Select>
                       <Typography variant="caption" sx={{ color: '#64748B', mt: 0.8, display: 'block' }}>
-                        Showing {availablePurchaseOrders.length} purchase order{availablePurchaseOrders.length > 1 ? 's' : ''} with status 'Sent'. Only 'Sent' orders can be inwarded (cancelled & received POs are hidden).
+                        {availablePurchaseOrders.length} sent order{availablePurchaseOrders.length === 1 ? '' : 's'} available.
                       </Typography>
                     </FormControl>
                   )
@@ -897,7 +843,7 @@ export default function MaterialInward() {
                             >
                               {availableProducts.map((p) => (
                                 <MenuItem key={p.Id} value={p.Id}>
-                                  {p.Name} &mdash; ₹{Number(p.Cost).toFixed(2)} / {p.Unit}
+                                  {p.Name} (₹{Number(p.Cost).toFixed(2)} / {p.Unit})
                                 </MenuItem>
                               ))}
                             </Select>
@@ -958,7 +904,7 @@ export default function MaterialInward() {
                     onClick={handleNext}
                     sx={{ px: 3, py: 1, fontWeight: 700, borderRadius: 2 }}
                   >
-                    Continue to Verify Items &rarr;
+                    Verify items
                   </Button>
                 </Box>
               </Box>
@@ -967,11 +913,8 @@ export default function MaterialInward() {
             {/* STEP 2: Items Table & Expiry */}
             {activeStep === 1 && (
               <Box sx={{ maxWidth: 960, mx: 'auto' }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mb: 1 }}>
-                  Step 2: Verify Received Quantities & Batch Expiry Dates
-                </Typography>
-                <Typography variant="body2" sx={{ color: '#64748B', mb: 3 }}>
-                  Count physical cartons, record actual delivered quantities, and assign shelf-life batch expiry dates.
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mb: 3 }}>
+                  Verify quantities and expiry
                 </Typography>
 
                 <TableContainer component={Paper} sx={{ mb: 3, borderRadius: 2.5, border: '1px solid #E2E8F0' }}>
@@ -1040,7 +983,7 @@ export default function MaterialInward() {
 
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Button variant="outlined" onClick={() => setActiveStep(0)} sx={{ borderRadius: 2 }}>
-                    &larr; Back
+                    Back
                   </Button>
                   <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
                     <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
@@ -1059,7 +1002,7 @@ export default function MaterialInward() {
                         '&:hover': { bgcolor: '#059669' }
                       }}
                     >
-                      Confirm & Inward Stock &rarr;
+                      Confirm inward
                     </Button>
                   </Box>
                 </Box>
@@ -1075,10 +1018,10 @@ export default function MaterialInward() {
                       <SuccessIcon sx={{ color: '#059669', fontSize: 44 }} />
                       <Box>
                         <Typography variant="h5" sx={{ fontWeight: 800, color: '#065F46' }}>
-                          Inward Docket Created Successfully!
+                          Inward docket saved
                         </Typography>
                         <Typography variant="body2" sx={{ color: '#047857' }}>
-                          Docket ID: <strong>{generatedInward.Id}</strong> &mdash; Generated <strong>{allGeneratedUnits.length} unique packet QR codes & barcodes</strong> across {generatedInward.Items?.length || 0} SKU(s).
+                          Docket ID: <strong>{generatedInward.Id}</strong>. Generated <strong>{allGeneratedUnits.length} unique packet QR codes & barcodes</strong> across {generatedInward.Items?.length || 0} SKU(s).
                         </Typography>
                       </Box>
                     </Box>
@@ -1171,14 +1114,9 @@ export default function MaterialInward() {
                   </Box>
                 )}
 
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
-                    Generated Unique Packet Barcode Stickers ({filteredGeneratedUnits.length} of {allGeneratedUnits.length} Units)
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
-                    Each packet has an individual unique serial code & scannable vector QR code
-                  </Typography>
-                </Box>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A', mb: 2 }}>
+                  Packet labels ({filteredGeneratedUnits.length} of {allGeneratedUnits.length})
+                </Typography>
 
                 {/* Barcode Labels Preview Grid */}
                 <Grid container spacing={2.5}>

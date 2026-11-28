@@ -32,9 +32,6 @@ import {
   LocalShipping as VendorIcon,
   Search as SearchIcon,
   Refresh as RefreshIcon,
-  LocationCity as CityIcon,
-  Description as PoIcon,
-  QrCodeScanner as InwardIcon,
   Edit as EditIcon,
   Delete as DeleteIcon,
   MoreVert as MoreVertIcon,
@@ -215,31 +212,9 @@ export default function VendorList() {
     <Box sx={{ p: { xs: 2, md: 3 } }}>
       {/* Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
-            <Box
-              sx={{
-                width: 40,
-                height: 40,
-                borderRadius: 2,
-                bgcolor: '#0EA5E9',
-                color: '#fff',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                boxShadow: '0 4px 12px rgba(14, 165, 233, 0.3)'
-              }}
-            >
-              <VendorIcon />
-            </Box>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
-              Vendor Directory
-            </Typography>
-          </Box>
-          <Typography variant="body2" color="text.secondary">
-            Manage external supplier profiles, verified procurement channels, contacts, and delivery agreements.
-          </Typography>
-        </Box>
+        <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
+          Vendors
+        </Typography>
 
         <Box sx={{ display: 'flex', gap: 1.5 }}>
           <Button
@@ -264,7 +239,7 @@ export default function VendorList() {
               '&:hover': { bgcolor: '#0284C7' }
             }}
           >
-            Add Supplier Profile
+            Add Vendor
           </Button>
         </Box>
       </Box>
@@ -279,37 +254,15 @@ export default function VendorList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#F0F9FF',
-                color: '#0EA5E9',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <VendorIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Active Suppliers
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.TotalVendors}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#0EA5E9', fontWeight: 500 }}>
-                Verified vendor directory
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Active Vendors
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.TotalVendors}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -321,37 +274,15 @@ export default function VendorList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#ECFDF5',
-                color: '#10B981',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <CityIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Supply Cities
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.TotalCities}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#10B981', fontWeight: 500 }}>
-                Regional distribution nodes
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Supply Cities
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.TotalCities}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -363,37 +294,15 @@ export default function VendorList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#FFF9DB',
-                color: '#F59F00',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <PoIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Purchase Orders
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.TotalPurchaseOrders}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#F59F00', fontWeight: 500 }}>
-                Linked procurement orders
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Purchase Orders
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.TotalPurchaseOrders}
+            </Typography>
           </Paper>
         </Grid>
 
@@ -405,37 +314,15 @@ export default function VendorList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              display: 'flex',
-              alignItems: 'center',
-              gap: 2
+              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
             }}
           >
-            <Box
-              sx={{
-                width: 48,
-                height: 48,
-                borderRadius: 2.5,
-                bgcolor: '#F3F0FF',
-                color: '#7950F2',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
-              <InwardIcon sx={{ fontSize: 26 }} />
-            </Box>
-            <Box>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                Inward Consignments
-              </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
-                {stats.TotalInwards}
-              </Typography>
-              <Typography variant="caption" sx={{ color: '#7950F2', fontWeight: 500 }}>
-                Audited receiving dockets
-              </Typography>
-            </Box>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+              Inward Dockets
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+              {stats.TotalInwards}
+            </Typography>
           </Paper>
         </Grid>
       </Grid>

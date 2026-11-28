@@ -45,11 +45,8 @@ import {
   Print as PrintIcon,
   FileDownload as ExportIcon,
   WarningAmber as WarningIcon,
-  CheckCircleOutline as SuccessIcon,
   Close as CloseIcon,
-  Clear as ClearIcon,
-  TrendingUp as TrendingUpIcon,
-  CurrencyRupee as RupeeIcon
+  Clear as ClearIcon
 } from '@mui/icons-material';
 import { useFormik } from 'formik';
 import * as Yup from 'yup';
@@ -306,15 +303,9 @@ export default function ProductList() {
     <Box sx={{ pb: 6 }}>
       {/* Header & Main Actions */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Box>
-          <Typography variant="h3" sx={{ fontWeight: 800, color: '#0F172A', display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <ProductIcon sx={{ fontSize: 32, color: '#3B82F6' }} />
-            Product Catalog & Inventory
-          </Typography>
-          <Typography variant="body2" sx={{ color: '#64748B', mt: 0.5 }}>
-            Manage inventory SKUs, shelf-life expiry rules, units of measure, and GST tax classifications.
-          </Typography>
-        </Box>
+        <Typography variant="h3" sx={{ fontWeight: 800, color: '#0F172A' }}>
+          Product Catalog
+        </Typography>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
           <Button
             variant="outlined"
@@ -354,22 +345,12 @@ export default function ProductList() {
         <Grid item xs={12} sm={6} md={3}>
           <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Active SKUs
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
-                    {stats.TotalProducts || products.length}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#10B981', display: 'flex', alignItems: 'center', mt: 0.5, fontWeight: 600 }}>
-                    <SuccessIcon sx={{ fontSize: 14, mr: 0.5 }} /> Live PostgreSQL Database
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: '#EFF6FF', color: '#3B82F6' }}>
-                  <ProductIcon sx={{ fontSize: 24 }} />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Active SKUs
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
+                {stats.TotalProducts || products.length}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -377,22 +358,15 @@ export default function ProductList() {
         <Grid item xs={12} sm={6} md={3}>
           <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Low Stock Alerts
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: (stats.LowStockCount || 0) > 0 ? '#EF4444' : '#10B981', mt: 0.5 }}>
-                    {stats.LowStockCount || 0}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
-                    Threshold &le; 15 units
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: (stats.LowStockCount || 0) > 0 ? '#FEF2F2' : '#F0FDF4', color: (stats.LowStockCount || 0) > 0 ? '#EF4444' : '#10B981' }}>
-                  <WarningIcon sx={{ fontSize: 24 }} />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Low Stock Alerts
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: (stats.LowStockCount || 0) > 0 ? '#EF4444' : '#10B981', mt: 0.5 }}>
+                {stats.LowStockCount || 0}
+              </Typography>
+              <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
+                Threshold &le; 15 units
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -400,22 +374,15 @@ export default function ProductList() {
         <Grid item xs={12} sm={6} md={3}>
           <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Perishable SKUs
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
-                    {stats.PerishableCount || 0}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
-                    FEFO Batch Expiry Tracked
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: '#FFFBEB', color: '#D97706' }}>
-                  <TrendingUpIcon sx={{ fontSize: 24 }} />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Perishable SKUs
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
+                {stats.PerishableCount || 0}
+              </Typography>
+              <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
+                FEFO tracked
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -423,22 +390,15 @@ export default function ProductList() {
         <Grid item xs={12} sm={6} md={3}>
           <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    Stock Asset Value
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
-                    ₹{Number(stats.TotalValuation || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
-                    {Number(stats.TotalStockUnits || 0).toLocaleString()} Total Units in Store
-                  </Typography>
-                </Box>
-                <Box sx={{ p: 1.2, borderRadius: 2, bgcolor: '#F0FDF4', color: '#16A34A' }}>
-                  <RupeeIcon sx={{ fontSize: 24 }} />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Stock Asset Value
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
+                ₹{Number(stats.TotalValuation || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
+              <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
+                {Number(stats.TotalStockUnits || 0).toLocaleString()} units in stock
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -726,7 +686,6 @@ export default function ProductList() {
               margin="dense"
               value={formik.values.ProductNumber}
               onChange={formik.handleChange}
-              helperText="Scannable EAN/UPC barcode number"
               sx={{ mb: 1.5 }}
             />
 

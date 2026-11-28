@@ -510,7 +510,7 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
         {/* Quick Test Barcode Simulations */}
         <Box sx={{ mt: 2.5, pt: 2, borderTop: '1px solid #1E293B' }}>
           <Typography variant="caption" sx={{ color: '#94A3B8', display: 'block', mb: 1, fontWeight: 600 }}>
-            QUICK SIMULATE BARCODE SCAN (Click to test):
+            Simulate scan
           </Typography>
           <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
             {sampleBarcodes.map((item) => (

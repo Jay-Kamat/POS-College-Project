@@ -46,9 +46,6 @@ import {
   Visibility as ViewIcon,
   FileDownload as ExportIcon,
   Refresh as RefreshIcon,
-  AttachMoney as SalesIcon,
-  AccountBalanceWallet as CashIcon,
-  QrCode2 as UpiIcon,
   EventNote as DateIcon
 } from '@mui/icons-material';
 import invoiceService from '../../../_api/invoiceService';
@@ -250,14 +247,9 @@ export default function InvoiceList() {
     <Box>
       {/* Top Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Box>
-          <Typography variant="h2" sx={{ fontWeight: 700, color: '#111827' }}>
-            Sales Invoices
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Comprehensive transaction ledger, GST compliance, receipt reprint, and audit controls.
-          </Typography>
-        </Box>
+        <Typography variant="h2" sx={{ fontWeight: 700, color: '#111827' }}>
+          Invoices
+        </Typography>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
           <Button
             variant="outlined"
@@ -284,14 +276,9 @@ export default function InvoiceList() {
         {/* Total Sales */}
         <Grid item xs={12} sm={6} md={2.4}>
           <Paper sx={{ p: 2, borderRadius: 2, border: '1px solid #E3E8EF', bgcolor: '#FFFFFF' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
-                Total Revenue
-              </Typography>
-              <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#EBFBEE', color: '#2F9E44' }}>
-                <SalesIcon fontSize="small" />
-              </Box>
-            </Box>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
+              Total Revenue
+            </Typography>
             <Typography variant="h4" sx={{ fontWeight: 800, color: '#1F2937' }}>
               ₹{Number(stats.TotalSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Typography>
@@ -304,19 +291,14 @@ export default function InvoiceList() {
         {/* Total Invoices */}
         <Grid item xs={12} sm={6} md={2.4}>
           <Paper sx={{ p: 2, borderRadius: 2, border: '1px solid #E3E8EF', bgcolor: '#FFFFFF' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
-                Total Bills
-              </Typography>
-              <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#EEF2FF', color: '#3B5BDB' }}>
-                <ReceiptIcon fontSize="small" />
-              </Box>
-            </Box>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
+              Total Bills
+            </Typography>
             <Typography variant="h4" sx={{ fontWeight: 800, color: '#1F2937' }}>
               {stats.TotalInvoices || 0}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Tax Collected: ₹{Number(stats.TotalTax || 0).toFixed(2)}
+              Tax collected: ₹{Number(stats.TotalTax || 0).toFixed(2)}
             </Typography>
           </Paper>
         </Grid>
@@ -324,19 +306,11 @@ export default function InvoiceList() {
         {/* Cash Sales */}
         <Grid item xs={12} sm={6} md={2.4}>
           <Paper sx={{ p: 2, borderRadius: 2, border: '1px solid #E3E8EF', bgcolor: '#FFFFFF' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
-                Cash Collections
-              </Typography>
-              <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#E7F5FF', color: '#1C7ED6' }}>
-                <CashIcon fontSize="small" />
-              </Box>
-            </Box>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
+              Cash Collections
+            </Typography>
             <Typography variant="h4" sx={{ fontWeight: 800, color: '#1F2937' }}>
               ₹{Number(stats.CashSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              Physical counter cash
             </Typography>
           </Paper>
         </Grid>
@@ -344,19 +318,11 @@ export default function InvoiceList() {
         {/* UPI Sales */}
         <Grid item xs={12} sm={6} md={2.4}>
           <Paper sx={{ p: 2, borderRadius: 2, border: '1px solid #E3E8EF', bgcolor: '#FFFFFF' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
-                UPI / Digital
-              </Typography>
-              <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#F3F0FF', color: '#7950F2' }}>
-                <UpiIcon fontSize="small" />
-              </Box>
-            </Box>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
+              UPI / Digital
+            </Typography>
             <Typography variant="h4" sx={{ fontWeight: 800, color: '#1F2937' }}>
               ₹{Number(stats.UpiSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </Typography>
-            <Typography variant="caption" color="text.secondary">
-              QR & Online gateway
             </Typography>
           </Paper>
         </Grid>
@@ -364,19 +330,14 @@ export default function InvoiceList() {
         {/* Cancelled Invoices */}
         <Grid item xs={12} sm={6} md={2.4}>
           <Paper sx={{ p: 2, borderRadius: 2, border: '1px solid #E3E8EF', bgcolor: '#FFFFFF' }}>
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-              <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase' }}>
-                Cancelled Bills
-              </Typography>
-              <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#FFE3E3', color: '#E03131' }}>
-                <CancelIcon fontSize="small" />
-              </Box>
-            </Box>
+            <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
+              Cancelled Bills
+            </Typography>
             <Typography variant="h4" sx={{ fontWeight: 800, color: '#E03131' }}>
               {stats.CancelledInvoices || 0}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              Reversed & Restocked
+              Reversed and restocked
             </Typography>
           </Paper>
         </Grid>
@@ -676,7 +637,7 @@ export default function InvoiceList() {
                         )}
 
                         {!isCancelled && (
-                          <Tooltip title="Soft Cancel (Restores Stock)">
+                          <Tooltip title="Cancel invoice (restores stock)">
                             <IconButton
                               size="small"
                               onClick={(e) => handleOpenCancel(inv, e)}

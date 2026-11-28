@@ -1825,7 +1825,7 @@ export default function PosTerminal() {
                         includeMargin={false}
                       />
                     </Box>
-                    <Typography variant="caption" sx={{ color: '#6B7280', textAlign: 'center', fontSize: 10.5 }}>Scan via GPay / PhonePe / Paytm / Any UPI App</Typography>
+                    <Typography variant="caption" sx={{ color: '#6B7280', textAlign: 'center', fontSize: 10.5 }}>Scan with any UPI app</Typography>
                     <Button
                       size="small"
                       variant={cart.isPaymentReceived ? 'contained' : 'outlined'}
@@ -1833,7 +1833,7 @@ export default function PosTerminal() {
                       onClick={() => dispatch(setIsPaymentReceived(!cart.isPaymentReceived))}
                       sx={{ fontWeight: 700, fontSize: 11, borderRadius: 1.5, py: 0.3 }}
                     >
-                      {cart.isPaymentReceived ? '✓ Payment Received' : 'Mark Payment Received'}
+                      {cart.isPaymentReceived ? 'Payment received' : 'Mark payment received'}
                     </Button>
                   </Box>
                 )}
@@ -1885,7 +1885,7 @@ export default function PosTerminal() {
                         '&.Mui-disabled': { bgcolor: '#E2E8F0', color: '#94A3B8' }
                       }}
                     >
-                      {isCheckingOut ? 'PROCESSING BILL...' : 'GENERATE INVOICE (F9)'}
+                      {isCheckingOut ? 'Processing...' : 'Generate invoice (F9)'}
                     </Button>
                   </span>
                 </Tooltip>

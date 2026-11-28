@@ -53,7 +53,6 @@ import {
   QrCodeScanner as QrCodeIcon,
   Refresh as RefreshIcon,
   Send as SendIcon,
-  BatteryChargingFull as BatteryIcon,
   OpenInNew as OpenInNewIcon,
   Lock as LockIcon,
   Star as StarIcon
@@ -442,18 +441,8 @@ export default function SettingsPage() {
     <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
       {/* Header */}
       <Box sx={{ mb: 3.5 }}>
-        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
-            Store Settings & Configuration
-          </Typography>
-          <Chip
-            label="System Master"
-            size="small"
-            sx={{ bgcolor: '#EEF2FF', color: '#4F46E5', fontWeight: 700, fontSize: '0.75rem' }}
-          />
-        </Box>
-        <Typography variant="body2" sx={{ color: '#6B7280', mt: 0.5 }}>
-          Legal entity records, statutory GST tax slabs, POS receipt formatting, and local WhatsApp gateway pairing.
+        <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+          Store settings
         </Typography>
       </Box>
 
@@ -512,11 +501,11 @@ export default function SettingsPage() {
               >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
                   <FormControl size="small" sx={{ minWidth: 290 }}>
-                    <InputLabel id="admin-store-select-label">Select Store Outlet (Admin Exclusive)</InputLabel>
+                    <InputLabel id="admin-store-select-label">Active store outlet</InputLabel>
                     <Select
                       labelId="admin-store-select-label"
                       value={selectedStoreId}
-                      label="Select Store Outlet (Admin Exclusive)"
+                      label="Active store outlet"
                       onChange={(e) => handleSelectStore(e.target.value)}
                       sx={{ bgcolor: '#FFFFFF', fontWeight: 600 }}
                     >
@@ -550,7 +539,7 @@ export default function SettingsPage() {
                   ) : (
                     <Chip
                       icon={<CheckCircleIcon sx={{ fontSize: 16 }} />}
-                      label="Currently Active POS Outlet"
+                      label="Active POS outlet"
                       color="success"
                       size="small"
                       sx={{ fontWeight: 700 }}
@@ -566,7 +555,7 @@ export default function SettingsPage() {
                     onClick={() => setCreateStoreOpen(true)}
                     sx={{ bgcolor: '#3B5BDB', fontWeight: 700, textTransform: 'none', '&:hover': { bgcolor: '#2B44B8' } }}
                   >
-                    + Register New Store Branch
+                    New store branch
                   </Button>
                 </Box>
               </Paper>
@@ -600,7 +589,7 @@ export default function SettingsPage() {
                       <Chip label="Store Manager" size="small" sx={{ bgcolor: '#DCFCE7', color: '#15803D', fontWeight: 700 }} />
                     </Box>
                     <Typography variant="body2" sx={{ color: '#15803D' }}>
-                      As Store Manager, you are authorized to edit and update your store profile, legal credentials, GSTIN, receipt terms, and contact numbers.
+                      You can edit store profile, tax IDs, and receipt settings.
                     </Typography>
                   </Box>
                 </Box>
@@ -714,7 +703,6 @@ export default function SettingsPage() {
                   placeholder="e.g. 27AABCU9603R1ZM"
                   value={profile.GstNumber}
                   onChange={(e) => setProfile({ ...profile, GstNumber: e.target.value.toUpperCase().slice(0, 15) })}
-                  helperText="State-wise Goods & Services Tax Identification Number"
                 />
               </Grid>
               <Grid item xs={12} sm={6}>
@@ -725,7 +713,6 @@ export default function SettingsPage() {
                   placeholder="e.g. 11522001000123"
                   value={profile.FoodLicenseNumber}
                   onChange={(e) => setProfile({ ...profile, FoodLicenseNumber: e.target.value })}
-                  helperText="Food Safety and Standards Authority of India Registration"
                 />
               </Grid>
 
@@ -737,7 +724,7 @@ export default function SettingsPage() {
                   placeholder="e.g. Plot 12, Commercial Hub, MG Road, Mumbai"
                   value={profile.Address}
                   onChange={(e) => setProfile({ ...profile, Address: e.target.value })}
-                  helperText="Physical premises printed on bills and debit return notes"
+                  helperText="Printed on invoices and return notes"
                 />
               </Grid>
 
@@ -935,7 +922,6 @@ export default function SettingsPage() {
                   rows={3}
                   value={profile.ReceiptFooterText}
                   onChange={(e) => setProfile({ ...profile, ReceiptFooterText: e.target.value })}
-                  helperText="Appears at the very bottom of every printed sales invoice"
                   sx={{ mb: 2.5 }}
                 />
 
@@ -954,7 +940,7 @@ export default function SettingsPage() {
                           Automatic WhatsApp Digital Slip Delivery
                         </Typography>
                         <Typography variant="caption" sx={{ color: '#64748B' }}>
-                          Sends a neat formatted invoice confirmation message to the shopper's 10-digit mobile number upon checkout.
+                          Sends the invoice receipt to the customer on checkout.
                         </Typography>
                       </Box>
                     }
@@ -1073,24 +1059,19 @@ export default function SettingsPage() {
         {activeTab === 3 && (
           <Box sx={{ p: { xs: 2.5, sm: 3.5 } }}>
             <Box sx={{ mb: 3 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
-                <Avatar sx={{ bgcolor: '#25D366', color: '#FFFFFF', width: 44, height: 44 }}>
-                  <WhatsAppIcon fontSize="medium" />
-                </Avatar>
-                <Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#111827' }}>
-                    OpenWA WhatsApp Business Gateway
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B' }}>
-                    Microservice running on Port 2785 (REST API) & Port 2886 (Pairing Web Server)
-                  </Typography>
-                </Box>
+              <Box sx={{ mb: 1 }}>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#111827' }}>
+                  OpenWA WhatsApp Gateway
+                </Typography>
+                <Typography variant="caption" sx={{ color: '#64748B' }}>
+                  REST API on :2785, pairing page on :2886
+                </Typography>
               </Box>
 
               <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mt: 1.5 }}>
                 <Chip
                   icon={waStatus.phoneConnected || waStatus.isConnected ? <CheckCircleIcon sx={{ fontSize: '15px !important' }} /> : <QrCodeIcon sx={{ fontSize: '15px !important' }} />}
-                  label={waStatus.phoneConnected || waStatus.isConnected ? `Linked & Active (${waStatus.pairedNumber || 'Connected'})` : 'Awaiting WhatsApp Scan / Code'}
+                  label={waStatus.phoneConnected || waStatus.isConnected ? `Linked (${waStatus.pairedNumber || 'Connected'})` : 'Awaiting scan or pairing code'}
                   color={waStatus.phoneConnected || waStatus.isConnected ? 'success' : 'warning'}
                   sx={{
                     fontWeight: 700,
@@ -1106,11 +1087,6 @@ export default function SettingsPage() {
                     sx={{ fontWeight: 600, bgcolor: '#F1F5F9', color: '#334155' }}
                   />
                 )}
-                <Chip
-                  icon={<BatteryIcon sx={{ fontSize: '15px !important', color: '#16A34A !important' }} />}
-                  label="Gateway Engine: OpenWA (:2785)"
-                  sx={{ fontWeight: 600, bgcolor: '#F0FDF4', color: '#16A34A' }}
-                />
               </Box>
             </Box>
 
@@ -1132,7 +1108,7 @@ export default function SettingsPage() {
                   <Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
                       <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
-                        Method 1: Scan Live QR Code
+                        Scan QR code
                       </Typography>
                       <Box sx={{ display: 'flex', gap: 1 }}>
                         <Button
@@ -1160,7 +1136,7 @@ export default function SettingsPage() {
                     </Box>
 
                     <Typography variant="body2" sx={{ color: '#64748B', mb: 2 }}>
-                      Scan the live QR code below with WhatsApp on your phone to link your receipt dispatch device.
+                      Scan this QR code with WhatsApp on your phone.
                     </Typography>
 
                     {/* QR Code Container */}
@@ -1192,7 +1168,7 @@ export default function SettingsPage() {
                           >
                             <CheckCircleIcon sx={{ fontSize: 48, color: '#16A34A', mb: 1 }} />
                             <Typography variant="subtitle2" sx={{ color: '#15803D', fontWeight: 800 }}>
-                              WhatsApp Connected!
+                              WhatsApp Connected
                             </Typography>
                             <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5 }}>
                               {waStatus.pairedNumber}
@@ -1224,23 +1200,20 @@ export default function SettingsPage() {
                           >
                             <CircularProgress size={36} sx={{ color: '#25D366', mb: 1.5 }} />
                             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
-                              Synchronizing WhatsApp QR...
+                              Loading WhatsApp QR...
                             </Typography>
                           </Box>
                         )}
-                        <Typography variant="caption" sx={{ color: '#94A3B8', mt: 1, fontWeight: 600 }}>
-                          ● Synchronized with WhatsApp WebSocket
-                        </Typography>
                       </Box>
                     </Box>
 
                     {/* Method 2: Link with Phone Number instead */}
                     <Box sx={{ mt: 2, p: 2, bgcolor: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 2.5 }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#166534', mb: 0.5 }}>
-                        Method 2: Link with Phone Number (8-Digit Code)
+                        Link with phone number
                       </Typography>
                       <Typography variant="caption" sx={{ color: '#15803D', display: 'block', mb: 1 }}>
-                        If camera scan says "Device not found", use this direct official code instead:
+                        Enter your phone number to generate an 8-digit pairing code.
                       </Typography>
                       <Box sx={{ display: 'flex', gap: 1 }}>
                         <TextField
@@ -1271,7 +1244,7 @@ export default function SettingsPage() {
                             {pairingCode}
                           </Typography>
                           <Typography variant="caption" sx={{ color: '#64748B', display: 'block', fontSize: '0.75rem' }}>
-                            On Phone: WhatsApp &rarr; Linked Devices &rarr; Link with phone number instead &rarr; Type code
+                            In WhatsApp, open Linked Devices, tap Link with phone number instead, and enter this code.
                           </Typography>
                         </Box>
                       )}

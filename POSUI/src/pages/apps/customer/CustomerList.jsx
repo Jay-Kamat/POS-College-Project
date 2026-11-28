@@ -37,9 +37,6 @@ import {
   Search as SearchIcon,
   Refresh as RefreshIcon,
   People as PeopleIcon,
-  Business as BusinessIcon,
-  Storefront as StorefrontIcon,
-  AccountBalanceWallet as WalletIcon,
   Visibility as ViewIcon,
   Edit as EditIcon,
   DeleteOutline as DeleteIcon,
@@ -313,18 +310,8 @@ export default function CustomerList() {
         }}
       >
         <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
-              Customer Directory & CRM
-            </Typography>
-            <Chip
-              label="Retail & B2B"
-              size="small"
-              sx={{ bgcolor: '#EEF2FF', color: '#4F46E5', fontWeight: 700, fontSize: '0.75rem' }}
-            />
-          </Box>
-          <Typography variant="body2" sx={{ color: '#6B7280', mt: 0.5 }}>
-            Centralized shopper directory, loyalty milestones, GST compliance, and lifetime spend history.
+          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+            Customers
           </Typography>
         </Box>
 
@@ -377,33 +364,13 @@ export default function CustomerList() {
               overflow: 'hidden'
             }}
           >
-            <Box
-              sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 4,
-                bgcolor: '#2563EB'
-              }}
-            />
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Active Shoppers
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
-                    {stats.totalCustomers}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#059669', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    Registered Profiles
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#EFF6FF', color: '#2563EB', width: 48, height: 48 }}>
-                  <PeopleIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
+                Customers
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
+                {stats.totalCustomers}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -420,33 +387,13 @@ export default function CustomerList() {
               overflow: 'hidden'
             }}
           >
-            <Box
-              sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 4,
-                bgcolor: '#7C3AED'
-              }}
-            />
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
-                    B2B Tax Clients
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
-                    {stats.b2bClients}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#7C3AED', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    GST Registered
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#F5F3FF', color: '#7C3AED', width: 48, height: 48 }}>
-                  <BusinessIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
+                B2B GST Clients
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
+                {stats.b2bClients}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -463,33 +410,13 @@ export default function CustomerList() {
               overflow: 'hidden'
             }}
           >
-            <Box
-              sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 4,
-                bgcolor: '#D97706'
-              }}
-            />
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Total Footfall
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
-                    {stats.totalVisits}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#D97706', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    Store Visits Logged
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#FEF3C7', color: '#D97706', width: 48, height: 48 }}>
-                  <StorefrontIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
+                Store Visits
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
+                {stats.totalVisits}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -506,33 +433,13 @@ export default function CustomerList() {
               overflow: 'hidden'
             }}
           >
-            <Box
-              sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 4,
-                bgcolor: '#059669'
-              }}
-            />
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Lifetime Value (LTV)
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
-                    ₹{stats.cumulativeRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#4B5563', fontWeight: 500, mt: 0.5, display: 'block' }}>
-                    Cumulative Billing
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#DCFCE7', color: '#059669', width: 48, height: 48 }}>
-                  <WalletIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
+                Lifetime Spend
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
+                ₹{stats.cumulativeRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -1191,7 +1098,7 @@ export default function CustomerList() {
                 if (formErrors.mobileNumber) setFormErrors({ ...formErrors, mobileNumber: '' });
               }}
               error={!!formErrors.mobileNumber}
-              helperText={formErrors.mobileNumber || 'Used for instant search and SMS invoice delivery.'}
+              helperText={formErrors.mobileNumber}
               InputProps={{
                 startAdornment: <InputAdornment position="start">+91</InputAdornment>
               }}
