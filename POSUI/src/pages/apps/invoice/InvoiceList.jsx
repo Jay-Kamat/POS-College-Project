@@ -279,7 +279,7 @@ export default function InvoiceList() {
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
               Total Revenue
             </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#1F2937' }}>
+            <Typography variant="h4" sx={{ fontWeight: 600, color: '#1F2937' }}>
               ₹{Number(stats.TotalSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Typography>
             <Typography variant="caption" color="text.secondary">
@@ -294,7 +294,7 @@ export default function InvoiceList() {
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
               Total Bills
             </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#1F2937' }}>
+            <Typography variant="h4" sx={{ fontWeight: 600, color: '#1F2937' }}>
               {stats.TotalInvoices || 0}
             </Typography>
             <Typography variant="caption" color="text.secondary">
@@ -309,7 +309,7 @@ export default function InvoiceList() {
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
               Cash Collections
             </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#1F2937' }}>
+            <Typography variant="h4" sx={{ fontWeight: 600, color: '#1F2937' }}>
               ₹{Number(stats.CashSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Typography>
           </Paper>
@@ -321,7 +321,7 @@ export default function InvoiceList() {
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
               UPI / Digital
             </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#1F2937' }}>
+            <Typography variant="h4" sx={{ fontWeight: 600, color: '#1F2937' }}>
               ₹{Number(stats.UpiSales || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Typography>
           </Paper>
@@ -333,7 +333,7 @@ export default function InvoiceList() {
             <Typography variant="caption" sx={{ fontWeight: 700, color: '#6B7280', textTransform: 'uppercase', display: 'block', mb: 1 }}>
               Cancelled Bills
             </Typography>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#E03131' }}>
+            <Typography variant="h4" sx={{ fontWeight: 600, color: '#E03131' }}>
               {stats.CancelledInvoices || 0}
             </Typography>
             <Typography variant="caption" color="text.secondary">
@@ -578,7 +578,7 @@ export default function InvoiceList() {
                     </TableCell>
 
                     {/* Net Amount */}
-                    <TableCell align="right" sx={{ fontWeight: 800, fontSize: 15, color: isCancelled ? '#C92A2A' : '#111827' }}>
+                    <TableCell align="right" sx={{ fontWeight: 600, fontSize: 15, color: isCancelled ? '#C92A2A' : '#111827' }}>
                       ₹{totalAmt.toFixed(2)}
                     </TableCell>
 
@@ -713,13 +713,13 @@ export default function InvoiceList() {
         anchorEl={printAnchor.el}
         open={Boolean(printAnchor.el)}
         onClose={() => setPrintAnchor({ el: null, invoice: null })}
-        PaperProps={{ sx: { width: 280, borderRadius: 2, boxShadow: '0 8px 24px rgba(0,0,0,0.12)' } }}
+        PaperProps={{ sx: { width: 280, borderRadius: 2, boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)' } }}
       >
         <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid #F1F5F9' }}>
           <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, textTransform: 'uppercase' }}>
             Print Invoice
           </Typography>
-          <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#1F2937' }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#1F2937' }}>
             {printAnchor.invoice?.DocumentNumber || printAnchor.invoice?.document_number}
           </Typography>
         </Box>
@@ -728,7 +728,7 @@ export default function InvoiceList() {
             printThermalReceipt(printAnchor.invoice);
             setPrintAnchor({ el: null, invoice: null });
           }}
-          sx={{ py: 1.2 }}
+          sx={{ py: 1.25 }}
         >
           <ListItemIcon><ThermalIcon fontSize="small" sx={{ color: '#F59F00' }} /></ListItemIcon>
           <ListItemText primary="Print Thermal (80mm)" secondary="Fast POS counter slip" />
@@ -738,7 +738,7 @@ export default function InvoiceList() {
             printA4Invoice(printAnchor.invoice);
             setPrintAnchor({ el: null, invoice: null });
           }}
-          sx={{ py: 1.2 }}
+          sx={{ py: 1.25 }}
         >
           <ListItemIcon><A4Icon fontSize="small" sx={{ color: '#3B5BDB' }} /></ListItemIcon>
           <ListItemText primary="Print A4 Tax Invoice" secondary="GST compliant tax invoice" />
@@ -750,7 +750,7 @@ export default function InvoiceList() {
             if (id) navigate(`/apps/invoice/${id}`);
             setPrintAnchor({ el: null, invoice: null });
           }}
-          sx={{ py: 1.2 }}
+          sx={{ py: 1.25 }}
         >
           <ListItemIcon><ViewIcon fontSize="small" sx={{ color: '#4B5563' }} /></ListItemIcon>
           <ListItemText primary="View Full Document" secondary="Inspect line items & tax slabs" />

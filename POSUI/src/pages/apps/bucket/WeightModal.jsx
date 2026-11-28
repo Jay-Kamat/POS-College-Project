@@ -138,14 +138,14 @@ export default function WeightModal({
               label={unitCode}
               size="small"
               sx={{
-                fontWeight: 800,
+                fontWeight: 600,
                 fontSize: 10,
                 bgcolor: ['KG', 'GM'].includes(unitCode) ? '#EBFBEE' : (['LTR', 'ML'].includes(unitCode) ? '#E0F2FE' : '#F1F5F9'),
                 color: ['KG', 'GM'].includes(unitCode) ? '#2B8A3E' : (['LTR', 'ML'].includes(unitCode) ? '#0284C7' : '#475569')
               }}
             />
           </Box>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.8 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 1 }}>
             <Typography variant="body2" sx={{ color: '#64748B' }}>
               Base Rate: <strong style={{ color: '#0F172A' }}>₹{rate.toFixed(2)}</strong> / {unitMeta.short}
             </Typography>
@@ -219,12 +219,12 @@ export default function WeightModal({
             inputProps={{
               step: inputUnit === 'GM' || inputUnit === 'ML' ? "10" : (unitMeta.allowDecimal ? "0.05" : "1"),
               min: "0.01",
-              style: { textAlign: 'center', fontSize: '1.25rem', fontWeight: 800 }
+              style: { textAlign: 'center', fontSize: '1.25rem', fontWeight: 600 }
             }}
             InputProps={{
               endAdornment: (
                 <InputAdornment position="end">
-                  <Typography variant="body2" sx={{ fontWeight: 800, color: '#64748B' }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#64748B' }}>
                     {inputUnit.toLowerCase()}
                   </Typography>
                 </InputAdornment>
@@ -242,10 +242,10 @@ export default function WeightModal({
 
         {/* Quick Weight Tender Buttons */}
         <Box sx={{ mb: 2 }}>
-          <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, display: 'block', mb: 0.8 }}>
+          <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, display: 'block', mb: 1 }}>
             Presets
           </Typography>
-          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8 }}>
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
             {unitCode === 'KG' && (
               <>
                 <Chip label="100g" clickable onClick={() => handleApplyPreset(0.1, 'KG')} sx={{ fontWeight: 600 }} />
@@ -305,12 +305,12 @@ export default function WeightModal({
               ₹{taxAmount.toFixed(2)}
             </Typography>
           </Box>
-          <Divider sx={{ my: 0.8 }} />
+          <Divider sx={{ my: 1 }} />
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#0F172A' }}>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#0F172A' }}>
               Total Payable:
             </Typography>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#3B5BDB', fontSize: '1.15rem' }}>
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#3B5BDB', fontSize: '1.15rem' }}>
               ₹{netTotal.toFixed(2)}
             </Typography>
           </Box>

@@ -273,7 +273,7 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
         sx: {
           borderRadius: 3,
           overflow: 'hidden',
-          boxShadow: '0 20px 40px rgba(0,0,0,0.25)'
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
         }
       }}
     >
@@ -379,100 +379,97 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
         )}
 
         {/* Viewfinder Area */}
-        <Box
-          sx={{
-            position: 'relative',
-            width: '100%',
-            minHeight: 280,
-            bgcolor: '#000000',
-            borderRadius: 2.5,
-            overflow: 'hidden',
-            border: '2px solid #334155',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            boxShadow: 'inset 0 0 20px rgba(0,0,0,0.8)'
-          }}
-        >
-          {/* HTML5 QR Code Mount Node */}
           <Box
-            id={containerId}
             sx={{
+              position: 'relative',
               width: '100%',
-              '& video': {
-                width: '100% !important',
-                height: 'auto !important',
-                maxHeight: '340px !important',
-                borderRadius: '8px',
-                objectFit: 'cover'
-              },
-              '& #qr-shaded-region': {
-                borderWidth: '30px !important'
-              }
+              minHeight: 280,
+              bgcolor: '#000000',
+              borderRadius: 2.5,
+              overflow: 'hidden',
+              border: '2px solid #334155',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
             }}
-          />
-
-          {/* Loading Overlay */}
-          {!isScanning && !cameraError && (
+          >
+            {/* HTML5 QR Code Mount Node */}
             <Box
+              id={containerId}
               sx={{
-                position: 'absolute',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                gap: 1.5,
-                color: '#94A3B8'
+                width: '100%',
+                '& video': {
+                  width: '100% !important',
+                  height: 'auto !important',
+                  maxHeight: '340px !important',
+                  borderRadius: '8px',
+                  objectFit: 'cover'
+                },
+                '& #qr-shaded-region': {
+                  borderWidth: '30px !important'
+                }
               }}
-            >
-              <CircularProgress size={36} sx={{ color: '#3B82F6' }} />
-              <Typography variant="body2">Starting camera feed...</Typography>
-            </Box>
-          )}
+            />
 
-          {/* Viewfinder Target Reticle Animation */}
-          {isScanning && (
-            <Box
-              sx={{
-                position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                pointerEvents: 'none',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-              }}
-            >
+            {/* Loading Overlay */}
+            {!isScanning && !cameraError && (
               <Box
                 sx={{
-                  width: 250,
-                  height: 160,
-                  border: '2px dashed rgba(59, 130, 246, 0.7)',
-                  borderRadius: 2,
-                  boxShadow: '0 0 15px rgba(59, 130, 246, 0.3)',
-                  position: 'relative',
-                  '&::after': {
-                    content: '""',
-                    position: 'absolute',
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    height: '2px',
-                    bgcolor: '#38BDF8',
-                    boxShadow: '0 0 8px #38BDF8',
-                    animation: 'scanLine 2s infinite ease-in-out'
-                  },
-                  '@keyframes scanLine': {
-                    '0%': { top: '0%' },
-                    '50%': { top: '98%' },
-                    '100%': { top: '0%' }
-                  }
+                  position: 'absolute',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 1.5,
+                  color: '#94A3B8'
                 }}
-              />
-            </Box>
-          )}
-        </Box>
+              >
+                <CircularProgress size={36} sx={{ color: '#3B82F6' }} />
+                <Typography variant="body2">Starting camera feed...</Typography>
+              </Box>
+            )}
+
+            {/* Viewfinder Target Reticle Animation */}
+            {isScanning && (
+              <Box
+                sx={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  pointerEvents: 'none',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center'
+                }}
+              >
+                <Box
+                  sx={{
+                    width: 250,
+                    height: 160,
+                    border: '2px dashed rgba(59, 130, 246, 0.7)',
+                    borderRadius: 2,
+                    position: 'relative',
+                    '&::after': {
+                      content: '""',
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: '2px',
+                      bgcolor: '#38BDF8',
+                      animation: 'scanLine 2s infinite ease-in-out'
+                    },
+                    '@keyframes scanLine': {
+                      '0%': { top: '0%' },
+                      '50%': { top: '98%' },
+                      '100%': { top: '0%' }
+                    }
+                  }}
+                />
+              </Box>
+            )}
+          </Box>
 
         {/* Last Scanned Feedback Banner */}
         {recentScan && (

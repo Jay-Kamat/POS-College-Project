@@ -303,7 +303,7 @@ export default function ProductList() {
     <Box sx={{ pb: 6 }}>
       {/* Header & Main Actions */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Typography variant="h3" sx={{ fontWeight: 800, color: '#0F172A' }}>
+        <Typography variant="h3" sx={{ fontWeight: 600, color: '#0F172A' }}>
           Product Catalog
         </Typography>
         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
@@ -331,7 +331,7 @@ export default function ProductList() {
               fontWeight: 600,
               textTransform: 'none',
               borderRadius: 2,
-              boxShadow: '0 4px 12px rgba(59, 130, 246, 0.25)',
+              boxShadow: 'none',
               px: 2.5
             }}
           >
@@ -343,12 +343,12 @@ export default function ProductList() {
       {/* KPI Metric Cards */}
       <Grid container spacing={2.5} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
+          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Active SKUs
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
                 {stats.TotalProducts || products.length}
               </Typography>
             </CardContent>
@@ -356,12 +356,12 @@ export default function ProductList() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
+          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Low Stock Alerts
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: (stats.LowStockCount || 0) > 0 ? '#EF4444' : '#10B981', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: (stats.LowStockCount || 0) > 0 ? '#EF4444' : '#10B981', mt: 0.5 }}>
                 {stats.LowStockCount || 0}
               </Typography>
               <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
@@ -372,12 +372,12 @@ export default function ProductList() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
+          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Perishable SKUs
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#D97706', mt: 0.5 }}>
                 {stats.PerishableCount || 0}
               </Typography>
               <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
@@ -388,12 +388,12 @@ export default function ProductList() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
+          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Stock Asset Value
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
                 ₹{Number(stats.TotalValuation || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
               <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5, display: 'block' }}>
@@ -462,19 +462,19 @@ export default function ProductList() {
       </Paper>
 
       {/* Product Table */}
-      <TableContainer component={Paper} sx={{ borderRadius: 2.5, border: '1px solid #E2E8F0', boxShadow: '0 1px 3px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+      <TableContainer component={Paper} sx={{ borderRadius: 2.5, border: '1px solid #E2E8F0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
         <Table sx={{ minWidth: 800 }}>
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Barcode / SKU</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Product Name</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Category</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Unit (UoM)</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Cost Price</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>GST Slab</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Shelf Life</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Stock Level</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Actions</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Barcode / SKU</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Product Name</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Category</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Unit (UoM)</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Cost Price</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>GST Slab</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Shelf Life</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Stock Level</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -509,7 +509,7 @@ export default function ProductList() {
                   <TableRow key={prod.Id} hover sx={{ '&:last-child td, &:last-child th': { border: 0 } }}>
                     <TableCell sx={{ fontFamily: 'monospace', fontWeight: 700, color: '#334155', letterSpacing: 0.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <Typography sx={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 700, bgcolor: '#F1F5F9', px: 1, py: 0.3, borderRadius: 1 }}>
+                        <Typography sx={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 700, bgcolor: '#F1F5F9', px: 1, py: 0.25, borderRadius: 1 }}>
                           {prod.ProductNumber}
                         </Typography>
                       </Box>
@@ -589,7 +589,7 @@ export default function ProductList() {
                     </TableCell>
                     <TableCell align="right">
                       <Typography sx={{
-                        fontWeight: 800,
+                        fontWeight: 600,
                         color: isOutOfStock ? '#DC2626' : (isLowStock ? '#D97706' : '#16A34A')
                       }}>
                         {formatQtyWithUnit(prod.StockQuantity, prod.Unit)}
@@ -644,12 +644,12 @@ export default function ProductList() {
         anchor="right"
         open={drawerOpen}
         onClose={() => { setDrawerOpen(false); setEditingProduct(null); }}
-        PaperProps={{ sx: { width: { xs: '100%', sm: 440 }, p: 3.5 } }}
+        PaperProps={{ sx: { width: { xs: '100%', sm: 440 }, p: 3 } }}
       >
         <Box component="form" onSubmit={formik.handleSubmit} sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 2 }}>
             <Box>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A' }}>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A' }}>
                 {editingProduct ? 'Edit Product' : 'Add New Product'}
               </Typography>
               <Typography variant="body2" sx={{ color: '#64748B', mt: 0.5 }}>
@@ -869,7 +869,7 @@ export default function ProductList() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <DialogTitle sx={{ fontWeight: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <span>Thermal Barcode Label</span>
           <IconButton onClick={() => setLabelProduct(null)} size="small">
             <CloseIcon />
@@ -886,12 +886,12 @@ export default function ProductList() {
               width: '100%',
               maxWidth: 320,
               mx: 'auto',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.06)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}>
-              <Typography variant="overline" sx={{ fontWeight: 900, letterSpacing: 1.5, color: '#0F172A', display: 'block' }}>
+              <Typography variant="overline" sx={{ fontWeight: 600, letterSpacing: 1.5, color: '#0F172A', display: 'block' }}>
                 POS SUPERMARKET
               </Typography>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5, lineHeight: 1.2 }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5, lineHeight: 1.2 }}>
                 {labelProduct.Name}
               </Typography>
               <Typography variant="caption" sx={{ color: '#64748B', display: 'block', mb: 1.5 }}>
@@ -908,7 +908,7 @@ export default function ProductList() {
                 />
               </Box>
 
-              <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 800, letterSpacing: 2, color: '#0F172A' }}>
+              <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 600, letterSpacing: 2, color: '#0F172A' }}>
                 {labelProduct.ProductNumber}
               </Typography>
 
@@ -919,7 +919,7 @@ export default function ProductList() {
                   <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>
                     MRP (Incl. GST {labelProduct.TaxPercent}%)
                   </Typography>
-                  <Typography variant="h6" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 600, color: '#0F172A' }}>
                     ₹{Number(labelProduct.Cost || 0).toFixed(2)}
                   </Typography>
                 </Box>
@@ -965,7 +965,7 @@ export default function ProductList() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, color: '#DC2626', display: 'flex', alignItems: 'center', gap: 1 }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#DC2626', display: 'flex', alignItems: 'center', gap: 1 }}>
           <WarningIcon sx={{ color: '#DC2626' }} />
           Deactivate Product
         </DialogTitle>

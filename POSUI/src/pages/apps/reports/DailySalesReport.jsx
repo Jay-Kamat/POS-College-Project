@@ -109,7 +109,7 @@ export default function DailySalesReport() {
   };
 
   return (
-    <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+    <Box>
       {/* Header */}
       <Box
         sx={{
@@ -135,7 +135,7 @@ export default function DailySalesReport() {
           >
             Hub
           </Button>
-          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+          <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', letterSpacing: '-0.02em' }}>
             Daily sales
           </Typography>
         </Box>
@@ -177,7 +177,7 @@ export default function DailySalesReport() {
               fontWeight: 600,
               textTransform: 'none',
               bgcolor: '#2563EB',
-              boxShadow: '0 4px 12px rgba(37,99,235,0.25)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#1D4ED8' }
             }}
           >
@@ -194,15 +194,15 @@ export default function DailySalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Gross Sales
               </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#2563EB', mt: 0.5 }}>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#2563EB', mt: 0.5 }}>
                 ₹{totalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </CardContent>
@@ -215,15 +215,15 @@ export default function DailySalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F5F3FF 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Invoices Billed
               </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#7C3AED', mt: 0.5 }}>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#7C3AED', mt: 0.5 }}>
                 {totalBills}
               </Typography>
             </CardContent>
@@ -236,15 +236,15 @@ export default function DailySalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #ECFDF5 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Cash Collections
               </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#059669', mt: 0.5 }}>
                 ₹{totalCash.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </CardContent>
@@ -257,15 +257,15 @@ export default function DailySalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FFFBEB 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 UPI Digital
               </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#D97706', mt: 0.5 }}>
                 ₹{totalUpi.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </CardContent>
@@ -278,15 +278,15 @@ export default function DailySalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F0FDF4 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Tax Collected
               </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#16A34A', mt: 0.5 }}>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#16A34A', mt: 0.5 }}>
                 ₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </CardContent>
@@ -300,20 +300,20 @@ export default function DailySalesReport() {
         sx={{
           borderRadius: 3,
           border: '1px solid #E5E7EB',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
           overflow: 'hidden'
         }}
       >
         <Table sx={{ minWidth: 700 }}>
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Calendar Date</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Invoices Count</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Cash Tender (₹)</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>UPI Tender (₹)</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>GST Collected (₹)</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Gross Revenue (₹)</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Audit Action</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Calendar Date</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Invoices Count</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Cash Tender (₹)</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>UPI Tender (₹)</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>GST Collected (₹)</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Gross Revenue (₹)</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Audit Action</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -341,32 +341,32 @@ export default function DailySalesReport() {
                   hover
                   sx={{
                     '&:hover': { bgcolor: '#F8FAFC' },
-                    transition: 'background-color 0.15s ease'
+                    transition: 'background-color 150ms ease-out'
                   }}
                 >
-                  <TableCell sx={{ fontWeight: 700, color: '#1E293B', py: 1.8 }}>
+                  <TableCell sx={{ fontWeight: 700, color: '#1E293B', py: 1.5 }}>
                     {row.Date}
                   </TableCell>
-                  <TableCell align="center" sx={{ py: 1.8 }}>
+                  <TableCell align="center" sx={{ py: 1.5 }}>
                     <Chip
                       label={`${row.InvoicesCount} bills`}
                       size="small"
                       sx={{ bgcolor: '#EEF2FF', color: '#4338CA', fontWeight: 700 }}
                     />
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600, color: '#059669', py: 1.8 }}>
+                  <TableCell align="right" sx={{ fontWeight: 600, color: '#059669', py: 1.5 }}>
                     ₹{Number(row.CashTotal || 0).toFixed(2)}
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600, color: '#D97706', py: 1.8 }}>
+                  <TableCell align="right" sx={{ fontWeight: 600, color: '#D97706', py: 1.5 }}>
                     ₹{Number(row.UpiTotal || 0).toFixed(2)}
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 600, color: '#16A34A', py: 1.8 }}>
+                  <TableCell align="right" sx={{ fontWeight: 600, color: '#16A34A', py: 1.5 }}>
                     ₹{Number(row.TaxCollected || 0).toFixed(2)}
                   </TableCell>
-                  <TableCell align="right" sx={{ fontWeight: 800, color: '#2563EB', fontSize: '1rem', py: 1.8 }}>
+                  <TableCell align="right" sx={{ fontWeight: 600, color: '#2563EB', fontSize: '1rem', py: 1.5 }}>
                     ₹{Number(row.GrandTotal || 0).toFixed(2)}
                   </TableCell>
-                  <TableCell align="center" sx={{ py: 1.8 }}>
+                  <TableCell align="center" sx={{ py: 1.5 }}>
                     <Tooltip title="View Invoices for this date">
                       <Button
                         size="small"
@@ -403,7 +403,7 @@ export default function DailySalesReport() {
       >
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Box>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#111827' }}>
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#111827' }}>
               Invoices for {selectedDayRow?.Date}
             </Typography>
             <Typography variant="caption" sx={{ color: '#6B7280' }}>
@@ -465,7 +465,7 @@ export default function DailySalesReport() {
                         <TableCell align="right" sx={{ color: '#64748B' }}>
                           ₹{tax.toFixed(2)}
                         </TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                        <TableCell align="right" sx={{ fontWeight: 600, color: '#0F172A' }}>
                           ₹{amt.toFixed(2)}
                         </TableCell>
                       </TableRow>

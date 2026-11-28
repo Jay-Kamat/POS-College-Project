@@ -251,7 +251,7 @@ export default function UserManagement() {
     <Box sx={{ pb: 6 }}>
       {/* Page Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Typography variant="h2" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
+        <Typography variant="h2" sx={{ fontWeight: 600, color: '#1E293B', letterSpacing: '-0.5px' }}>
           Users & Roles
         </Typography>
         <Stack direction="row" spacing={1.5}>
@@ -271,9 +271,9 @@ export default function UserManagement() {
               onClick={() => setInviteOpen(true)}
               sx={{
                 fontWeight: 700,
-                boxShadow: '0 4px 14px rgba(79, 70, 229, 0.3)',
-                background: 'linear-gradient(135deg, #4F46E5 0%, #3B82F6 100%)',
-                '&:hover': { background: 'linear-gradient(135deg, #4338CA 0%, #2563EB 100%)' }
+                boxShadow: 'none',
+                bgcolor: '#4F46E5',
+                '&:hover': { bgcolor: '#4338CA' }
               }}
             >
               Invite Staff Member
@@ -283,21 +283,21 @@ export default function UserManagement() {
       </Box>
 
       {/* 4 Executive KPI Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
+      <Grid container spacing={2.5} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
           <Card
             sx={{
               p: 2.5,
               borderRadius: 3,
-              boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
               border: '1px solid #E2E8F0',
-              background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)'
+              bgcolor: '#FFFFFF'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 1.5 }}>
               Active Staff
             </Typography>
-            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B' }}>
+            <Typography variant="h3" sx={{ fontWeight: 600, color: '#1E293B' }}>
               {stats.totalUsers || users.length}
             </Typography>
           </Card>
@@ -308,15 +308,15 @@ export default function UserManagement() {
             sx={{
               p: 2.5,
               borderRadius: 3,
-              boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
               border: '1px solid #E2E8F0',
-              background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)'
+              bgcolor: '#FFFFFF'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 1.5 }}>
               Administrators
             </Typography>
-            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B' }}>
+            <Typography variant="h3" sx={{ fontWeight: 600, color: '#1E293B' }}>
               {stats.admins || 1}
             </Typography>
           </Card>
@@ -327,15 +327,15 @@ export default function UserManagement() {
             sx={{
               p: 2.5,
               borderRadius: 3,
-              boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
               border: '1px solid #E2E8F0',
-              background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)'
+              bgcolor: '#FFFFFF'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 1.5 }}>
               Counter Cashiers
             </Typography>
-            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B' }}>
+            <Typography variant="h3" sx={{ fontWeight: 600, color: '#1E293B' }}>
               {stats.cashiers || 1}
             </Typography>
           </Card>
@@ -346,15 +346,15 @@ export default function UserManagement() {
             sx={{
               p: 2.5,
               borderRadius: 3,
-              boxShadow: '0 2px 10px rgba(0,0,0,0.04)',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
               border: '1px solid #E2E8F0',
-              background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)'
+              bgcolor: '#FFFFFF'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 1.5 }}>
               Inventory Officers
             </Typography>
-            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B' }}>
+            <Typography variant="h3" sx={{ fontWeight: 600, color: '#1E293B' }}>
               {stats.inventoryManagers || 1}
             </Typography>
           </Card>
@@ -373,7 +373,7 @@ export default function UserManagement() {
           '& .MuiAlert-message': { width: '100%' }
         }}
       >
-        <AlertTitle sx={{ fontWeight: 700, color: '#1E40AF', mb: 0.2 }}>
+        <AlertTitle sx={{ fontWeight: 700, color: '#1E40AF', mb: 0.5 }}>
           Access policy
         </AlertTitle>
         <Typography variant="body2" sx={{ color: '#1E3A8A' }}>
@@ -382,7 +382,7 @@ export default function UserManagement() {
       </Alert>
 
       {/* Tabs & Main Workspace */}
-      <Paper sx={{ borderRadius: 3, border: '1px solid #E2E8F0', boxShadow: '0 4px 20px rgba(0,0,0,0.04)', overflow: 'hidden' }}>
+      <Paper sx={{ borderRadius: 3, border: '1px solid #E2E8F0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
         <Tabs
           value={activeTab}
           onChange={(e, val) => setActiveTab(val)}
@@ -484,7 +484,7 @@ export default function UserManagement() {
                                   color: badge.text,
                                   border: `1px solid ${badge.border}`,
                                   fontSize: 13,
-                                  fontWeight: 800
+                                  fontWeight: 600
                                 }}
                               >
                                 {getInitials(u.Name)}
@@ -521,7 +521,7 @@ export default function UserManagement() {
                             />
                           </TableCell>
                           <TableCell>
-                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                               <StoreIcon sx={{ fontSize: 16, color: '#64748B' }} />
                               <Typography variant="body2" sx={{ color: '#475569' }}>
                                 {u.Store || 'DailyMart Express (Mumbai)'}
@@ -597,7 +597,7 @@ export default function UserManagement() {
                 }}
               >
                 <Box>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#B45309' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#B45309' }}>
                     Unsaved Permission Modifications
                   </Typography>
                   <Typography variant="body2" sx={{ color: '#92400E' }}>
@@ -612,7 +612,7 @@ export default function UserManagement() {
                     bgcolor: '#D97706',
                     '&:hover': { bgcolor: '#B45309' },
                     fontWeight: 700,
-                    boxShadow: '0 4px 12px rgba(217, 119, 6, 0.3)'
+                    boxShadow: 'none'
                   }}
                 >
                   Save Matrix Changes
@@ -621,7 +621,7 @@ export default function UserManagement() {
             )}
 
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1E293B' }}>
+              <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#1E293B' }}>
                 Role permissions
               </Typography>
               {!isMatrixDirty && (
@@ -642,30 +642,30 @@ export default function UserManagement() {
               <Table size="small">
                 <TableHead>
                   <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-                    <TableCell sx={{ fontWeight: 800, color: '#334155', width: '28%', py: 1.5 }}>
+                    <TableCell sx={{ fontWeight: 600, color: '#334155', width: '28%', py: 1.5 }}>
                       System Module / Capability
                     </TableCell>
                     <TableCell
                       align="center"
-                      sx={{ bgcolor: '#EEF2FF', color: '#4F46E5', fontWeight: 800, borderLeft: '1px solid #E2E8F0' }}
+                      sx={{ bgcolor: '#EEF2FF', color: '#4F46E5', fontWeight: 600, borderLeft: '1px solid #E2E8F0' }}
                     >
                       Admin (Full Governance)
                     </TableCell>
                     <TableCell
                       align="center"
-                      sx={{ bgcolor: '#F0FDF4', color: '#16A34A', fontWeight: 800, borderLeft: '1px solid #E2E8F0' }}
+                      sx={{ bgcolor: '#F0FDF4', color: '#16A34A', fontWeight: 600, borderLeft: '1px solid #E2E8F0' }}
                     >
                       Store Manager (Edit Profile & Ops)
                     </TableCell>
                     <TableCell
                       align="center"
-                      sx={{ bgcolor: '#ECFDF5', color: '#059669', fontWeight: 800, borderLeft: '1px solid #E2E8F0' }}
+                      sx={{ bgcolor: '#ECFDF5', color: '#059669', fontWeight: 600, borderLeft: '1px solid #E2E8F0' }}
                     >
                       Cashier (POS & Billing)
                     </TableCell>
                     <TableCell
                       align="center"
-                      sx={{ bgcolor: '#FFFBEB', color: '#D97706', fontWeight: 800, borderLeft: '1px solid #E2E8F0' }}
+                      sx={{ bgcolor: '#FFFBEB', color: '#D97706', fontWeight: 600, borderLeft: '1px solid #E2E8F0' }}
                     >
                       Inventory (Stock & Inward)
                     </TableCell>
@@ -678,7 +678,7 @@ export default function UserManagement() {
                     const invPerm = row.inventory || {};
                     return (
                       <TableRow key={row.module || idx} hover sx={{ '&:last-child td': { borderBottom: 0 } }}>
-                        <TableCell sx={{ fontWeight: 700, color: '#1E293B', py: 1.8 }}>
+                        <TableCell sx={{ fontWeight: 700, color: '#1E293B', py: 1.5 }}>
                           {row.module}
                         </TableCell>
 
@@ -760,7 +760,7 @@ export default function UserManagement() {
 
       {/* Invite Staff Member Dialog */}
       <Dialog open={inviteOpen} onClose={() => setInviteOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800, color: '#1E293B', pb: 1 }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#1E293B', pb: 1 }}>
           Invite staff member
         </DialogTitle>
         <DialogContent dividers>
@@ -834,7 +834,7 @@ export default function UserManagement() {
 
       {/* Edit Role / Account Dialog */}
       <Dialog open={editOpen} onClose={() => setEditOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800, color: '#1E293B', pb: 1 }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#1E293B', pb: 1 }}>
           Edit Staff Role & Access
         </DialogTitle>
         <DialogContent dividers>
@@ -904,7 +904,7 @@ export default function UserManagement() {
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={deleteOpen} onClose={() => setDeleteOpen(false)} maxWidth="xs" fullWidth>
-        <DialogTitle sx={{ fontWeight: 800, color: '#EF4444' }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#EF4444' }}>
           Deactivate Staff Account?
         </DialogTitle>
         <DialogContent>
@@ -931,7 +931,7 @@ export default function UserManagement() {
         <Alert
           severity={toast.severity}
           onClose={() => setToast({ ...toast, open: false })}
-          sx={{ borderRadius: 2, fontWeight: 600, boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
+          sx={{ borderRadius: 2, fontWeight: 600, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}
         >
           {toast.message}
         </Alert>

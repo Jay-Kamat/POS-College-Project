@@ -230,7 +230,7 @@ export default function MainLayout() {
           zIndex: (theme) => theme.zIndex.drawer + 1,
           bgcolor: '#FFFFFF',
           color: '#1F2937',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
           borderBottom: '1px solid #E3E8EF'
         }}
       >
@@ -306,7 +306,7 @@ export default function MainLayout() {
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 0.5 }}>
                           <StoreIcon sx={{ fontSize: 20, color: isSelected ? '#2563EB' : '#64748B' }} />
                           <Box>
-                            <Typography variant="body2" sx={{ fontWeight: isSelected ? 800 : 600, color: isSelected ? '#1E40AF' : '#1E293B' }}>
+                            <Typography variant="body2" sx={{ fontWeight: isSelected ? 600 : 500, color: isSelected ? '#1E40AF' : '#1E293B' }}>
                               {st.Name || st.name}
                             </Typography>
                             <Typography variant="caption" sx={{ color: '#64748B', display: 'block' }}>
@@ -366,7 +366,7 @@ export default function MainLayout() {
                   fontWeight: 600,
                   fontSize: '0.8rem',
                   px: 1.5,
-                  py: 0.4,
+                  py: 0.5,
                   borderRadius: 2,
                   display: { xs: 'none', md: 'inline-flex' },
                   '&:hover': { bgcolor: '#F1F5F9', borderColor: '#3B5BDB', color: '#1E293B' }
@@ -415,7 +415,7 @@ export default function MainLayout() {
                 <Typography variant="caption" sx={{ color: '#6B7280', display: 'block', wordBreak: 'break-all' }}>
                   {user?.email || 'user@dailymart.in'}
                 </Typography>
-                <Chip label={currentRole} size="small" color="primary" sx={{ mt: 0.8, height: 20, fontSize: 10, fontWeight: 700 }} />
+                <Chip label={currentRole} size="small" color="primary" sx={{ mt: 1, height: 20, fontSize: 10, fontWeight: 700 }} />
               </Box>
               <Divider sx={{ my: 0.5 }} />
               <MenuItem onClick={handleLogout} sx={{ color: '#E03131', fontWeight: 600 }}>
@@ -441,7 +441,7 @@ export default function MainLayout() {
             boxSizing: 'border-box',
             bgcolor: '#FFFFFF',
             borderRight: '1px solid #E3E8EF',
-            transition: 'width 0.2s ease-in-out',
+            transition: 'width 150ms ease-out',
             overflowX: 'hidden'
           },
         }}
@@ -542,13 +542,13 @@ export default function MainLayout() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, fontSize: '1.25rem', color: '#1E293B', pb: 1 }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.25rem', color: '#1E293B', pb: 1 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
             <Box sx={{ bgcolor: '#EFF6FF', p: 1, borderRadius: 2, display: 'flex', color: '#2563EB' }}>
               <StoreIcon />
             </Box>
             <Box>
-              <Typography variant="h6" sx={{ fontWeight: 800 }}>Register New Store Outlet</Typography>
+              <Typography variant="h6" sx={{ fontWeight: 600 }}>Register New Store Outlet</Typography>
               <Typography variant="caption" sx={{ color: '#64748B' }}>
                 Create a fully isolated store outlet with independent inventory, barcodes, and billing records
               </Typography>

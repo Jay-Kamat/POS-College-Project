@@ -297,7 +297,7 @@ export default function CustomerList() {
   };
 
   return (
-    <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+    <Box>
       {/* Page Header */}
       <Box
         sx={{
@@ -310,7 +310,7 @@ export default function CustomerList() {
         }}
       >
         <Box>
-          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+          <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', letterSpacing: '-0.02em' }}>
             Customers
           </Typography>
         </Box>
@@ -341,7 +341,7 @@ export default function CustomerList() {
               textTransform: 'none',
               fontWeight: 600,
               bgcolor: '#2563EB',
-              boxShadow: '0 4px 12px rgba(37,99,235,0.25)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#1D4ED8' }
             }}
           >
@@ -357,9 +357,9 @@ export default function CustomerList() {
           <Card
             sx={{
               borderRadius: 3,
-              boxShadow: '0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)',
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
+              bgcolor: '#FFFFFF',
               position: 'relative',
               overflow: 'hidden'
             }}
@@ -368,7 +368,7 @@ export default function CustomerList() {
               <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
                 Customers
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', mt: 0.5 }}>
                 {stats.totalCustomers}
               </Typography>
             </CardContent>
@@ -380,9 +380,9 @@ export default function CustomerList() {
           <Card
             sx={{
               borderRadius: 3,
-              boxShadow: '0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)',
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FDF4FF 100%)',
+              bgcolor: '#FFFFFF',
               position: 'relative',
               overflow: 'hidden'
             }}
@@ -391,7 +391,7 @@ export default function CustomerList() {
               <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
                 B2B GST Clients
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', mt: 0.5 }}>
                 {stats.b2bClients}
               </Typography>
             </CardContent>
@@ -403,9 +403,9 @@ export default function CustomerList() {
           <Card
             sx={{
               borderRadius: 3,
-              boxShadow: '0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)',
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FFFBEB 100%)',
+              bgcolor: '#FFFFFF',
               position: 'relative',
               overflow: 'hidden'
             }}
@@ -414,7 +414,7 @@ export default function CustomerList() {
               <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
                 Store Visits
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', mt: 0.5 }}>
                 {stats.totalVisits}
               </Typography>
             </CardContent>
@@ -426,9 +426,9 @@ export default function CustomerList() {
           <Card
             sx={{
               borderRadius: 3,
-              boxShadow: '0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)',
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F0FDF4 100%)',
+              bgcolor: '#FFFFFF',
               position: 'relative',
               overflow: 'hidden'
             }}
@@ -437,7 +437,7 @@ export default function CustomerList() {
               <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 600, textTransform: 'uppercase' }}>
                 Lifetime Spend
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#059669', mt: 0.5 }}>
                 ₹{stats.cumulativeRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </CardContent>
@@ -483,7 +483,7 @@ export default function CustomerList() {
                     fontWeight: 600,
                     borderRadius: 2,
                     cursor: 'pointer',
-                    transition: 'all 0.15s ease-in-out',
+                    transition: 'background-color 150ms ease-out, border-color 150ms ease-out',
                     bgcolor: isSelected ? '#1E293B' : '#F1F5F9',
                     color: isSelected ? '#FFFFFF' : '#475569',
                     border: isSelected ? '1px solid #0F172A' : '1px solid #E2E8F0',
@@ -545,20 +545,20 @@ export default function CustomerList() {
         sx={{
           borderRadius: 3,
           border: '1px solid #E5E7EB',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
           overflow: 'hidden'
         }}
       >
         <Table sx={{ minWidth: 750 }}>
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Shopper Profile</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Mobile & Region</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Tax & Business Classification</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Loyalty Tier</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Store Visits</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Lifetime Spend (₹)</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Actions</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Shopper Profile</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Mobile & Region</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Tax & Business Classification</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Loyalty Tier</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Store Visits</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Lifetime Spend (₹)</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -609,7 +609,7 @@ export default function CustomerList() {
                     hover
                     sx={{
                       '&:hover': { bgcolor: '#F8FAFC' },
-                      transition: 'background-color 0.15s ease'
+                      transition: 'background-color 150ms ease-out'
                     }}
                   >
                     {/* Shopper Profile */}
@@ -623,7 +623,7 @@ export default function CustomerList() {
                             height: 40,
                             fontSize: '0.9rem',
                             fontWeight: 700,
-                            boxShadow: '0 2px 6px rgba(0,0,0,0.1)'
+                            boxShadow: 'none'
                           }}
                         >
                           {initials}
@@ -663,7 +663,7 @@ export default function CustomerList() {
                           </IconButton>
                         </Tooltip>
                       </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.3 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
                         <LocationIcon sx={{ fontSize: 13, color: '#94A3B8' }} />
                         <Typography variant="caption" sx={{ color: '#64748B' }}>
                           {state}, {country}
@@ -688,7 +688,7 @@ export default function CustomerList() {
                               fontSize: '0.75rem'
                             }}
                           />
-                          <Typography variant="caption" sx={{ display: 'block', color: '#6B7280', mt: 0.3 }}>
+                          <Typography variant="caption" sx={{ display: 'block', color: '#6B7280', mt: 0.5 }}>
                             B2B Corporate Registered
                           </Typography>
                         </Box>
@@ -704,7 +704,7 @@ export default function CustomerList() {
                               fontSize: '0.75rem'
                             }}
                           />
-                          <Typography variant="caption" sx={{ display: 'block', color: '#9CA3AF', mt: 0.3 }}>
+                          <Typography variant="caption" sx={{ display: 'block', color: '#9CA3AF', mt: 0.5 }}>
                             Individual Shopper
                           </Typography>
                         </Box>
@@ -743,7 +743,7 @@ export default function CustomerList() {
 
                     {/* Lifetime Spend */}
                     <TableCell align="right" sx={{ py: 1.5 }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#0F172A' }}>
                         ₹{spend.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </Typography>
                       {visits > 0 && (
@@ -818,7 +818,7 @@ export default function CustomerList() {
                       width: 52,
                       height: 52,
                       fontSize: '1.2rem',
-                      fontWeight: 800
+                      fontWeight: 600
                     }}
                   >
                     {getCustName(selectedCustomer)
@@ -829,7 +829,7 @@ export default function CustomerList() {
                       .toUpperCase() || 'C'}
                   </Avatar>
                   <Box>
-                    <Typography variant="h5" sx={{ fontWeight: 800, color: '#111827' }}>
+                    <Typography variant="h5" sx={{ fontWeight: 600, color: '#111827' }}>
                       {getCustName(selectedCustomer)}
                     </Typography>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
@@ -862,7 +862,7 @@ export default function CustomerList() {
                     <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
                       Lifetime Spend
                     </Typography>
-                    <Typography variant="h6" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 600, color: '#059669', mt: 0.5 }}>
                       ₹{getCustSpend(selectedCustomer).toFixed(2)}
                     </Typography>
                   </Paper>
@@ -872,7 +872,7 @@ export default function CustomerList() {
                     <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
                       Total Visits
                     </Typography>
-                    <Typography variant="h6" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
                       {getCustVisits(selectedCustomer)}
                     </Typography>
                   </Paper>
@@ -882,7 +882,7 @@ export default function CustomerList() {
                     <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
                       Average Ticket
                     </Typography>
-                    <Typography variant="h6" sx={{ fontWeight: 800, color: '#2563EB', mt: 0.5 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 600, color: '#2563EB', mt: 0.5 }}>
                       ₹
                       {getCustVisits(selectedCustomer) > 0
                         ? (getCustSpend(selectedCustomer) / getCustVisits(selectedCustomer)).toFixed(2)
@@ -895,7 +895,7 @@ export default function CustomerList() {
                     <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
                       Tax Status
                     </Typography>
-                    <Typography variant="h6" sx={{ fontWeight: 800, color: '#7C3AED', mt: 0.5 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 600, color: '#7C3AED', mt: 0.5 }}>
                       {getCustGst(selectedCustomer) ? 'B2B GST' : 'Retail B2C'}
                     </Typography>
                   </Paper>
@@ -1068,7 +1068,7 @@ export default function CustomerList() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, color: '#111827' }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#111827' }}>
           {formMode === 'add' ? 'Register New Shopper' : 'Edit Customer Profile'}
         </DialogTitle>
         <DialogContent dividers>
@@ -1146,7 +1146,7 @@ export default function CustomerList() {
               bgcolor: '#2563EB',
               px: 3,
               fontWeight: 600,
-              boxShadow: '0 4px 12px rgba(37,99,235,0.25)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#1D4ED8' }
             }}
           >
@@ -1163,7 +1163,7 @@ export default function CustomerList() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, color: '#DC2626' }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#DC2626' }}>
           Deactivate Customer Profile?
         </DialogTitle>
         <DialogContent>
@@ -1201,7 +1201,7 @@ export default function CustomerList() {
         <Alert
           severity={toast.severity}
           onClose={() => setToast({ ...toast, open: false })}
-          sx={{ width: '100%', borderRadius: 2, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}
+          sx={{ width: '100%', borderRadius: 2, boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)' }}
         >
           {toast.message}
         </Alert>

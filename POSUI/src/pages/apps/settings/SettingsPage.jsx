@@ -438,10 +438,10 @@ export default function SettingsPage() {
   };
 
   return (
-    <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+    <Box>
       {/* Header */}
-      <Box sx={{ mb: 3.5 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', letterSpacing: '-0.02em' }}>
           Store settings
         </Typography>
       </Box>
@@ -451,7 +451,7 @@ export default function SettingsPage() {
         sx={{
           borderRadius: 3,
           border: '1px solid #E5E7EB',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
           overflow: 'hidden'
         }}
       >
@@ -482,7 +482,7 @@ export default function SettingsPage() {
 
         {/* TAB 0: Store Profile */}
         {activeTab === 0 && (
-          <Box sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+          <Box sx={{ p: { xs: 2, sm: 3 } }}>
             {/* Top Toolbar: Store Selection (Admin Only) */}
             {isAdmin && (
               <Paper
@@ -583,7 +583,7 @@ export default function SettingsPage() {
                   </Avatar>
                   <Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#166534' }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#166534' }}>
                         Assigned Outlet: {profile.Name}
                       </Typography>
                       <Chip label="Store Manager" size="small" sx={{ bgcolor: '#DCFCE7', color: '#15803D', fontWeight: 700 }} />
@@ -613,9 +613,9 @@ export default function SettingsPage() {
             <Paper
               sx={{
                 p: 2.5,
-                mb: 3.5,
+                mb: 3,
                 borderRadius: 2.5,
-                background: 'linear-gradient(135deg, #1E293B 0%, #0F172A 100%)',
+                bgcolor: '#1E293B',
                 color: '#FFFFFF',
                 display: 'flex',
                 alignItems: 'center',
@@ -632,16 +632,16 @@ export default function SettingsPage() {
                     width: 56,
                     height: 56,
                     fontSize: '1.4rem',
-                    fontWeight: 800,
+                    fontWeight: 600,
                     p: 0.5,
-                    boxShadow: '0 4px 12px rgba(37,99,235,0.4)',
+                    boxShadow: 'none',
                     border: '2px solid rgba(255,255,255,0.2)'
                   }}
                 >
                   {(profile.Name || 'DM').slice(0, 2).toUpperCase()}
                 </Avatar>
                 <Box>
-                  <Typography variant="h5" sx={{ fontWeight: 800 }}>
+                  <Typography variant="h5" sx={{ fontWeight: 600 }}>
                     {profile.Name || 'Store Outlet'}
                   </Typography>
                   <Typography variant="body2" sx={{ color: '#94A3B8' }}>
@@ -800,12 +800,12 @@ export default function SettingsPage() {
                 disabled={saving || !canEditProfile}
                 sx={{
                   px: 4,
-                  py: 1.2,
+                  py: 1.25,
                   borderRadius: 2,
                   bgcolor: '#2563EB',
                   fontWeight: 700,
                   textTransform: 'none',
-                  boxShadow: '0 4px 12px rgba(37,99,235,0.25)',
+                  boxShadow: 'none',
                   '&:hover': { bgcolor: '#1D4ED8' }
                 }}
               >
@@ -817,10 +817,10 @@ export default function SettingsPage() {
 
         {/* TAB 1: GST Tax Rates */}
         {activeTab === 1 && (
-          <Box sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+          <Box sx={{ p: { xs: 2, sm: 3 } }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
               <Box>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#111827' }}>
+                <Typography variant="h5" sx={{ fontWeight: 600, color: '#111827' }}>
                   Statutory GST Tax Rates Master
                 </Typography>
                 <Typography variant="body2" sx={{ color: '#6B7280' }}>
@@ -862,7 +862,7 @@ export default function SettingsPage() {
                         <Chip
                           label={`${Number(t.IGST || 0).toFixed(1)}%`}
                           size="small"
-                          sx={{ bgcolor: '#EFF6FF', color: '#1D4ED8', fontWeight: 800 }}
+                          sx={{ bgcolor: '#EFF6FF', color: '#1D4ED8', fontWeight: 600 }}
                         />
                       </TableCell>
                       <TableCell align="center" sx={{ fontWeight: 600, color: '#475569' }}>
@@ -884,11 +884,11 @@ export default function SettingsPage() {
 
         {/* TAB 2: Receipt & Printing */}
         {activeTab === 2 && (
-          <Box sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+          <Box sx={{ p: { xs: 2, sm: 3 } }}>
             <Grid container spacing={4}>
               {/* Form Controls */}
               <Grid item xs={12} md={7}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#111827', mb: 2.5 }}>
+                <Typography variant="h5" sx={{ fontWeight: 600, color: '#111827', mb: 2.5 }}>
                   POS Receipt & Thermal Printing
                 </Typography>
 
@@ -956,8 +956,8 @@ export default function SettingsPage() {
                     borderRadius: 2,
                     fontWeight: 700,
                     textTransform: 'none',
-                    px: 3.5,
-                    py: 1.2
+                    px: 3,
+                    py: 1.25
                   }}
                 >
                   Save Receipt Preferences
@@ -981,7 +981,7 @@ export default function SettingsPage() {
                     color: '#1E293B',
                     maxWidth: 320,
                     margin: '0 auto',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.06)'
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
                   }}
                 >
                   <Box sx={{ textAlign: 'center', mb: 1.5 }}>
@@ -991,7 +991,7 @@ export default function SettingsPage() {
                       alt="Logo"
                       sx={{ width: 28, height: 28, borderRadius: 1, mb: 0.5, objectFit: 'contain' }}
                     />
-                    <Typography variant="subtitle2" sx={{ fontWeight: 800, fontFamily: 'monospace' }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600, fontFamily: 'monospace' }}>
                       {profile.Name.toUpperCase()}
                     </Typography>
                     <Typography variant="caption" sx={{ display: 'block', fontSize: '0.7rem' }}>
@@ -1035,7 +1035,7 @@ export default function SettingsPage() {
 
                   <Divider sx={{ my: 1, borderStyle: 'dashed' }} />
 
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '0.9rem' }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600, fontSize: '0.9rem' }}>
                     <span>GRAND TOTAL</span>
                     <span>₹109.00</span>
                   </Box>
@@ -1057,10 +1057,10 @@ export default function SettingsPage() {
 
         {/* TAB 3: WhatsApp Gateway */}
         {activeTab === 3 && (
-          <Box sx={{ p: { xs: 2.5, sm: 3.5 } }}>
+          <Box sx={{ p: { xs: 2, sm: 3 } }}>
             <Box sx={{ mb: 3 }}>
               <Box sx={{ mb: 1 }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#111827' }}>
+                <Typography variant="h5" sx={{ fontWeight: 600, color: '#111827' }}>
                   OpenWA WhatsApp Gateway
                 </Typography>
                 <Typography variant="caption" sx={{ color: '#64748B' }}>
@@ -1107,7 +1107,7 @@ export default function SettingsPage() {
                 >
                   <Box>
                     <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                      <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#0F172A' }}>
                         Scan QR code
                       </Typography>
                       <Box sx={{ display: 'flex', gap: 1 }}>
@@ -1147,7 +1147,7 @@ export default function SettingsPage() {
                           bgcolor: '#FFFFFF',
                           borderRadius: 3,
                           border: '2px dashed #CBD5E1',
-                          boxShadow: '0 4px 16px rgba(0,0,0,0.06)',
+                          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
                           display: 'inline-flex',
                           flexDirection: 'column',
                           alignItems: 'center'
@@ -1167,7 +1167,7 @@ export default function SettingsPage() {
                             }}
                           >
                             <CheckCircleIcon sx={{ fontSize: 48, color: '#16A34A', mb: 1 }} />
-                            <Typography variant="subtitle2" sx={{ color: '#15803D', fontWeight: 800 }}>
+                            <Typography variant="subtitle2" sx={{ color: '#15803D', fontWeight: 600 }}>
                               WhatsApp Connected
                             </Typography>
                             <Typography variant="caption" sx={{ color: '#64748B', mt: 0.5 }}>
@@ -1209,7 +1209,7 @@ export default function SettingsPage() {
 
                     {/* Method 2: Link with Phone Number instead */}
                     <Box sx={{ mt: 2, p: 2, bgcolor: '#F0FDF4', border: '1px solid #BBF7D0', borderRadius: 2.5 }}>
-                      <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#166534', mb: 0.5 }}>
+                      <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#166534', mb: 0.5 }}>
                         Link with phone number
                       </Typography>
                       <Typography variant="caption" sx={{ color: '#15803D', display: 'block', mb: 1 }}>
@@ -1237,10 +1237,10 @@ export default function SettingsPage() {
 
                       {pairingCode && (
                         <Box sx={{ mt: 1.5, p: 1.5, bgcolor: '#FFFFFF', border: '2px dashed #22C55E', borderRadius: 2, textAlign: 'center' }}>
-                          <Typography variant="caption" sx={{ color: '#166534', fontWeight: 800, display: 'block' }}>
+                          <Typography variant="caption" sx={{ color: '#166534', fontWeight: 600, display: 'block' }}>
                             ENTER THIS 8-DIGIT CODE IN WHATSAPP:
                           </Typography>
-                          <Typography variant="h4" sx={{ letterSpacing: 4, fontWeight: 900, color: '#15803D', my: 0.5, fontFamily: 'monospace' }}>
+                          <Typography variant="h4" sx={{ letterSpacing: 4, fontWeight: 700, color: '#15803D', my: 0.5, fontFamily: 'monospace' }}>
                             {pairingCode}
                           </Typography>
                           <Typography variant="caption" sx={{ color: '#64748B', display: 'block', fontSize: '0.75rem' }}>
@@ -1281,7 +1281,7 @@ export default function SettingsPage() {
                   }}
                 >
                   <Box>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A', mb: 1 }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#0F172A', mb: 1 }}>
                       Live Receipt Dispatcher & Diagnostics
                     </Typography>
                     <Typography variant="body2" sx={{ color: '#64748B', mb: 2 }}>
@@ -1322,8 +1322,8 @@ export default function SettingsPage() {
                         position: 'relative'
                       }}
                     >
-                      <Box sx={{ bgcolor: '#DCF8C6', p: 1.5, borderRadius: 2, boxShadow: '0 1px 2px rgba(0,0,0,0.1)' }}>
-                        <Typography variant="caption" sx={{ fontWeight: 800, color: '#075E54', display: 'block' }}>
+                      <Box sx={{ bgcolor: '#DCF8C6', p: 1.5, borderRadius: 2, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+                        <Typography variant="caption" sx={{ fontWeight: 600, color: '#075E54', display: 'block' }}>
                           *{profile.Name || 'DailyMart Express'}*
                         </Typography>
                         <Typography variant="caption" sx={{ color: '#374151', display: 'block' }}>
@@ -1343,7 +1343,7 @@ export default function SettingsPage() {
                           2. Britannia Brown Bread x 1 = ₹55.00
                         </Typography>
                         <Divider sx={{ my: 0.5, borderColor: '#B2D8B2' }} />
-                        <Typography variant="caption" sx={{ fontWeight: 800, color: '#111827', display: 'block' }}>
+                        <Typography variant="caption" sx={{ fontWeight: 600, color: '#111827', display: 'block' }}>
                           *GRAND TOTAL: ₹109.00 (UPI Paid)*
                         </Typography>
                         <Typography variant="caption" sx={{ color: '#075E54', display: 'block', mt: 0.5 }}>
@@ -1374,10 +1374,10 @@ export default function SettingsPage() {
                     sx={{
                       bgcolor: '#25D366',
                       '&:hover': { bgcolor: '#1EBE5B' },
-                      fontWeight: 800,
-                      py: 1.2,
+                      fontWeight: 600,
+                      py: 1.25,
                       borderRadius: 2,
-                      boxShadow: '0 4px 12px rgba(37, 211, 102, 0.3)'
+                      boxShadow: 'none'
                     }}
                   >
                     {sendingTest ? 'Sending Test Receipt...' : 'Send Test WhatsApp Receipt'}
@@ -1397,7 +1397,7 @@ export default function SettingsPage() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, color: '#111827' }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#111827' }}>
           Add Statutory Tax Slab
         </DialogTitle>
         <DialogContent dividers>
@@ -1457,7 +1457,7 @@ export default function SettingsPage() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, color: '#111827', display: 'flex', alignItems: 'center', gap: 1 }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: 1 }}>
           <StoreIcon sx={{ color: '#2563EB' }} />
           <span>Register New Store Branch Outlet</span>
         </DialogTitle>
@@ -1571,7 +1571,7 @@ export default function SettingsPage() {
         <Alert
           severity={toast.severity}
           onClose={() => setToast({ ...toast, open: false })}
-          sx={{ width: '100%', borderRadius: 2, boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}
+          sx={{ width: '100%', borderRadius: 2, boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}
         >
           {toast.message}
         </Alert>
