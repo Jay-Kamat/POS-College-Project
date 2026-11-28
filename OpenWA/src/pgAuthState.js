@@ -18,7 +18,16 @@ export async function createPgPool(connectionString) {
     max: 3,
     ssl: /sslmode=require|supabase\.(co|com)/i.test(connectionString) ? { rejectUnauthorized: false } : undefined
   });
-  await pool.query('SELECT 1 FROM wa_auth_state LIMIT 1');
+  // Same definition as Backend migration 006. Creating it here lets OpenWA start before the API has migrated.
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS wa_auth_state (
+      session_name VARCHAR(64) NOT NULL,
+      key VARCHAR(255) NOT NULL,
+      value JSONB NOT NULL,
+      updated_at TIMESTAMPTZ DEFAULT NOW(),
+      PRIMARY KEY (session_name, key)
+    )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS idx_wa_auth_session ON wa_auth_state (session_name)');
   return pool;
 }
 
