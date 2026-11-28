@@ -205,7 +205,7 @@ export default function Dashboard() {
       {/* Top Header & Fast Action Launchpad */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
         <Box>
-          <Typography variant="h2" sx={{ fontWeight: 800, color: '#111827' }}>
+          <Typography variant="h2" sx={{ fontWeight: 600, color: '#111827' }}>
             Dashboard
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
@@ -243,11 +243,11 @@ export default function Dashboard() {
             startIcon={<PosIcon />}
             onClick={() => navigate('/apps/bucket')}
             sx={{
-              fontWeight: 700,
+              fontWeight: 600,
               px: 3,
               py: 1,
               bgcolor: '#3B5BDB',
-              boxShadow: '0 4px 14px rgba(59, 91, 219, 0.3)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#2B44B8' }
             }}
           >
@@ -264,7 +264,7 @@ export default function Dashboard() {
             borderRadius: 2.5,
             border: '1px solid #E2E8F0',
             bgcolor: '#FFFFFF',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.03)',
+            boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
             overflow: 'hidden'
           }}
         >
@@ -283,7 +283,7 @@ export default function Dashboard() {
           >
             <Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#0F172A' }}>
                   Store setup checklist
                 </Typography>
                 <Chip
@@ -353,18 +353,17 @@ export default function Dashboard() {
                         justifyContent: 'space-between',
                         borderColor: task.isCompleted ? '#D1FAE5' : '#E2E8F0',
                         bgcolor: task.isCompleted ? '#F0FDF4' : '#FFFFFF',
-                        transition: 'all 0.15s ease',
+                        transition: 'border-color 150ms ease-out',
                         '&:hover': {
-                          borderColor: task.isCompleted ? '#10B981' : '#3B5BDB',
-                          boxShadow: '0 2px 8px rgba(0,0,0,0.04)'
+                          borderColor: task.isCompleted ? '#10B981' : '#3B5BDB'
                         }
                       }}
                     >
-                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.2, mb: 1 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, mb: 1 }}>
                         {task.isCompleted ? (
-                          <CheckCircleIcon sx={{ color: '#10B981', fontSize: 20, mt: 0.2, flexShrink: 0 }} />
+                          <CheckCircleIcon sx={{ color: '#10B981', fontSize: 20, mt: 0.25, flexShrink: 0 }} />
                         ) : (
-                          <UncheckedIcon sx={{ color: '#94A3B8', fontSize: 20, mt: 0.2, flexShrink: 0 }} />
+                          <UncheckedIcon sx={{ color: '#94A3B8', fontSize: 20, mt: 0.25, flexShrink: 0 }} />
                         )}
                         <Box sx={{ minWidth: 0 }}>
                           <Typography
@@ -377,7 +376,7 @@ export default function Dashboard() {
                           >
                             {task.title}
                           </Typography>
-                          <Typography variant="caption" sx={{ color: '#64748B', display: 'block', mt: 0.3, lineHeight: 1.3 }}>
+                          <Typography variant="caption" sx={{ color: '#64748B', display: 'block', mt: 0.5, lineHeight: 1.3 }}>
                             {task.desc}
                           </Typography>
                         </Box>
@@ -391,7 +390,7 @@ export default function Dashboard() {
                           sx={{
                             fontSize: 11,
                             fontWeight: 700,
-                            py: 0.2,
+                            py: 0.25,
                             px: 1,
                             textTransform: 'none',
                             borderRadius: 1.5,
@@ -420,16 +419,14 @@ export default function Dashboard() {
             sx={{
               borderRadius: 2.5,
               border: '1px solid #E3E8EF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              transition: 'transform 0.2s, box-shadow 0.2s',
-              '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', display: 'block', mb: 1 }}>
                 Total Revenue
               </Typography>
-              <Typography variant="h3" sx={{ fontWeight: 800, color: '#1F2937' }}>
+              <Typography variant="h3" sx={{ fontWeight: 600, color: '#1F2937' }}>
                 ₹{totalSalesVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
               <Box sx={{ display: 'flex', gap: 1, mt: 1.5, flexWrap: 'wrap' }}>
@@ -454,16 +451,14 @@ export default function Dashboard() {
             sx={{
               borderRadius: 2.5,
               border: '1px solid #E3E8EF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              transition: 'transform 0.2s, box-shadow 0.2s',
-              '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', display: 'block', mb: 1 }}>
                 Settled Invoices
               </Typography>
-              <Typography variant="h3" sx={{ fontWeight: 800, color: '#1F2937' }}>
+              <Typography variant="h3" sx={{ fontWeight: 600, color: '#1F2937' }}>
                 {totalInvoicesCount}
               </Typography>
               <Box sx={{ display: 'flex', gap: 1, mt: 1.5, alignItems: 'center' }}>
@@ -486,16 +481,14 @@ export default function Dashboard() {
             sx={{
               borderRadius: 2.5,
               border: '1px solid #E3E8EF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              transition: 'transform 0.2s, box-shadow 0.2s',
-              '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', display: 'block', mb: 1 }}>
                 Active Catalog SKUs
               </Typography>
-              <Typography variant="h3" sx={{ fontWeight: 800, color: '#1F2937' }}>
+              <Typography variant="h3" sx={{ fontWeight: 600, color: '#1F2937' }}>
                 {kpis.totalProducts}
               </Typography>
               <Box sx={{ display: 'flex', gap: 1, mt: 1.5, alignItems: 'center' }}>
@@ -523,16 +516,14 @@ export default function Dashboard() {
             sx={{
               borderRadius: 2.5,
               border: '1px solid #E3E8EF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
-              transition: 'transform 0.2s, box-shadow 0.2s',
-              '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }
+              boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', display: 'block', mb: 1 }}>
                 Expiring Soon (FEFO)
               </Typography>
-              <Typography variant="h3" sx={{ fontWeight: 800, color: kpis.expiringCount > 0 ? '#E8590C' : '#1F2937' }}>
+              <Typography variant="h3" sx={{ fontWeight: 600, color: kpis.expiringCount > 0 ? '#E8590C' : '#1F2937' }}>
                 {kpis.expiringCount}
               </Typography>
               <Box sx={{ display: 'flex', gap: 1, mt: 1.5, alignItems: 'center' }}>

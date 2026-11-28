@@ -66,7 +66,7 @@ export default function MaterialInward() {
   const { activeStore } = useSelector(state => state.auth);
   const [currentTab, setCurrentTab] = useState(0); // 0: New Inward Wizard, 1: History List
   const [activeStep, setActiveStep] = useState(0);
-  
+
   // Data states
   const [inwards, setInwards] = useState([]);
   const [stats, setStats] = useState({
@@ -87,7 +87,7 @@ export default function MaterialInward() {
   const [mode, setMode] = useState('with_po'); // 'with_po' | 'without_po'
   const [selectedPoId, setSelectedPoId] = useState('');
   const [selectedVendorId, setSelectedVendorId] = useState('');
-  
+
   const [inwardItems, setInwardItems] = useState([]);
 
   // For adding products directly in "without_po" mode
@@ -460,7 +460,7 @@ export default function MaterialInward() {
     <Box sx={{ pb: 6 }}>
       {/* Header & Main Actions */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Typography variant="h3" sx={{ fontWeight: 800, color: '#0F172A' }}>
+        <Typography variant="h3" sx={{ fontWeight: 600, color: '#0F172A' }}>
           Material Inward
         </Typography>
         <Box sx={{ display: 'flex', gap: 1.5 }}>
@@ -490,7 +490,7 @@ export default function MaterialInward() {
               fontWeight: 700,
               textTransform: 'none',
               borderRadius: 2,
-              boxShadow: '0 4px 12px rgba(16, 185, 129, 0.25)',
+              boxShadow: 'none',
               bgcolor: '#10B981',
               '&:hover': { bgcolor: '#059669' }
             }}
@@ -503,12 +503,12 @@ export default function MaterialInward() {
       {/* KPI Metric Cards */}
       <Grid container spacing={2.5} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
+          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Inward Dockets
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
                 {stats.TotalInwards || inwards.length}
               </Typography>
             </CardContent>
@@ -516,12 +516,12 @@ export default function MaterialInward() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
+          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Today's Receipts
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#3B82F6', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#3B82F6', mt: 0.5 }}>
                 {stats.TodayInwards || 0}
               </Typography>
             </CardContent>
@@ -529,12 +529,12 @@ export default function MaterialInward() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
+          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 Active Vendors
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#8B5CF6', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#8B5CF6', mt: 0.5 }}>
                 {stats.ActiveVendors || vendors.length}
               </Typography>
             </CardContent>
@@ -542,12 +542,12 @@ export default function MaterialInward() {
         </Grid>
 
         <Grid item xs={12} sm={6} md={3}>
-          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
+          <Card sx={{ borderRadius: 2.5, boxShadow: '0 1px 2px rgba(0,0,0,0.05)', border: '1px solid #E2E8F0', height: '100%' }}>
             <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
               <Typography variant="caption" sx={{ fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.5 }}>
                 POs Fulfilled
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
                 {stats.PoInwards || 0}
               </Typography>
             </CardContent>
@@ -668,7 +668,7 @@ export default function MaterialInward() {
                               ({totalQty} units)
                             </Typography>
                           </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                          <TableCell align="right" sx={{ fontWeight: 600, color: '#0F172A' }}>
                             ₹{totalVal.toFixed(2)}
                           </TableCell>
                           <TableCell align="center">
@@ -714,7 +714,7 @@ export default function MaterialInward() {
 
         {/* TAB 0: New Inward Wizard */}
         {currentTab === 0 && (
-          <Box sx={{ p: 3.5 }}>
+          <Box sx={{ p: 3 }}>
             <Stepper activeStep={activeStep} sx={{ mb: 4, maxWidth: 800, mx: 'auto' }}>
               {steps.map((label) => (
                 <Step key={label}>
@@ -726,8 +726,11 @@ export default function MaterialInward() {
             {/* STEP 1: PO & Mode Selection */}
             {activeStep === 0 && (
               <Box sx={{ maxWidth: 680, mx: 'auto', py: 2 }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mb: 3 }}>
+                <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mb: 1 }}>
                   Select inward mode
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#64748B', mb: 3 }}>
+                  Receive stock against an approved purchase order or log a direct supplier consignment.
                 </Typography>
 
                 <FormControl fullWidth margin="normal">
@@ -759,7 +762,7 @@ export default function MaterialInward() {
                     >
                       <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, mb: 1 }}>
                         <SuccessIcon sx={{ color: '#10B981', fontSize: 24 }} />
-                        <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                        <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#0F172A' }}>
                           No 'Sent' Purchase Orders Available
                         </Typography>
                       </Box>
@@ -805,7 +808,7 @@ export default function MaterialInward() {
                           );
                         })}
                       </Select>
-                      <Typography variant="caption" sx={{ color: '#64748B', mt: 0.8, display: 'block' }}>
+                      <Typography variant="caption" sx={{ color: '#64748B', mt: 1, display: 'block' }}>
                         {availablePurchaseOrders.length} sent order{availablePurchaseOrders.length === 1 ? '' : 's'} available.
                       </Typography>
                     </FormControl>
@@ -880,7 +883,7 @@ export default function MaterialInward() {
                             Products to Inward ({inwardItems.length})
                           </Typography>
                           {inwardItems.map((item, idx) => (
-                            <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', py: 0.8, px: 1.5, bgcolor: '#FFF', borderRadius: 1, mb: 1, border: '1px solid #E2E8F0' }}>
+                            <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', py: 1, px: 1.5, bgcolor: '#FFF', borderRadius: 1, mb: 1, border: '1px solid #E2E8F0' }}>
                               <Typography variant="body2" sx={{ fontWeight: 600 }}>{item.ProductName}</Typography>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                 <Typography variant="body2" sx={{ fontWeight: 700 }}>{item.ReceivedQty} {item.Unit}</Typography>
@@ -913,7 +916,7 @@ export default function MaterialInward() {
             {/* STEP 2: Items Table & Expiry */}
             {activeStep === 1 && (
               <Box sx={{ maxWidth: 960, mx: 'auto' }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mb: 3 }}>
+                <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mb: 3 }}>
                   Verify quantities and expiry
                 </Typography>
 
@@ -959,7 +962,7 @@ export default function MaterialInward() {
                           <TableCell align="right" sx={{ fontWeight: 600 }}>
                             ₹{Number(item.Rate || 0).toFixed(2)}
                           </TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                          <TableCell align="right" sx={{ fontWeight: 600, color: '#0F172A' }}>
                             ₹{(Number(item.Rate || 0) * Number(item.ReceivedQty || 0)).toFixed(2)}
                           </TableCell>
                           <TableCell>
@@ -986,7 +989,7 @@ export default function MaterialInward() {
                     Back
                   </Button>
                   <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
                       Total Consignment: ₹{inwardItems.reduce((acc, itm) => acc + (Number(itm.Rate || 0) * Number(itm.ReceivedQty || 0)), 0).toFixed(2)}
                     </Typography>
                     <Button
@@ -1017,7 +1020,7 @@ export default function MaterialInward() {
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                       <SuccessIcon sx={{ color: '#059669', fontSize: 44 }} />
                       <Box>
-                        <Typography variant="h5" sx={{ fontWeight: 800, color: '#065F46' }}>
+                        <Typography variant="h5" sx={{ fontWeight: 600, color: '#065F46' }}>
                           Inward docket saved
                         </Typography>
                         <Typography variant="body2" sx={{ color: '#047857' }}>
@@ -1050,9 +1053,9 @@ export default function MaterialInward() {
                           bgcolor: '#059669',
                           '&:hover': { bgcolor: '#047857' },
                           fontWeight: 700,
-                          px: 2.2,
+                          px: 2,
                           borderRadius: 2,
-                          boxShadow: '0 4px 12px rgba(5, 150, 105, 0.25)'
+                          boxShadow: 'none'
                         }}
                       >
                         Print Thermal Roll
@@ -1114,9 +1117,14 @@ export default function MaterialInward() {
                   </Box>
                 )}
 
-                <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A', mb: 2 }}>
-                  Packet labels ({filteredGeneratedUnits.length} of {allGeneratedUnits.length})
-                </Typography>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#0F172A' }}>
+                    Packet labels ({filteredGeneratedUnits.length} of {allGeneratedUnits.length})
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
+                    Individual serial code &amp; QR label per packet
+                  </Typography>
+                </Box>
 
                 {/* Barcode Labels Preview Grid */}
                 <Grid container spacing={2.5}>
@@ -1127,25 +1135,25 @@ export default function MaterialInward() {
                         border: '1.5px solid #CBD5E1',
                         borderRadius: 2.5,
                         bgcolor: '#FFFFFF',
-                        boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
+                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
                         display: 'flex',
                         flexDirection: 'column',
                         justifyContent: 'space-between',
-                        transition: 'all 0.2s ease',
-                        '&:hover': { borderColor: '#10B981', boxShadow: '0 4px 12px rgba(16, 185, 129, 0.15)' }
+                        transition: 'border-color 150ms ease-out',
+                        '&:hover': { borderColor: '#10B981' }
                       }}>
                         <Box>
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1, borderBottom: '1px solid #F1F5F9', pb: 0.8 }}>
-                            <Typography variant="overline" sx={{ fontWeight: 900, letterSpacing: 1, color: '#475569', fontSize: 10 }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1, borderBottom: '1px solid #F1F5F9', pb: 1 }}>
+                            <Typography variant="overline" sx={{ fontWeight: 600, letterSpacing: 1, color: '#475569', fontSize: 10 }}>
                               POS SUPERMARKET
                             </Typography>
                             <Chip
                               label={unit.TotalUnits ? `Packet ${unit.UnitIndex} of ${unit.TotalUnits}` : 'Unit 1'}
                               size="small"
-                              sx={{ bgcolor: '#0F172A', color: '#FFF', fontWeight: 800, fontSize: 10, height: 20 }}
+                              sx={{ bgcolor: '#0F172A', color: '#FFF', fontWeight: 600, fontSize: 10, height: 20 }}
                             />
                           </Box>
-                          <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#0F172A', lineHeight: 1.25, mb: 1, minHeight: 34 }}>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#0F172A', lineHeight: 1.25, mb: 1, minHeight: 34 }}>
                             {unit.ProductName}
                           </Typography>
 
@@ -1159,7 +1167,7 @@ export default function MaterialInward() {
                             />
                           </Box>
 
-                          <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 800, letterSpacing: 1.5, color: '#0F172A', textAlign: 'center', mt: 0.5 }}>
+                          <Typography variant="body2" sx={{ fontFamily: 'monospace', fontWeight: 600, letterSpacing: 1.5, color: '#0F172A', textAlign: 'center', mt: 0.5 }}>
                             {unit.Code || unit.Serial}
                           </Typography>
                         </Box>
@@ -1178,7 +1186,7 @@ export default function MaterialInward() {
                             sx={{
                               textTransform: 'none',
                               fontSize: 11,
-                              py: 0.4,
+                              py: 0.5,
                               borderRadius: 1.5,
                               borderColor: '#E2E8F0',
                               color: '#475569',
@@ -1260,9 +1268,9 @@ export default function MaterialInward() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <DialogTitle sx={{ fontWeight: 600, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
           <Box>
-            <Typography variant="h6" sx={{ fontWeight: 800, color: '#0F172A' }}>
+            <Typography variant="h6" sx={{ fontWeight: 600, color: '#0F172A' }}>
               Material Inward Docket: {viewDocket?.Id}
             </Typography>
             <Typography variant="caption" sx={{ color: '#64748B' }}>
@@ -1365,14 +1373,14 @@ export default function MaterialInward() {
                       <Grid item xs={12} sm={6} md={4} key={unit._reactKey || unit.Code || unit.Serial || idx}>
                         <Card sx={{ p: 1.5, border: '1px solid #E2E8F0', borderRadius: 2, textAlign: 'center' }}>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
-                            <Typography variant="caption" sx={{ fontWeight: 800, color: '#64748B' }}>DailyMart</Typography>
-                            <Chip label={unit.TotalUnits ? `Pkt ${unit.UnitIndex || 1}/${unit.TotalUnits}` : 'Unit 1'} size="small" sx={{ height: 18, fontSize: 9.5, fontWeight: 800 }} />
+                            <Typography variant="caption" sx={{ fontWeight: 600, color: '#64748B' }}>DailyMart</Typography>
+                            <Chip label={unit.TotalUnits ? `Pkt ${unit.UnitIndex || 1}/${unit.TotalUnits}` : 'Unit 1'} size="small" sx={{ height: 18, fontSize: 9.5, fontWeight: 600 }} />
                           </Box>
                           <Typography variant="body2" sx={{ fontWeight: 700, noWrap: true, mb: 1 }}>{unit.ProductName}</Typography>
                           <Box sx={{ display: 'flex', justifyContent: 'center', my: 1 }}>
                             <QRCodeSVG value={unit.Code || unit.QrPayload || unit.Serial || 'QR'} size={90} level="M" />
                           </Box>
-                          <Typography variant="caption" sx={{ fontFamily: 'monospace', fontWeight: 800, display: 'block' }}>
+                          <Typography variant="caption" sx={{ fontFamily: 'monospace', fontWeight: 600, display: 'block' }}>
                             {unit.Code || unit.Serial}
                           </Typography>
                           <Divider sx={{ my: 1 }} />

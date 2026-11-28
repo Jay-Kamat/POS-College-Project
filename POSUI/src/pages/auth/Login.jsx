@@ -143,7 +143,7 @@ export default function Login() {
               bgcolor: 'white',
               p: 0.5,
               objectFit: 'contain',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.1)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           />
           <Typography variant="h3" sx={{ fontWeight: 700, color: 'white' }}>
@@ -152,7 +152,7 @@ export default function Login() {
         </Box>
 
         <Box>
-          <Typography variant="h1" sx={{ color: 'white', fontWeight: 800, mb: 2, fontSize: 38 }}>
+          <Typography variant="h1" sx={{ color: 'white', fontWeight: 600, mb: 2, fontSize: 38 }}>
             Point of sale and GST billing
           </Typography>
           <Typography variant="body1" sx={{ color: '#DCE4F5', maxWidth: 440, fontSize: 16 }}>
@@ -167,8 +167,8 @@ export default function Login() {
 
       {/* Right Login Form */}
       <Box sx={{ flex: 1.2, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
-        <Paper sx={{ p: 4, width: '100%', maxWidth: 440, borderRadius: 3, boxShadow: '0 8px 30px rgba(0,0,0,0.06)' }}>
-          <Typography variant="h4" sx={{ fontWeight: 700, mb: 3, color: '#1F2937' }}>
+        <Paper sx={{ p: 4, width: '100%', maxWidth: 440, borderRadius: 3, border: '1px solid #E3E8EF', boxShadow: '0 1px 2px rgba(0,0,0,0.05)' }}>
+          <Typography variant="h4" sx={{ fontWeight: 600, mb: 3, color: '#1F2937' }}>
             Sign In
           </Typography>
 
@@ -210,7 +210,7 @@ export default function Login() {
               size="large"
               disabled={loading}
               startIcon={loading ? <CircularProgress size={20} color="inherit" /> : null}
-              sx={{ mt: 3, mb: 2, py: 1.3, fontWeight: 700, borderRadius: 2 }}
+              sx={{ mt: 3, mb: 2, py: 1.25, fontWeight: 600, borderRadius: 2 }}
             >
               {loading ? 'Signing in...' : 'Sign in'}
             </Button>

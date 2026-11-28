@@ -79,10 +79,10 @@ export default function ReportsHub() {
   ];
 
   return (
-    <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+    <Box>
       {/* Header */}
-      <Box sx={{ mb: 3.5 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+      <Box sx={{ mb: 3 }}>
+        <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', letterSpacing: '-0.02em' }}>
           Reports
         </Typography>
       </Box>
@@ -95,14 +95,14 @@ export default function ReportsHub() {
               p: 2.5,
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Cumulative Billing
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
               ₹{metrics.totalSales.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Typography>
           </Paper>
@@ -114,14 +114,14 @@ export default function ReportsHub() {
               p: 2.5,
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Invoices Audited
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
               {metrics.totalInvoices}
             </Typography>
           </Paper>
@@ -133,14 +133,14 @@ export default function ReportsHub() {
               p: 2.5,
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Suppliers Monitored
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
               {metrics.vendorSalesCount}
             </Typography>
           </Paper>
@@ -152,14 +152,14 @@ export default function ReportsHub() {
               p: 2.5,
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FFFBEB 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Stock Value At Risk
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#D97706', mt: 0.5 }}>
               ₹{metrics.totalExpiredLoss.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Typography>
           </Paper>
@@ -174,23 +174,21 @@ export default function ReportsHub() {
               sx={{
                 borderRadius: 4,
                 border: '1px solid #E2E8F0',
-                boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05), 0 2px 4px -2px rgba(0,0,0,0.05)',
+                boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
                 height: '100%',
                 position: 'relative',
                 overflow: 'hidden',
-                transition: 'all 0.25s ease-in-out',
+                transition: 'border-color 150ms ease-out',
                 '&:hover': {
-                  transform: 'translateY(-4px)',
-                  boxShadow: '0 12px 24px -4px rgba(0,0,0,0.1)',
                   borderColor: r.color
                 }
               }}
             >
               <CardContent sx={{ p: 3, flexGrow: 1 }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mb: 1.5 }}>
+                <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mb: 1.5 }}>
                   {r.title}
                 </Typography>
 
@@ -213,7 +211,7 @@ export default function ReportsHub() {
                   <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
                     {r.statLabel}
                   </Typography>
-                  <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#1E293B' }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#1E293B' }}>
                     {r.statValue}
                   </Typography>
                 </Paper>
@@ -226,11 +224,11 @@ export default function ReportsHub() {
                   onClick={() => navigate(r.path)}
                   sx={{
                     bgcolor: r.color,
-                    py: 1.2,
+                    py: 1.25,
                     borderRadius: 2.5,
-                    fontWeight: 700,
+                    fontWeight: 600,
                     textTransform: 'none',
-                    boxShadow: `0 4px 12px ${r.color}33`,
+                    boxShadow: 'none',
                     '&:hover': {
                       bgcolor: r.color,
                       filter: 'brightness(0.92)'

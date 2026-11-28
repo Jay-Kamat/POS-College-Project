@@ -932,7 +932,7 @@ export default function PosTerminal() {
           <Paper sx={{ p: 2, mb: 2, borderRadius: 2 }}>
             <Box sx={{
               display: 'flex',
-              gap: 1.2,
+              gap: 1.5,
               alignItems: 'center',
               flexWrap: { xs: 'wrap', md: 'wrap', lg: 'nowrap' }
             }}>
@@ -953,7 +953,7 @@ export default function PosTerminal() {
                   ),
                   endAdornment: (
                     <InputAdornment position="end">
-                      <Chip label="F2" size="small" sx={{ fontWeight: 800, bgcolor: '#EEF2FF', color: '#3B5BDB', height: 22, fontSize: 11 }} />
+                      <Chip label="F2" size="small" sx={{ fontWeight: 600, bgcolor: '#EEF2FF', color: '#3B5BDB', height: 22, fontSize: 11 }} />
                     </InputAdornment>
                   )
                 }}
@@ -990,7 +990,7 @@ export default function PosTerminal() {
                       fontWeight: 700,
                       fontSize: '0.875rem',
                       textTransform: 'none',
-                      boxShadow: '0 2px 8px rgba(59,91,219,0.18)',
+                      boxShadow: 'none',
                       '&:hover': { bgcolor: '#2B44B8' }
                     }}
                   >
@@ -1004,7 +1004,7 @@ export default function PosTerminal() {
                     onClick={() => setShortcutsDialogOpen(true)}
                     sx={{
                       height: 44,
-                      px: 1.8,
+                      px: 1.75,
                       flexShrink: 0,
                       whiteSpace: 'nowrap',
                       borderColor: '#CBD5E1',
@@ -1043,14 +1043,14 @@ export default function PosTerminal() {
                   onClick={() => setSelectedCategory(cat.Id)}
                   sx={{
                     fontWeight: 600,
-                    px: 0.8,
+                    px: 0.75,
                     borderRadius: 3,
                     flexShrink: 0,
                     bgcolor: selectedCategory === cat.Id ? '#3B5BDB' : '#F1F5F9',
                     color: selectedCategory === cat.Id ? '#FFFFFF' : '#475569',
                     border: '1px solid',
                     borderColor: selectedCategory === cat.Id ? '#2B44B8' : '#E2E8F0',
-                    transition: 'all 0.15s ease',
+                    transition: 'background-color 150ms ease-out, border-color 150ms ease-out',
                     '&:hover': {
                       bgcolor: selectedCategory === cat.Id ? '#2B44B8' : '#E2E8F0'
                     }
@@ -1083,14 +1083,12 @@ export default function PosTerminal() {
                         flexDirection: 'column',
                         justifyContent: 'space-between',
                         borderRadius: 2,
-                        transition: 'all 0.15s ease',
+                        transition: 'border-color 150ms ease-out',
                         border: isOutOfStock
                           ? '1px dashed #CBD5E1'
                           : (isMaxInCart ? '1.5px solid #F59F00' : (inCartQty > 0 ? '1.5px solid #3B5BDB' : '1px solid #E2E8F0')),
-                        boxShadow: inCartQty > 0 ? '0 4px 12px rgba(59, 91, 219, 0.12)' : '0 1px 3px rgba(0,0,0,0.04)',
+                        boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
                         '&:hover': {
-                          transform: isOutOfStock ? 'none' : 'translateY(-2px)',
-                          boxShadow: isOutOfStock ? 'none' : '0 6px 16px rgba(59, 91, 219, 0.16)',
                           borderColor: isOutOfStock ? '#CBD5E1' : '#3B5BDB'
                         }
                       }}
@@ -1141,8 +1139,8 @@ export default function PosTerminal() {
                           </Box>
                         </Box>
                         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 'auto', pt: 0.5 }}>
-                          <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.3 }}>
-                            <Typography variant="h6" sx={{ fontWeight: 800, color: isOutOfStock ? '#94A3B8' : '#0F172A', fontSize: '1.05rem' }}>
+                          <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.25 }}>
+                            <Typography variant="h6" sx={{ fontWeight: 600, color: isOutOfStock ? '#94A3B8' : '#0F172A', fontSize: '1.05rem' }}>
                               ₹{prod.Cost.toFixed(2)}
                             </Typography>
                             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
@@ -1184,8 +1182,8 @@ export default function PosTerminal() {
         <Grid item xs={12} md={5} lg={4.5} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           <Paper sx={{ p: 2, flex: '1 1 auto', display: 'flex', flexDirection: 'column', borderRadius: 2, height: '100%', overflow: 'hidden' }}>
             {/* Cart Header: Active Cart, Held Buckets & Clear Action */}
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.2, flexShrink: 0 }}>
-              <Box sx={{ display: 'flex', gap: 0.8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, flexShrink: 0 }}>
+              <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                 <Chip
                   label={`Active Cart (${cart.items.length})`}
                   color="primary"
@@ -1199,7 +1197,7 @@ export default function PosTerminal() {
                       variant="contained"
                       onClick={() => setHeldBucketsDialogOpen(true)}
                       startIcon={<LayersIcon sx={{ fontSize: 16 }} />}
-                      endIcon={<Chip label="F7" size="small" sx={{ height: 16, fontSize: 9, bgcolor: '#FFE066', fontWeight: 800, color: '#D9480F' }} />}
+                      endIcon={<Chip label="F7" size="small" sx={{ height: 16, fontSize: 9, bgcolor: '#FFE066', fontWeight: 600, color: '#D9480F' }} />}
                       sx={{
                         fontSize: 11,
                         py: 0.25,
@@ -1211,7 +1209,7 @@ export default function PosTerminal() {
                         textTransform: 'none',
                         borderRadius: 1.5,
                         boxShadow: 'none',
-                        '&:hover': { bgcolor: '#FFE066', boxShadow: '0 2px 6px rgba(245,159,0,0.2)' }
+                        '&:hover': { bgcolor: '#FFE066', boxShadow: 'none' }
                       }}
                     >
                       Held ({heldBuckets.length})
@@ -1249,7 +1247,7 @@ export default function PosTerminal() {
                     disabled={cart.items.length === 0}
                     onClick={handleClearCart}
                     startIcon={<ClearIcon sx={{ fontSize: 14 }} />}
-                    sx={{ fontSize: 11, py: 0.25, px: 0.8, textTransform: 'none', borderRadius: 1.5 }}
+                    sx={{ fontSize: 11, py: 0.25, px: 0.75, textTransform: 'none', borderRadius: 1.5 }}
                   >
                     Clear
                   </Button>
@@ -1277,7 +1275,7 @@ export default function PosTerminal() {
                       <PersonIcon sx={{ fontSize: 18 }} />
                     </Box>
                     <Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8 }}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <Typography variant="body2" sx={{ fontWeight: 700, color: '#1F2937' }}>
                           {cart.customer.name}
                         </Typography>
@@ -1289,7 +1287,7 @@ export default function PosTerminal() {
                           />
                         )}
                       </Box>
-                      <Typography variant="caption" sx={{ color: '#6B7280', display: 'flex', gap: 0.8, alignItems: 'center' }}>
+                      <Typography variant="caption" sx={{ color: '#6B7280', display: 'flex', gap: 1, alignItems: 'center' }}>
                         <span>📱 {cart.customer.mobileNumber || 'No phone'}</span>
                         {cart.customer.gstin && (
                           <span>• GST: <strong>{cart.customer.gstin}</strong></span>
@@ -1306,7 +1304,7 @@ export default function PosTerminal() {
                         setCustomerSearchInput('');
                       }}
                       startIcon={<ClearIcon sx={{ fontSize: 14 }} />}
-                      sx={{ fontSize: 11, py: 0.2, px: 0.8, textTransform: 'none' }}
+                      sx={{ fontSize: 11, py: 0.25, px: 0.75, textTransform: 'none' }}
                     >
                       Clear
                     </Button>
@@ -1314,7 +1312,7 @@ export default function PosTerminal() {
                 </Box>
               ) : (
                 // Search with Autocomplete suggestions + "+ Customer" button
-                <Box sx={{ display: 'flex', gap: 0.8, alignItems: 'center' }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                   <Autocomplete
                     freeSolo
                     fullWidth
@@ -1352,7 +1350,7 @@ export default function PosTerminal() {
                       }
                       return (
                         <li {...props} key={option.Id || option.MobileNumber}>
-                          <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', py: 0.3 }}>
+                          <Box sx={{ display: 'flex', flexDirection: 'column', width: '100%', py: 0.5 }}>
                             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                               <Typography variant="body2" sx={{ fontWeight: 600, color: '#1F2937' }}>
                                 {option.Name}
@@ -1363,7 +1361,7 @@ export default function PosTerminal() {
                                 sx={{ height: 18, fontSize: 11, bgcolor: '#EBFBEE', color: '#2F9E44', fontWeight: 600 }}
                               />
                             </Box>
-                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.2 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 0.5 }}>
                               <Typography variant="caption" sx={{ color: '#6B7280' }}>
                                 {option.State || 'Maharashtra'} {option.TotalVisits ? `• ${option.TotalVisits} visit(s)` : ''}
                               </Typography>
@@ -1469,12 +1467,12 @@ export default function PosTerminal() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        py: 0.9,
+                        py: 1,
                         borderBottom: '1px solid #F1F5F9'
                       }}
                     >
                       <Box sx={{ flexGrow: 1, pr: 1, minWidth: 0 }}>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.8, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                           <Typography variant="body2" sx={{ fontWeight: 600, color: '#1F2937', noWrap: true }}>
                             {item.name}
                           </Typography>
@@ -1484,7 +1482,7 @@ export default function PosTerminal() {
                             sx={{
                               height: 16,
                               fontSize: 9,
-                              fontWeight: 800,
+                              fontWeight: 600,
                               bgcolor: ['KG', 'GM'].includes(itemUnit) ? '#EBFBEE' : (['LTR', 'ML'].includes(itemUnit) ? '#E0F2FE' : '#F1F5F9'),
                               color: ['KG', 'GM'].includes(itemUnit) ? '#2B8A3E' : (['LTR', 'ML'].includes(itemUnit) ? '#0284C7' : '#475569')
                             }}
@@ -1497,7 +1495,7 @@ export default function PosTerminal() {
                                 height: 16,
                                 fontSize: 8.5,
                                 fontFamily: 'monospace',
-                                fontWeight: 800,
+                                fontWeight: 600,
                                 bgcolor: '#ECFDF5',
                                 color: '#059669',
                                 border: '1px solid #A7F3D0'
@@ -1526,7 +1524,7 @@ export default function PosTerminal() {
                           <Chip
                             label="1 Unit"
                             size="small"
-                            sx={{ fontWeight: 800, fontSize: 10, bgcolor: '#F1F5F9', color: '#475569', height: 24 }}
+                            sx={{ fontWeight: 600, fontSize: 10, bgcolor: '#F1F5F9', color: '#475569', height: 24 }}
                           />
                         ) : (
                           <>
@@ -1589,7 +1587,7 @@ export default function PosTerminal() {
                                   color: isWeighed ? '#3B5BDB' : '#1E293B',
                                   border: '1px solid',
                                   borderColor: isWeighed ? '#C7D2FE' : '#E2E8F0',
-                                  transition: 'all 0.15s ease',
+                                  transition: 'background-color 150ms ease-out, border-color 150ms ease-out',
                                   '&:hover': {
                                     bgcolor: '#E0E7FF',
                                     borderColor: '#3B5BDB'
@@ -1695,55 +1693,55 @@ export default function PosTerminal() {
             {/* Pinned Bottom Panel: Tax Summary, Payment Mode & Checkout */}
             <Box sx={{ flexShrink: 0, pt: 1, borderTop: '1px solid #E2E8F0', bgcolor: '#FFFFFF' }}>
               {/* Tax & Financial Summary */}
-              <Box sx={{ p: 1.2, bgcolor: '#F8FAFC', borderRadius: 2, mb: 1.2, border: '1px solid #E3E8EF' }}>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+              <Box sx={{ p: 1.5, bgcolor: '#F8FAFC', borderRadius: 2, mb: 1.5, border: '1px solid #E3E8EF' }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                   <Typography variant="caption" color="text.secondary">Taxable Subtotal</Typography>
                   <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.subtotal.toFixed(2)}</Typography>
                 </Box>
                 {cart.igst > 0 ? (
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                     <Typography variant="caption" color="text.secondary">IGST (Inter-State)</Typography>
                     <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.igst.toFixed(2)}</Typography>
                   </Box>
                 ) : (
                   <>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                       <Typography variant="caption" color="text.secondary">CGST</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.cgst.toFixed(2)}</Typography>
                     </Box>
-                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                    <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                       <Typography variant="caption" color="text.secondary">SGST</Typography>
                       <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.sgst.toFixed(2)}</Typography>
                     </Box>
                   </>
                 )}
                 {cart.roundOff !== 0 && (
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.5 }}>
                     <Typography variant="caption" color="text.secondary">Round Off</Typography>
                     <Typography variant="body2" sx={{ fontWeight: 600, color: '#334155' }}>₹{cart.roundOff.toFixed(2)}</Typography>
                   </Box>
                 )}
-                <Divider sx={{ my: 0.6 }} />
+                <Divider sx={{ my: 0.5 }} />
                 {/* Grand Total */}
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#0F172A' }}>
                     Grand Total
                   </Typography>
-                  <Typography sx={{ fontSize: '1.85rem', fontWeight: 800, color: '#2563EB', lineHeight: 1.1, letterSpacing: -0.5 }}>
+                  <Typography sx={{ fontSize: '1.85rem', fontWeight: 600, color: '#2563EB', lineHeight: 1.1, letterSpacing: -0.5 }}>
                     ₹{cart.grandTotal.toFixed(2)}
                   </Typography>
                 </Box>
               </Box>
 
               {/* Payment Mode Selector */}
-              <Box sx={{ mb: 1.2 }}>
+              <Box sx={{ mb: 1.5 }}>
                 <ButtonGroup fullWidth size="medium">
                   <Button
                     variant={cart.paymentMode === 0 ? 'contained' : 'outlined'}
                     color="primary"
                     startIcon={<CashIcon />}
                     onClick={() => dispatch(setPaymentMode(0))}
-                    sx={{ py: 0.8, fontWeight: 700, borderRadius: '8px 0 0 8px' }}
+                    sx={{ py: 0.75, fontWeight: 700, borderRadius: '8px 0 0 8px' }}
                   >
                     CASH (F10)
                   </Button>
@@ -1752,7 +1750,7 @@ export default function PosTerminal() {
                     color="primary"
                     startIcon={<QrIcon />}
                     onClick={() => dispatch(setPaymentMode(1))}
-                    sx={{ py: 0.8, fontWeight: 700, borderRadius: '0 8px 8px 0' }}
+                    sx={{ py: 0.75, fontWeight: 700, borderRadius: '0 8px 8px 0' }}
                   >
                     UPI / QR (F10)
                   </Button>
@@ -1762,7 +1760,7 @@ export default function PosTerminal() {
                 {cart.paymentMode === 0 && (
                   <Box sx={{ mt: 1 }}>
                     {cart.grandTotal > 0 && (
-                      <Box sx={{ display: 'flex', gap: 0.8, mb: 0.8, flexWrap: 'wrap', alignItems: 'center' }}>
+                      <Box sx={{ display: 'flex', gap: 1, mb: 1, flexWrap: 'wrap', alignItems: 'center' }}>
                         <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
                           Quick Tender:
                         </Typography>
@@ -1805,7 +1803,7 @@ export default function PosTerminal() {
                       />
                       <Box sx={{ flexShrink: 0, minWidth: 90, textAlign: 'right' }}>
                         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: 10 }}>Change Due</Typography>
-                        <Typography variant="h6" sx={{ fontWeight: 800, color: '#2F9E44', lineHeight: 1.1 }}>
+                        <Typography variant="h6" sx={{ fontWeight: 600, color: '#2F9E44', lineHeight: 1.1 }}>
                           ₹{cart.changeDue.toFixed(2)}
                         </Typography>
                       </Box>
@@ -1815,7 +1813,7 @@ export default function PosTerminal() {
 
                 {/* UPI Real QR Code */}
                 {cart.paymentMode === 1 && (
-                  <Box sx={{ mt: 1, p: 1.5, bgcolor: '#EEF2FF', borderRadius: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.8 }}>
+                  <Box sx={{ mt: 1, p: 1.5, bgcolor: '#EEF2FF', borderRadius: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                     <Typography variant="caption" sx={{ fontWeight: 700, color: '#3B5BDB' }}>Scan to Pay ₹{cart.grandTotal.toFixed(2)}</Typography>
                     <Box sx={{ p: 1, bgcolor: '#FFFFFF', borderRadius: 1, border: '2px solid #3B5BDB', display: 'inline-flex' }}>
                       <QRCodeSVG
@@ -1831,7 +1829,7 @@ export default function PosTerminal() {
                       variant={cart.isPaymentReceived ? 'contained' : 'outlined'}
                       color={cart.isPaymentReceived ? 'success' : 'primary'}
                       onClick={() => dispatch(setIsPaymentReceived(!cart.isPaymentReceived))}
-                      sx={{ fontWeight: 700, fontSize: 11, borderRadius: 1.5, py: 0.3 }}
+                      sx={{ fontWeight: 700, fontSize: 11, borderRadius: 1.5, py: 0.25 }}
                     >
                       {cart.isPaymentReceived ? 'Payment received' : 'Mark payment received'}
                     </Button>
@@ -1840,7 +1838,7 @@ export default function PosTerminal() {
               </Box>
 
               {/* Action Buttons: Hold (F8) and Generate Invoice (F9) */}
-              <Box sx={{ display: 'flex', gap: 1.2, alignItems: 'center' }}>
+              <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center' }}>
                 <Tooltip title="Hold current cart as temporary bucket (F8)">
                   <span style={{ display: 'inline-flex', flexShrink: 0 }}>
                     <Button
@@ -1851,7 +1849,7 @@ export default function PosTerminal() {
                       onClick={handleHoldBucket}
                       sx={{
                         height: 46,
-                        px: 1.8,
+                        px: 1.75,
                         fontWeight: 700,
                         textTransform: 'none',
                         borderRadius: 2,
@@ -1877,10 +1875,10 @@ export default function PosTerminal() {
                       sx={{
                         height: 46,
                         fontSize: '0.95rem',
-                        fontWeight: 800,
+                        fontWeight: 600,
                         borderRadius: 2,
                         bgcolor: '#2F9E44',
-                        boxShadow: '0 4px 14px rgba(47, 158, 68, 0.3)',
+                        boxShadow: 'none',
                         '&:hover': { bgcolor: '#237B34' },
                         '&.Mui-disabled': { bgcolor: '#E2E8F0', color: '#94A3B8' }
                       }}
@@ -1950,8 +1948,8 @@ export default function PosTerminal() {
                     alignItems: 'center',
                     borderColor: '#FFE066',
                     bgcolor: '#FFFDF5',
-                    transition: 'all 0.15s ease',
-                    '&:hover': { borderColor: '#F59F00', boxShadow: '0 4px 12px rgba(245, 159, 0, 0.15)' }
+                    transition: 'border-color 150ms ease-out',
+                    '&:hover': { borderColor: '#F59F00' }
                   }}
                 >
                   <Box sx={{ pr: 2 }}>
@@ -2139,7 +2137,7 @@ export default function PosTerminal() {
         maxWidth="sm"
         fullWidth
       >
-        <DialogTitle sx={{ fontWeight: 800, pb: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <DialogTitle sx={{ fontWeight: 600, pb: 1, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
             <KeyboardIcon sx={{ color: '#3B5BDB' }} />
             <span>POS Keyboard Shortcuts</span>
@@ -2166,7 +2164,7 @@ export default function PosTerminal() {
               <Box
                 key={sc.key}
                 sx={{
-                  p: 1.2,
+                  p: 1.5,
                   bgcolor: '#F8FAFC',
                   borderRadius: 1.5,
                   border: '1px solid #E2E8F0',
@@ -2182,7 +2180,7 @@ export default function PosTerminal() {
                   label={sc.key}
                   size="small"
                   sx={{
-                    fontWeight: 800,
+                    fontWeight: 600,
                     bgcolor: '#FFFFFF',
                     color: '#3B5BDB',
                     border: '1px solid #CBD5E1',

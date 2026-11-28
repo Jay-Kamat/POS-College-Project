@@ -222,7 +222,7 @@ export default function InvoiceDetail() {
             bgcolor: '#FFF5F5'
           }}
         >
-          <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#C92A2A' }}>
+          <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#C92A2A' }}>
             Invoice cancelled
           </Typography>
           <Typography variant="body2" sx={{ color: '#495057' }}>
@@ -243,7 +243,7 @@ export default function InvoiceDetail() {
           bgcolor: '#FFFFFF',
           borderRadius: 2,
           border: '1px solid #E3E8EF',
-          boxShadow: '0 4px 20px rgba(0,0,0,0.06)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
           position: 'relative',
           overflow: 'hidden'
         }}
@@ -257,7 +257,7 @@ export default function InvoiceDetail() {
               left: '18%',
               transform: 'rotate(-30deg)',
               fontSize: { xs: 48, md: 80 },
-              fontWeight: 900,
+              fontWeight: 700,
               color: 'rgba(224, 49, 49, 0.12)',
               pointerEvents: 'none',
               letterSpacing: 10,
@@ -281,7 +281,7 @@ export default function InvoiceDetail() {
               sx={{ width: 52, height: 52, borderRadius: 2, objectFit: 'contain', flexShrink: 0 }}
             />
             <Box>
-              <Typography variant="h3" sx={{ fontWeight: 800, color: '#1F2937' }}>
+              <Typography variant="h3" sx={{ fontWeight: 600, color: '#1F2937' }}>
                 {invoice.Store?.Name || invoice.StoreName || 'DailyMart Express'}
               </Typography>
               <Typography variant="body2" sx={{ color: '#4B5563', mt: 0.5 }}>
@@ -298,11 +298,11 @@ export default function InvoiceDetail() {
 
           <Box sx={{ textAlign: { xs: 'left', sm: 'right' } }}>
             <Box sx={{ display: 'inline-block', px: 2, py: 0.5, bgcolor: '#EEF2FF', borderRadius: 1.5, mb: 1 }}>
-              <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#3B5BDB', letterSpacing: 1 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#3B5BDB', letterSpacing: 1 }}>
                 TAX INVOICE
               </Typography>
             </Box>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#111827' }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#111827' }}>
               {docNum}
             </Typography>
             <Typography variant="body2" color="text.secondary">
@@ -473,11 +473,11 @@ export default function InvoiceDetail() {
                     </TableRow>
                   ))}
                   <TableRow sx={{ bgcolor: '#F8FAFC' }}>
-                    <TableCell sx={{ py: 0.8, fontWeight: 800 }}>Total</TableCell>
-                    <TableCell align="right" sx={{ py: 0.8, fontWeight: 800 }}>₹{subtotal.toFixed(2)}</TableCell>
-                    <TableCell align="right" sx={{ py: 0.8, fontWeight: 800 }}>₹{cgst.toFixed(2)}</TableCell>
-                    <TableCell align="right" sx={{ py: 0.8, fontWeight: 800 }}>₹{sgst.toFixed(2)}</TableCell>
-                    <TableCell align="right" sx={{ py: 0.8, fontWeight: 800, color: '#3B5BDB' }}>
+                    <TableCell sx={{ py: 0.75, fontWeight: 600 }}>Total</TableCell>
+                    <TableCell align="right" sx={{ py: 0.75, fontWeight: 600 }}>₹{subtotal.toFixed(2)}</TableCell>
+                    <TableCell align="right" sx={{ py: 0.75, fontWeight: 600 }}>₹{cgst.toFixed(2)}</TableCell>
+                    <TableCell align="right" sx={{ py: 0.75, fontWeight: 600 }}>₹{sgst.toFixed(2)}</TableCell>
+                    <TableCell align="right" sx={{ py: 0.75, fontWeight: 600, color: '#3B5BDB' }}>
                       ₹{(cgst + sgst + igst).toFixed(2)}
                     </TableCell>
                   </TableRow>
@@ -529,10 +529,10 @@ export default function InvoiceDetail() {
               <Divider sx={{ my: 1.5 }} />
 
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Typography variant="h5" sx={{ fontWeight: 800, color: '#1F2937' }}>
+                <Typography variant="h5" sx={{ fontWeight: 600, color: '#1F2937' }}>
                   GRAND TOTAL:
                 </Typography>
-                <Typography variant="h3" sx={{ fontWeight: 900, color: isCancelled ? '#C92A2A' : '#3B5BDB' }}>
+                <Typography variant="h3" sx={{ fontWeight: 600, color: isCancelled ? '#C92A2A' : '#3B5BDB' }}>
                   ₹{grandTotal.toFixed(2)}
                 </Typography>
               </Box>
@@ -565,7 +565,7 @@ export default function InvoiceDetail() {
               sx={{
                 fontWeight: 700,
                 borderTop: '1px solid #94A3B8',
-                pt: 0.8,
+                pt: 1,
                 display: 'block',
                 color: '#334155'
               }}

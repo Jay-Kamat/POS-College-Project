@@ -209,10 +209,10 @@ export default function VendorList() {
   };
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
+    <Box>
       {/* Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
+        <Typography variant="h4" sx={{ fontWeight: 600, color: '#1E293B', letterSpacing: '-0.5px' }}>
           Vendors
         </Typography>
 
@@ -235,7 +235,7 @@ export default function VendorList() {
               textTransform: 'none',
               fontWeight: 700,
               bgcolor: '#0EA5E9',
-              boxShadow: '0 4px 14px rgba(14, 165, 233, 0.4)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#0284C7' }
             }}
           >
@@ -245,7 +245,7 @@ export default function VendorList() {
       </Box>
 
       {/* KPI Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
+      <Grid container spacing={2.5} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
           <Paper
             elevation={0}
@@ -254,13 +254,13 @@ export default function VendorList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Active Vendors
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
               {stats.TotalVendors}
             </Typography>
           </Paper>
@@ -274,13 +274,13 @@ export default function VendorList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Supply Cities
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
               {stats.TotalCities}
             </Typography>
           </Paper>
@@ -294,13 +294,13 @@ export default function VendorList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Purchase Orders
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
               {stats.TotalPurchaseOrders}
             </Typography>
           </Paper>
@@ -314,13 +314,13 @@ export default function VendorList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Inward Dockets
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
               {stats.TotalInwards}
             </Typography>
           </Paper>
@@ -400,19 +400,19 @@ export default function VendorList() {
           borderRadius: 3,
           border: '1px solid #E2E8F0',
           overflow: 'hidden',
-          boxShadow: '0 2px 12px rgba(0,0,0,0.02)'
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
         }}
       >
         <Table sx={{ minWidth: 800 }}>
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Vendor Code</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Business / Supplier Name</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Location & Address</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Contact Phone</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Email Address</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Terms / Notes</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Actions</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Vendor Code</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Business / Supplier Name</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Location & Address</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Contact Phone</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Email Address</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Terms / Notes</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -435,7 +435,7 @@ export default function VendorList() {
                   hover
                   sx={{
                     '&:last-child td, &:last-child th': { border: 0 },
-                    transition: 'background-color 0.15s ease'
+                    transition: 'background-color 150ms ease-out'
                   }}
                 >
                   <TableCell>
@@ -615,7 +615,7 @@ export default function VendorList() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, fontSize: '1.25rem', color: '#1E293B', pb: 1 }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.25rem', color: '#1E293B', pb: 1 }}>
           {dialogMode === 'add' ? 'Register New Supplier Profile' : `Edit Supplier: ${selectedVendor?.Name}`}
         </DialogTitle>
         <DialogContent dividers sx={{ borderTop: '1px solid #E2E8F0', borderBottom: '1px solid #E2E8F0', py: 2.5 }}>
@@ -733,7 +733,7 @@ export default function VendorList() {
               fontWeight: 700,
               borderRadius: 2,
               px: 3,
-              boxShadow: '0 4px 14px rgba(14, 165, 233, 0.4)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#0284C7' }
             }}
           >
@@ -750,7 +750,7 @@ export default function VendorList() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, fontSize: '1.25rem', color: '#1E293B', pb: 1 }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.25rem', color: '#1E293B', pb: 1 }}>
           Supplier Profile Dossier
         </DialogTitle>
         <DialogContent dividers sx={{ p: 3 }}>
@@ -762,7 +762,7 @@ export default function VendorList() {
                     width: 56,
                     height: 56,
                     fontSize: '1.4rem',
-                    fontWeight: 800,
+                    fontWeight: 600,
                     bgcolor: '#0EA5E9',
                     color: '#FFFFFF'
                   }}
@@ -770,7 +770,7 @@ export default function VendorList() {
                   {selectedVendor.Name?.charAt(0).toUpperCase()}
                 </Avatar>
                 <Box>
-                  <Typography variant="h6" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                  <Typography variant="h6" sx={{ fontWeight: 600, color: '#0F172A' }}>
                     {selectedVendor.Name}
                   </Typography>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 0.5 }}>
@@ -795,7 +795,7 @@ export default function VendorList() {
                   <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>
                     Phone / Mobile
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.3 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
                     {selectedVendor.MobileNumber || 'Not configured'}
                   </Typography>
                 </Grid>
@@ -804,7 +804,7 @@ export default function VendorList() {
                   <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>
                     Email Address
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.3 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
                     {selectedVendor.Email || 'Not configured'}
                   </Typography>
                 </Grid>
@@ -813,7 +813,7 @@ export default function VendorList() {
                   <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>
                     Operating City
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.3 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
                     {selectedVendor.City} {selectedVendor.Pin ? `(${selectedVendor.Pin})` : ''}
                   </Typography>
                 </Grid>
@@ -822,7 +822,7 @@ export default function VendorList() {
                   <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>
                     Registration ID
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.3 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
                     {selectedVendor.Id}
                   </Typography>
                 </Grid>
@@ -831,7 +831,7 @@ export default function VendorList() {
                   <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase' }}>
                     Premises Address
                   </Typography>
-                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.3 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
                     {selectedVendor.Address || 'No street address recorded'}
                   </Typography>
                 </Grid>
@@ -875,7 +875,7 @@ export default function VendorList() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, color: '#E03131' }}>
+        <DialogTitle sx={{ fontWeight: 600, color: '#E03131' }}>
           Deactivate Supplier?
         </DialogTitle>
         <DialogContent>
@@ -908,7 +908,7 @@ export default function VendorList() {
         <Alert
           severity={toast.severity}
           onClose={() => setToast({ ...toast, open: false })}
-          sx={{ borderRadius: 2, fontWeight: 600, boxShadow: '0 4px 16px rgba(0,0,0,0.1)' }}
+          sx={{ borderRadius: 2, fontWeight: 600, boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)' }}
         >
           {toast.message}
         </Alert>

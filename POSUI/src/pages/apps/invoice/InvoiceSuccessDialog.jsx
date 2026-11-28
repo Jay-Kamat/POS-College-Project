@@ -134,7 +134,7 @@ export default function InvoiceSuccessDialog({ open, invoice, onClose }) {
               const itemRate = Number(item.rate ?? item.Rate ?? item.cost ?? item.Cost ?? 0);
               const itemTotal = Number(item.total ?? item.Total ?? (itemRate * itemQty));
               return (
-                <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, py: 0.3 }}>
+                <Box key={idx} sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, py: 0.5 }}>
                   <span>{itemName} x {formatQtyWithUnit(itemQty, itemUnit)}</span>
                   <span>₹{itemTotal.toFixed(2)}</span>
                 </Box>

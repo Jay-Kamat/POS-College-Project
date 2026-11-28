@@ -97,7 +97,7 @@ export default function VendorWiseSalesReport() {
   };
 
   return (
-    <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+    <Box>
       {/* Header */}
       <Box
         sx={{
@@ -123,7 +123,7 @@ export default function VendorWiseSalesReport() {
           >
             Hub
           </Button>
-          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+          <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', letterSpacing: '-0.02em' }}>
             Vendor-wise sales
           </Typography>
         </Box>
@@ -148,7 +148,7 @@ export default function VendorWiseSalesReport() {
               fontWeight: 600,
               textTransform: 'none',
               bgcolor: '#059669',
-              boxShadow: '0 4px 12px rgba(5,150,105,0.25)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#047857' }
             }}
           >
@@ -165,15 +165,15 @@ export default function VendorWiseSalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Vendors
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
                 {totalVendors}
               </Typography>
             </CardContent>
@@ -186,15 +186,15 @@ export default function VendorWiseSalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F0FDF4 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Units Sold
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#059669', mt: 0.5 }}>
                 {totalUnits.toFixed(1)}
               </Typography>
             </CardContent>
@@ -207,15 +207,15 @@ export default function VendorWiseSalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #EFF6FF 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Gross Sales
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#2563EB', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#2563EB', mt: 0.5 }}>
                 ₹{totalGrossSales.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </CardContent>
@@ -228,15 +228,15 @@ export default function VendorWiseSalesReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FAF5FF 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Est. Margin (15%)
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#7C3AED', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#7C3AED', mt: 0.5 }}>
                 ₹{totalMargin.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </CardContent>
@@ -315,20 +315,20 @@ export default function VendorWiseSalesReport() {
         sx={{
           borderRadius: 3,
           border: '1px solid #E5E7EB',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
           overflow: 'hidden'
         }}
       >
         <Table sx={{ minWidth: 750 }}>
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Supplier Code & Brand</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Operating City</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Products Billed</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Total Units Sold</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Gross Sales Value (₹)</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Est. Margin (₹)</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8, width: 140 }}>Sales Share</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Supplier Code & Brand</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Operating City</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Products Billed</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Total Units Sold</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Gross Sales Value (₹)</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Est. Margin (₹)</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5, width: 140 }}>Sales Share</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -361,16 +361,16 @@ export default function VendorWiseSalesReport() {
                     hover
                     sx={{
                       '&:hover': { bgcolor: '#F8FAFC' },
-                      transition: 'background-color 0.15s ease'
+                      transition: 'background-color 150ms ease-out'
                     }}
                   >
-                    <TableCell sx={{ py: 1.8 }}>
+                    <TableCell sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                         <Avatar
                           sx={{
                             bgcolor: '#EEF2FF',
                             color: '#4338CA',
-                            fontWeight: 800,
+                            fontWeight: 600,
                             fontSize: '0.8rem',
                             width: 38,
                             height: 38
@@ -389,7 +389,7 @@ export default function VendorWiseSalesReport() {
                       </Box>
                     </TableCell>
 
-                    <TableCell sx={{ py: 1.8 }}>
+                    <TableCell sx={{ py: 1.5 }}>
                       <Chip
                         label={row.City || 'Mumbai'}
                         size="small"
@@ -397,7 +397,7 @@ export default function VendorWiseSalesReport() {
                       />
                     </TableCell>
 
-                    <TableCell align="center" sx={{ py: 1.8 }}>
+                    <TableCell align="center" sx={{ py: 1.5 }}>
                       <Chip
                         label={`${row.ItemsSold || 0} items`}
                         size="small"
@@ -405,19 +405,19 @@ export default function VendorWiseSalesReport() {
                       />
                     </TableCell>
 
-                    <TableCell align="center" sx={{ fontWeight: 700, color: '#1E293B', py: 1.8 }}>
+                    <TableCell align="center" sx={{ fontWeight: 700, color: '#1E293B', py: 1.5 }}>
                       {Number(row.TotalQuantity || 0).toFixed(1)}
                     </TableCell>
 
-                    <TableCell align="right" sx={{ fontWeight: 800, color: '#059669', fontSize: '1rem', py: 1.8 }}>
+                    <TableCell align="right" sx={{ fontWeight: 600, color: '#059669', fontSize: '1rem', py: 1.5 }}>
                       ₹{salesVal.toFixed(2)}
                     </TableCell>
 
-                    <TableCell align="right" sx={{ fontWeight: 700, color: '#7C3AED', py: 1.8 }}>
+                    <TableCell align="right" sx={{ fontWeight: 700, color: '#7C3AED', py: 1.5 }}>
                       ₹{marginVal.toFixed(2)}
                     </TableCell>
 
-                    <TableCell sx={{ py: 1.8 }}>
+                    <TableCell sx={{ py: 1.5 }}>
                       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         <Box sx={{ flexGrow: 1 }}>
                           <LinearProgress

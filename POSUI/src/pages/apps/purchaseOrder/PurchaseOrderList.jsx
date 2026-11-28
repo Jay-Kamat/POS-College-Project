@@ -334,10 +334,10 @@ export default function PurchaseOrderList() {
   };
 
   return (
-    <Box sx={{ p: { xs: 2, md: 3 } }}>
+    <Box>
       {/* Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
+        <Typography variant="h4" sx={{ fontWeight: 600, color: '#1E293B', letterSpacing: '-0.5px' }}>
           Purchase Orders
         </Typography>
 
@@ -360,7 +360,7 @@ export default function PurchaseOrderList() {
               textTransform: 'none',
               fontWeight: 700,
               bgcolor: '#4361EE',
-              boxShadow: '0 4px 14px rgba(67, 97, 238, 0.4)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#374FC7' }
             }}
           >
@@ -370,7 +370,7 @@ export default function PurchaseOrderList() {
       </Box>
 
       {/* KPI Cards */}
-      <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
+      <Grid container spacing={2.5} sx={{ mb: 3 }}>
         <Grid item xs={12} sm={6} md={3}>
           <Paper
             elevation={0}
@@ -379,13 +379,13 @@ export default function PurchaseOrderList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Total Orders
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
               {stats.TotalOrders}
             </Typography>
           </Paper>
@@ -399,13 +399,13 @@ export default function PurchaseOrderList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Pending Delivery
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
               {stats.PendingOrders}
             </Typography>
           </Paper>
@@ -419,13 +419,13 @@ export default function PurchaseOrderList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Fulfilled
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
               {stats.ReceivedOrders}
             </Typography>
           </Paper>
@@ -439,13 +439,13 @@ export default function PurchaseOrderList() {
               borderRadius: 3,
               border: '1px solid #E2E8F0',
               bgcolor: '#FFFFFF',
-              boxShadow: '0 2px 8px rgba(0,0,0,0.03)'
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
               Procurement Volume
             </Typography>
-            <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mt: 0.2 }}>
+            <Typography variant="h5" sx={{ fontWeight: 600, color: '#0F172A', mt: 0.5 }}>
               ₹{Number(stats.TotalSpend).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </Typography>
           </Paper>
@@ -531,19 +531,19 @@ export default function PurchaseOrderList() {
           borderRadius: 3,
           border: '1px solid #E2E8F0',
           overflow: 'hidden',
-          boxShadow: '0 2px 12px rgba(0,0,0,0.02)'
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
         }}
       >
         <Table sx={{ minWidth: 800 }}>
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>PO Number</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Issue Date</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Supplier / Vendor</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Line Items</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Order Total (₹)</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Status</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Actions</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>PO Number</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Issue Date</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Supplier / Vendor</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Line Items</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Order Total (₹)</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Status</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -572,7 +572,7 @@ export default function PurchaseOrderList() {
                     hover
                     sx={{
                       '&:last-child td, &:last-child th': { border: 0 },
-                      transition: 'background-color 0.15s ease'
+                      transition: 'background-color 150ms ease-out'
                     }}
                   >
                     <TableCell>
@@ -620,7 +620,7 @@ export default function PurchaseOrderList() {
                       </Typography>
                     </TableCell>
                     <TableCell align="right">
-                      <Typography variant="body2" sx={{ fontWeight: 800, color: '#0F172A', fontSize: '0.95rem' }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, color: '#0F172A', fontSize: '0.95rem' }}>
                         ₹{Number(po.TotalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                       </Typography>
                     </TableCell>
@@ -710,7 +710,7 @@ export default function PurchaseOrderList() {
         fullWidth
         PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
       >
-        <DialogTitle sx={{ fontWeight: 800, fontSize: '1.25rem', color: '#1E293B', pb: 1 }}>
+        <DialogTitle sx={{ fontWeight: 600, fontSize: '1.25rem', color: '#1E293B', pb: 1 }}>
           Create New Purchase Order
         </DialogTitle>
         <DialogContent dividers sx={{ borderTop: '1px solid #E2E8F0', borderBottom: '1px solid #E2E8F0', py: 2.5 }}>
@@ -883,7 +883,7 @@ export default function PurchaseOrderList() {
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
                 Total Order Commitment
               </Typography>
-              <Typography variant="h5" sx={{ fontWeight: 800, color: '#4361EE' }}>
+              <Typography variant="h5" sx={{ fontWeight: 600, color: '#4361EE' }}>
                 ₹{calculateFormTotal().toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </Box>
@@ -905,7 +905,7 @@ export default function PurchaseOrderList() {
               fontWeight: 700,
               borderRadius: 2,
               px: 3,
-              boxShadow: '0 4px 14px rgba(67, 97, 238, 0.4)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#374FC7' }
             }}
           >
@@ -934,7 +934,7 @@ export default function PurchaseOrderList() {
         }}
       >
         <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', pb: 1 }} className="no-print">
-          <Typography variant="h6" sx={{ fontWeight: 800, color: '#1E293B' }}>
+          <Typography variant="h6" sx={{ fontWeight: 600, color: '#1E293B' }}>
             Purchase Order Voucher
           </Typography>
           <Box sx={{ display: 'flex', gap: 1 }}>
@@ -970,7 +970,7 @@ export default function PurchaseOrderList() {
                     sx={{ width: 48, height: 48, borderRadius: 2, objectFit: 'contain', flexShrink: 0 }}
                   />
                   <Box>
-                    <Typography variant="h5" sx={{ fontWeight: 900, color: '#1E293B', letterSpacing: '-0.5px' }}>
+                    <Typography variant="h5" sx={{ fontWeight: 700, color: '#1E293B', letterSpacing: '-0.5px' }}>
                       {(activeStore?.longName || activeStore?.name || 'DAILYMART EXPRESS').toUpperCase()}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -985,7 +985,7 @@ export default function PurchaseOrderList() {
                   </Box>
                 </Box>
                 <Box sx={{ textAlign: 'right' }}>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#4361EE', fontFamily: 'monospace' }}>
+                  <Typography variant="h4" sx={{ fontWeight: 600, color: '#4361EE', fontFamily: 'monospace' }}>
                     {activePO.DocumentNumber}
                   </Typography>
                   <Typography variant="body2" sx={{ fontWeight: 600, color: '#64748B', mt: 0.5 }}>
@@ -1006,7 +1006,7 @@ export default function PurchaseOrderList() {
                     <Typography variant="caption" sx={{ fontWeight: 700, color: '#4361EE', textTransform: 'uppercase', display: 'block', mb: 1 }}>
                       Vendor / Supplier Details
                     </Typography>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1E293B' }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#1E293B' }}>
                       {activePO.VendorName}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -1033,7 +1033,7 @@ export default function PurchaseOrderList() {
                     <Typography variant="caption" sx={{ fontWeight: 700, color: '#4361EE', textTransform: 'uppercase', display: 'block', mb: 1 }}>
                       Ship To / Delivery Destination
                     </Typography>
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1E293B' }}>
+                    <Typography variant="subtitle1" sx={{ fontWeight: 600, color: '#1E293B' }}>
                       {activeStore?.name || 'DailyMart Express'}
                     </Typography>
                     <Typography variant="body2" color="text.secondary">
@@ -1123,8 +1123,8 @@ export default function PurchaseOrderList() {
                   </Box>
                   <Divider sx={{ my: 1 }} />
                   <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 800 }}>Total Payable:</Typography>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#4361EE' }}>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>Total Payable:</Typography>
+                    <Typography variant="subtitle2" sx={{ fontWeight: 600, color: '#4361EE' }}>
                       ₹{Number(activePO.TotalAmount || 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </Typography>
                   </Box>
@@ -1165,7 +1165,7 @@ export default function PurchaseOrderList() {
         <Alert
           severity={toast.severity}
           onClose={() => setToast({ ...toast, open: false })}
-          sx={{ borderRadius: 2, fontWeight: 600, boxShadow: '0 4px 16px rgba(0,0,0,0.1)' }}
+          sx={{ borderRadius: 2, fontWeight: 600, boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)' }}
         >
           {toast.message}
         </Alert>

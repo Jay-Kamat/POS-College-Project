@@ -106,7 +106,7 @@ export default function VendorWiseExpiredStockReport() {
   };
 
   return (
-    <Box sx={{ p: { xs: 1.5, sm: 2.5 } }}>
+    <Box>
       {/* Header */}
       <Box
         sx={{
@@ -132,7 +132,7 @@ export default function VendorWiseExpiredStockReport() {
           >
             Hub
           </Button>
-          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+          <Typography variant="h4" sx={{ fontWeight: 600, color: '#111827', letterSpacing: '-0.02em' }}>
             Vendor expired stock
           </Typography>
         </Box>
@@ -157,7 +157,7 @@ export default function VendorWiseExpiredStockReport() {
               fontWeight: 600,
               textTransform: 'none',
               bgcolor: '#D97706',
-              boxShadow: '0 4px 12px rgba(217,119,6,0.25)',
+              boxShadow: 'none',
               '&:hover': { bgcolor: '#B45309' }
             }}
           >
@@ -174,15 +174,15 @@ export default function VendorWiseExpiredStockReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Batches Audited
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#1E293B', mt: 0.5 }}>
                 {totalBatches}
               </Typography>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, mt: 0.5, display: 'block' }}>
@@ -198,15 +198,15 @@ export default function VendorWiseExpiredStockReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #FECACA',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FEF2F2 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#DC2626', fontWeight: 700, textTransform: 'uppercase' }}>
                 Critical Overdue (≤ 3d)
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#DC2626', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#DC2626', mt: 0.5 }}>
                 {criticalCount}
               </Typography>
             </CardContent>
@@ -219,15 +219,15 @@ export default function VendorWiseExpiredStockReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #FED7AA',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FFFBEB 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#D97706', fontWeight: 700, textTransform: 'uppercase' }}>
                 Expiring Soon (4–30d)
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#D97706', mt: 0.5 }}>
                 {soonCount}
               </Typography>
             </CardContent>
@@ -240,15 +240,15 @@ export default function VendorWiseExpiredStockReport() {
             sx={{
               borderRadius: 3,
               border: '1px solid #E5E7EB',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #FDF2F8 100%)',
-              boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+              bgcolor: '#FFFFFF',
+              boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
               <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
                 Value At Risk (Cost)
               </Typography>
-              <Typography variant="h4" sx={{ fontWeight: 800, color: '#BE185D', mt: 0.5 }}>
+              <Typography variant="h4" sx={{ fontWeight: 600, color: '#BE185D', mt: 0.5 }}>
                 ₹{totalAtRisk.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
             </CardContent>
@@ -325,21 +325,21 @@ export default function VendorWiseExpiredStockReport() {
         sx={{
           borderRadius: 3,
           border: '1px solid #E5E7EB',
-          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          boxShadow: '0 1px 2px rgba(0,0,0,0.05)',
           overflow: 'hidden'
         }}
       >
         <Table sx={{ minWidth: 800 }}>
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Supplier Partner</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Product & SKU</TableCell>
-              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Batch Expiry Date</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Shelf Risk Status</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Units on Shelf</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Unit Cost (₹)</TableCell>
-              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Loss Value (₹)</TableCell>
-              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.8 }}>Action</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Supplier Partner</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Product & SKU</TableCell>
+              <TableCell sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Batch Expiry Date</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Shelf Risk Status</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Units on Shelf</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Unit Cost (₹)</TableCell>
+              <TableCell align="right" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Loss Value (₹)</TableCell>
+              <TableCell align="center" sx={{ fontWeight: 700, color: '#475569', py: 1.5 }}>Action</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -373,10 +373,10 @@ export default function VendorWiseExpiredStockReport() {
                     hover
                     sx={{
                       '&:hover': { bgcolor: '#F8FAFC' },
-                      transition: 'background-color 0.15s ease'
+                      transition: 'background-color 150ms ease-out'
                     }}
                   >
-                    <TableCell sx={{ py: 1.8 }}>
+                    <TableCell sx={{ py: 1.5 }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1E293B' }}>
                         {row.VendorName}
                       </Typography>
@@ -385,7 +385,7 @@ export default function VendorWiseExpiredStockReport() {
                       </Typography>
                     </TableCell>
 
-                    <TableCell sx={{ py: 1.8 }}>
+                    <TableCell sx={{ py: 1.5 }}>
                       <Typography variant="subtitle2" sx={{ fontWeight: 700, color: '#1E293B' }}>
                         {row.ProductName}
                       </Typography>
@@ -394,7 +394,7 @@ export default function VendorWiseExpiredStockReport() {
                       </Typography>
                     </TableCell>
 
-                    <TableCell sx={{ py: 1.8 }}>
+                    <TableCell sx={{ py: 1.5 }}>
                       <Typography variant="body2" sx={{ fontWeight: 600, color: isCritical ? '#DC2626' : '#334155' }}>
                         {row.ExpiryDate}
                       </Typography>
@@ -403,7 +403,7 @@ export default function VendorWiseExpiredStockReport() {
                       </Typography>
                     </TableCell>
 
-                    <TableCell align="center" sx={{ py: 1.8 }}>
+                    <TableCell align="center" sx={{ py: 1.5 }}>
                       {isCritical ? (
                         <Chip
                           icon={<CriticalIcon sx={{ fontSize: '14px !important', color: '#DC2626 !important' }} />}
@@ -427,19 +427,19 @@ export default function VendorWiseExpiredStockReport() {
                       )}
                     </TableCell>
 
-                    <TableCell align="center" sx={{ fontWeight: 700, color: '#1E293B', py: 1.8 }}>
+                    <TableCell align="center" sx={{ fontWeight: 700, color: '#1E293B', py: 1.5 }}>
                       {row.Quantity}
                     </TableCell>
 
-                    <TableCell align="right" sx={{ fontWeight: 600, color: '#64748B', py: 1.8 }}>
+                    <TableCell align="right" sx={{ fontWeight: 600, color: '#64748B', py: 1.5 }}>
                       ₹{Number(row.CostPrice || 0).toFixed(2)}
                     </TableCell>
 
-                    <TableCell align="right" sx={{ fontWeight: 800, color: '#BE185D', fontSize: '1rem', py: 1.8 }}>
+                    <TableCell align="right" sx={{ fontWeight: 600, color: '#BE185D', fontSize: '1rem', py: 1.5 }}>
                       ₹{lossVal.toFixed(2)}
                     </TableCell>
 
-                    <TableCell align="center" sx={{ py: 1.8 }}>
+                    <TableCell align="center" sx={{ py: 1.5 }}>
                       <Tooltip title="Create Material Return Note for this product">
                         <Button
                           size="small"

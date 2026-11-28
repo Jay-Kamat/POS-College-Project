@@ -266,7 +266,7 @@ export default function CommandPaletteDialog({ open, onClose }) {
       PaperProps={{
         sx: {
           borderRadius: 3,
-          boxShadow: '0 20px 45px rgba(15, 23, 42, 0.25)',
+          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
           overflow: 'hidden',
           border: '1px solid #E2E8F0',
           top: { xs: 20, md: -100 }
@@ -339,7 +339,7 @@ export default function CommandPaletteDialog({ open, onClose }) {
                       <Typography
                         variant="caption"
                         sx={{
-                          fontWeight: 800,
+                          fontWeight: 600,
                           fontSize: 10,
                           letterSpacing: '0.06em',
                           textTransform: 'uppercase',
@@ -359,7 +359,7 @@ export default function CommandPaletteDialog({ open, onClose }) {
                         borderRadius: 2,
                         py: 1,
                         px: 1.5,
-                        transition: 'all 0.1s ease',
+                        transition: 'background-color 150ms ease-out, color 150ms ease-out',
                         '&.Mui-selected': {
                           bgcolor: '#EFF6FF',
                           color: '#1D4ED8',
@@ -374,7 +374,7 @@ export default function CommandPaletteDialog({ open, onClose }) {
                         primary={item.title}
                         primaryTypographyProps={{
                           fontSize: '0.9rem',
-                          fontWeight: isSelected ? 700 : 500,
+                          fontWeight: isSelected ? 600 : 500,
                           color: isSelected ? '#1E40AF' : '#1E293B'
                         }}
                       />
@@ -386,7 +386,7 @@ export default function CommandPaletteDialog({ open, onClose }) {
                             sx={{
                               height: 18,
                               fontSize: 10,
-                              fontWeight: 800,
+                              fontWeight: 600,
                               bgcolor: isSelected ? '#BFDBFE' : '#F1F5F9',
                               color: isSelected ? '#1D4ED8' : '#64748B'
                             }}
@@ -407,7 +407,7 @@ export default function CommandPaletteDialog({ open, onClose }) {
 
       <Box
         sx={{
-          p: 1.2,
+          p: 1.5,
           px: 2,
           bgcolor: '#F8FAFC',
           borderTop: '1px solid #F1F5F9',

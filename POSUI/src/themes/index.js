@@ -72,7 +72,7 @@ export const theme = createTheme({
           padding: '8px 18px',
           boxShadow: 'none',
           '&:hover': {
-            boxShadow: '0 2px 6px rgba(59, 91, 219, 0.2)',
+            boxShadow: 'none',
           },
         },
         containedPrimary: {
@@ -88,7 +88,7 @@ export const theme = createTheme({
         root: {
           borderRadius: 10,
           border: '1px solid #E3E8EF',
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.04)',
+          boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
         },
       },
     },
