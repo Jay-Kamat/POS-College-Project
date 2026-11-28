@@ -4,7 +4,18 @@
 
 const CREDS_KEY = 'creds';
 
-export async function createPgPool(connectionString) {
+// Pasted dashboard values often carry a leading space, quotes or a "DATABASE_URL=" prefix,
+// any of which makes pg silently fall back to the host "base".
+export function normalizeDatabaseUrl(raw) {
+  return String(raw)
+    .trim()
+    .replace(/^DATABASE_URL\s*=\s*/i, '')
+    .replace(/^(['"])(.*)\1$/s, '$2')
+    .trim();
+}
+
+export async function createPgPool(rawConnectionString) {
+  const connectionString = normalizeDatabaseUrl(rawConnectionString);
   let pg;
   try {
     pg = (await import('pg')).default;
