@@ -243,7 +243,7 @@ export default function WeightModal({
         {/* Quick Weight Tender Buttons */}
         <Box sx={{ mb: 2 }}>
           <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, display: 'block', mb: 0.8 }}>
-            Quick Tender Presets:
+            Presets
           </Typography>
           <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.8 }}>
             {unitCode === 'KG' && (
@@ -318,7 +318,7 @@ export default function WeightModal({
 
         {isOverStock && (
           <Alert severity="error" sx={{ mt: 1.5, py: 0.5 }}>
-            Stock limit exceeded! Only {formatQtyWithUnit(stockAvailable, unitCode)} available in inventory.
+            Stock limit exceeded. Only {formatQtyWithUnit(stockAvailable, unitCode)} available in inventory.
           </Alert>
         )}
 

@@ -16,7 +16,6 @@ import {
   TableCell,
   TableContainer,
   Chip,
-  Avatar,
   TextField,
   InputAdornment,
   CircularProgress,
@@ -28,8 +27,6 @@ import {
   Refresh as RefreshIcon,
   WarningAmber as WarningIcon,
   Dangerous as CriticalIcon,
-  Inventory2 as InventoryIcon,
-  AccountBalanceWallet as LossIcon,
   Search as SearchIcon,
   Clear as ClearIcon,
   AssignmentReturn as ReturnIcon
@@ -135,14 +132,9 @@ export default function VendorWiseExpiredStockReport() {
           >
             Hub
           </Button>
-          <Box>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
-              Vendor-Wise Expired Stock Audit
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#6B7280' }}>
-              Shelf-life FEFO compliance audit, perishable risk valuation, and vendor return readiness.
-            </Typography>
-          </Box>
+          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+            Vendor expired stock
+          </Typography>
         </Box>
 
         <Box sx={{ display: 'flex', gap: 1.5 }}>
@@ -187,22 +179,15 @@ export default function VendorWiseExpiredStockReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Batches Audited
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
-                    {totalBatches}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    {totalUnits} Units on Shelf
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#EFF6FF', color: '#2563EB', width: 46, height: 46 }}>
-                  <InventoryIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Batches Audited
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
+                {totalBatches}
+              </Typography>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, mt: 0.5, display: 'block' }}>
+                {totalUnits} units on shelf
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -218,22 +203,12 @@ export default function VendorWiseExpiredStockReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#DC2626', fontWeight: 700, textTransform: 'uppercase' }}>
-                    Critical Overdue (≤ 3d)
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#DC2626', mt: 0.5 }}>
-                    {criticalCount} Batches
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#B91C1C', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    Requires Urgent Pull
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#FEE2E2', color: '#DC2626', width: 46, height: 46 }}>
-                  <CriticalIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#DC2626', fontWeight: 700, textTransform: 'uppercase' }}>
+                Critical Overdue (≤ 3d)
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#DC2626', mt: 0.5 }}>
+                {criticalCount}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -249,22 +224,12 @@ export default function VendorWiseExpiredStockReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#D97706', fontWeight: 700, textTransform: 'uppercase' }}>
-                    Expiring Soon (4–30d)
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
-                    {soonCount} Batches
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#B45309', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    FEFO Clearance Window
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#FEF3C7', color: '#D97706', width: 46, height: 46 }}>
-                  <WarningIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#D97706', fontWeight: 700, textTransform: 'uppercase' }}>
+                Expiring Soon (4–30d)
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
+                {soonCount}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -280,22 +245,12 @@ export default function VendorWiseExpiredStockReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Value At Risk (Cost)
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#BE185D', mt: 0.5 }}>
-                    ₹{totalAtRisk.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#BE185D', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    Potential Write-off
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#FCE7F3', color: '#BE185D', width: 46, height: 46 }}>
-                  <LossIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Value At Risk (Cost)
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#BE185D', mt: 0.5 }}>
+                ₹{totalAtRisk.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>

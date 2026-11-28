@@ -489,7 +489,6 @@ dashApp.get('/', async (req, res) => {
         body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #0F172A; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; color: #F8FAFC; }
         .card { background: #1E293B; padding: 36px 32px; border-radius: 20px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); text-align: center; max-width: 480px; width: 100%; border: 1px solid #334155; }
         .brand { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 8px; }
-        .logo { background: #25D366; color: white; width: 44px; height: 44px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 24px; font-weight: bold; box-shadow: 0 4px 12px rgba(37,211,102,0.3); }
         h2 { color: #FFFFFF; margin: 0; font-size: 22px; font-weight: 800; }
         p.subtitle { color: #94A3B8; font-size: 13.5px; margin: 6px 0 18px; }
         
@@ -525,18 +524,16 @@ dashApp.get('/', async (req, res) => {
     <body>
       <div class="card">
         <div class="brand">
-          <div class="logo">💬</div>
           <div>
-            <h2>OpenWA Live Gateway</h2>
-            <div style="font-size: 11px; color: #22C55E; font-weight: 700;">OpenWA WhatsApp Socket Service</div>
+            <h2>OpenWA Gateway</h2>
           </div>
         </div>
-        <p class="subtitle">Direct WhatsApp Web socket engine for POS & Billing receipts</p>
-        <div id="status" class="status-badge">● Initializing Multi-Device Socket...</div>
+        <p class="subtitle">Pair WhatsApp to send POS receipts</p>
+        <div id="status" class="status-badge">Connecting...</div>
         
         <div class="tabs">
-          <button id="tab-qr-btn" class="tab-btn active" onclick="switchTab('qr')">📷 QR Code Scan</button>
-          <button id="tab-code-btn" class="tab-btn" onclick="switchTab('code')">🔢 8-Digit Pairing Code</button>
+          <button id="tab-qr-btn" class="tab-btn active" onclick="switchTab('qr')">QR Code</button>
+          <button id="tab-code-btn" class="tab-btn" onclick="switchTab('code')">Pairing Code</button>
         </div>
 
         <!-- TAB 1: QR CODE -->
@@ -545,16 +542,16 @@ dashApp.get('/', async (req, res) => {
             <img id="qr-img" src="" alt="WhatsApp Pairing QR Code" style="display:none;" />
             <div id="qr-loader" class="qr-placeholder">
               <div class="spinner"></div>
-              <span>Connecting to WhatsApp servers...</span>
+              <span>Connecting to WhatsApp...</span>
             </div>
           </div>
 
           <div class="instructions">
-            <strong>How to Link with QR Code:</strong>
+            <strong>Link with QR code:</strong>
             <ol>
               <li>Open <strong>WhatsApp</strong> on your mobile phone</li>
-              <li>Tap <strong>Settings (⚙)</strong> or <strong>Menu (⋮)</strong> &rarr; <strong>Linked Devices</strong></li>
-              <li>Tap <strong>Link a Device</strong> &rarr; Scan the authentic QR code above</li>
+              <li>Open <strong>Settings</strong> or <strong>Menu</strong>, then tap <strong>Linked Devices</strong></li>
+              <li>Tap <strong>Link a Device</strong> and scan the QR code</li>
             </ol>
           </div>
         </div>
@@ -562,24 +559,24 @@ dashApp.get('/', async (req, res) => {
         <!-- TAB 2: PAIRING CODE -->
         <div id="tab-code" style="display:none;">
           <div class="pair-code-section">
-            <div style="font-weight: 700; color: #4ADE80; font-size: 13.5px;">Link with Phone Number (No Camera Needed)</div>
+            <div style="font-weight: 700; color: #4ADE80; font-size: 13.5px;">Link with Phone Number</div>
             <div style="font-size: 12px; color: #94A3B8; margin-top: 4px;">
-              Bypasses camera focus and "Device not found" scan issues with a direct 8-digit verification code.
+              Use an 8-digit code instead of scanning a QR code.
             </div>
             <div class="input-row">
-              <input type="text" id="phone-input" placeholder="Enter phone, e.g. 9820554433" />
+              <input type="text" id="phone-input" placeholder="Phone number, e.g. 9820554433" />
               <button class="btn btn-green" onclick="getPairingCode()">Get Code</button>
             </div>
             <div id="code-result" style="display:none;" class="pair-code-box"></div>
             <div id="code-hint" style="display:none; font-size: 12px; color: #CBD5E1; margin-top: 6px;">
-              👉 On phone: Open <strong>WhatsApp</strong> &gt; <strong>Linked Devices</strong> &gt; <strong>Link with phone number instead</strong> &gt; Enter this code.
+              Open <strong>WhatsApp</strong>, go to <strong>Linked Devices</strong>, tap <strong>Link with phone number instead</strong>, and enter this code.
             </div>
           </div>
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
-          <button class="btn btn-danger" onclick="resetSession()">🔄 Reset Session / Clear Keys</button>
-          <button class="btn" style="padding: 6px 12px; font-size: 11.5px;" onclick="refreshQR()">↻ Refresh QR</button>
+          <button class="btn btn-danger" onclick="resetSession()">Reset Session</button>
+          <button class="btn" style="padding: 6px 12px; font-size: 11.5px;" onclick="refreshQR()">Refresh QR</button>
         </div>
 
         <div class="meta">
@@ -629,17 +626,17 @@ dashApp.get('/', async (req, res) => {
               statusEl.style.background = 'rgba(34,197,94,0.15)';
               statusEl.style.color = '#4ADE80';
               statusEl.style.borderColor = 'rgba(34,197,94,0.3)';
-              statusEl.innerHTML = '● Linked & Ready (' + (data.pairedNumber || '+91') + ')';
+              statusEl.innerHTML = 'Linked (' + (data.pairedNumber || '+91') + ')';
               connText.innerText = 'Connected';
               phoneText.innerText = data.pairedNumber || 'Active';
               qrImg.style.display = 'none';
               qrLoader.style.display = 'flex';
-              qrLoader.innerHTML = '<div style="color:#16A34A;font-weight:700;font-size:15px;text-align:center;">✅ Device Authenticated!<br><span style="font-size:12px;color:#64748B;font-weight:400;">Ready to send bill receipts</span></div>';
+              qrLoader.innerHTML = '<div style="color:#16A34A;font-weight:700;font-size:15px;text-align:center;">Device paired<br><span style="font-size:12px;color:#64748B;font-weight:400;">Ready to send receipts</span></div>';
             } else {
               statusEl.style.background = 'rgba(59,130,246,0.15)';
               statusEl.style.color = '#60A5FA';
               statusEl.style.borderColor = 'rgba(59,130,246,0.3)';
-              statusEl.innerHTML = '● Awaiting Scan / Pairing Code';
+              statusEl.innerHTML = 'Awaiting scan or pairing code';
               connText.innerText = 'Scanning';
               phoneText.innerText = 'Unpaired';
 

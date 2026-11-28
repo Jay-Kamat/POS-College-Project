@@ -16,7 +16,6 @@ import {
   TableCell,
   TableContainer,
   Chip,
-  Avatar,
   IconButton,
   Tooltip,
   Dialog,
@@ -33,11 +32,6 @@ import {
   FileDownload as ExportIcon,
   ArrowBack as BackIcon,
   Refresh as RefreshIcon,
-  TrendingUp as RevenueIcon,
-  ReceiptLong as InvoicesIcon,
-  Payments as CashIcon,
-  QrCode2 as UpiIcon,
-  AccountBalance as TaxIcon,
   Visibility as ViewIcon,
   Close as CloseIcon
 } from '@mui/icons-material';
@@ -141,14 +135,9 @@ export default function DailySalesReport() {
           >
             Hub
           </Button>
-          <Box>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
-              Daily Sales Summary
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#6B7280' }}>
-              Statutory GST sales audit, tender mode reconciliation, and daily billing volume.
-            </Typography>
-          </Box>
+          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+            Daily sales
+          </Typography>
         </Box>
 
         <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -210,19 +199,12 @@ export default function DailySalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Gross Sales
-                  </Typography>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#2563EB', mt: 0.5 }}>
-                    ₹{totalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#DBEAFE', color: '#2563EB', width: 42, height: 42 }}>
-                  <RevenueIcon fontSize="small" />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Gross Sales
+              </Typography>
+              <Typography variant="h5" sx={{ fontWeight: 800, color: '#2563EB', mt: 0.5 }}>
+                ₹{totalRevenue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -238,19 +220,12 @@ export default function DailySalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Invoices Billed
-                  </Typography>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#7C3AED', mt: 0.5 }}>
-                    {totalBills} Bills
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#EDE9FE', color: '#7C3AED', width: 42, height: 42 }}>
-                  <InvoicesIcon fontSize="small" />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Invoices Billed
+              </Typography>
+              <Typography variant="h5" sx={{ fontWeight: 800, color: '#7C3AED', mt: 0.5 }}>
+                {totalBills}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -266,19 +241,12 @@ export default function DailySalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Cash Collections
-                  </Typography>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
-                    ₹{totalCash.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#D1FAE5', color: '#059669', width: 42, height: 42 }}>
-                  <CashIcon fontSize="small" />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Cash Collections
+              </Typography>
+              <Typography variant="h5" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
+                ₹{totalCash.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -294,19 +262,12 @@ export default function DailySalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    UPI Digital
-                  </Typography>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
-                    ₹{totalUpi.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#FEF3C7', color: '#D97706', width: 42, height: 42 }}>
-                  <UpiIcon fontSize="small" />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                UPI Digital
+              </Typography>
+              <Typography variant="h5" sx={{ fontWeight: 800, color: '#D97706', mt: 0.5 }}>
+                ₹{totalUpi.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -322,19 +283,12 @@ export default function DailySalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Tax Collected
-                  </Typography>
-                  <Typography variant="h5" sx={{ fontWeight: 800, color: '#16A34A', mt: 0.5 }}>
-                    ₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#DCFCE7', color: '#16A34A', width: 42, height: 42 }}>
-                  <TaxIcon fontSize="small" />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Tax Collected
+              </Typography>
+              <Typography variant="h5" sx={{ fontWeight: 800, color: '#16A34A', mt: 0.5 }}>
+                ₹{totalTax.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>

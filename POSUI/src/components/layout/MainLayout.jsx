@@ -46,7 +46,6 @@ import {
   QrCodeScanner as InwardIcon,
   People as CustomerIcon,
   Settings as SettingsIcon,
-  WhatsApp as WhatsAppIcon,
   ChevronLeft as ChevronLeftIcon,
   KeyboardArrowDown as ArrowDownIcon,
   AddCircleOutline as AddIcon,
@@ -196,7 +195,7 @@ export default function MainLayout() {
 
   const navigationItems = [
     { text: 'Dashboard', path: '/dashboard', icon: <DashboardIcon />, roles: ['Admin', 'Store Manager'] },
-    { text: 'POS Terminal', path: '/apps/bucket', icon: <PosIcon />, roles: ['Admin', 'Store Manager', 'Cashier'], badge: 'Live' },
+    { text: 'POS Terminal', path: '/apps/bucket', icon: <PosIcon />, roles: ['Admin', 'Store Manager', 'Cashier'] },
     { text: 'Invoices', path: '/apps/invoice', icon: <InvoiceIcon />, roles: ['Admin', 'Store Manager', 'Cashier'] },
     { text: 'Product Catalog', path: '/apps/product', icon: <ProductIcon />, roles: ['Admin', 'Store Manager', 'Inventory', 'Inventory Manager'] },
     { text: 'Material Inward', path: '/apps/materialInward', icon: <InwardIcon />, roles: ['Admin', 'Store Manager', 'Inventory', 'Inventory Manager'] },
@@ -210,7 +209,7 @@ export default function MainLayout() {
   ];
 
   const currentRole = user?.role || 'Cashier';
-  const filteredNavItems = navigationItems.filter(item => 
+  const filteredNavItems = navigationItems.filter(item =>
     !user || item.roles.includes(currentRole)
   );
 
@@ -260,7 +259,7 @@ export default function MainLayout() {
             {/* Store Branch Badge - Interactive for Admin, Locked for other roles */}
             {isAdmin ? (
               <>
-                <Tooltip title="Switch Active Outlet (Admin Exclusive)">
+                <Tooltip title="Switch store outlet">
                   <Chip
                     icon={<StoreIcon sx={{ fontSize: 16, color: '#2563EB !important' }} />}
                     label={activeStore?.name || 'DailyMart Express (Mumbai)'}
@@ -284,9 +283,6 @@ export default function MainLayout() {
                   open={Boolean(storeAnchor)}
                   onClose={() => setStoreAnchor(null)}
                 >
-                  <MenuItem disabled sx={{ opacity: '0.85 !important', fontWeight: 800, fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', color: '#475569' }}>
-                    Select Store Outlet (Admin)
-                  </MenuItem>
                   {availableStores.map((st) => {
                     const isSelected = (st.Id || st.id) === (activeStore?.id || activeStore?.Id);
                     return (
@@ -322,14 +318,14 @@ export default function MainLayout() {
                     );
                   })}
                   <Divider sx={{ my: 0.5 }} />
-                  <MenuItem 
+                  <MenuItem
                     onClick={() => { setStoreAnchor(null); setCreateOutletOpen(true); }}
                     sx={{ color: '#2563EB', fontWeight: 700, py: 1 }}
                   >
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <AddIcon sx={{ fontSize: 20 }} />
                       <Typography variant="body2" sx={{ fontWeight: 700, color: '#2563EB' }}>
-                        + Register New Store Outlet
+                        Register store outlet
                       </Typography>
                     </Box>
                   </MenuItem>
@@ -387,16 +383,6 @@ export default function MainLayout() {
               >
                 <SearchIcon />
               </IconButton>
-            </Tooltip>
-
-            {/* OpenWA Gateway Indicator */}
-            <Tooltip title="OpenWA Gateway: Paired & Active on :2785">
-              <Chip
-                icon={<WhatsAppIcon sx={{ color: '#2F9E44 !important', fontSize: 16 }} />}
-                label="WhatsApp Live"
-                size="small"
-                sx={{ bgcolor: '#EBFBEE', color: '#2F9E44', fontWeight: 600, border: '1px solid #D3F9D8', display: { xs: 'none', sm: 'inline-flex' } }}
-              />
             </Tooltip>
 
             {/* Authenticated Role Indicator */}
@@ -499,13 +485,6 @@ export default function MainLayout() {
                         }}
                       />
                     )}
-                    {open && item.badge && (
-                      <Chip
-                        label={item.badge}
-                        size="small"
-                        sx={{ height: 20, fontSize: 10, bgcolor: '#EBFBEE', color: '#2F9E44', fontWeight: 700 }}
-                      />
-                    )}
                   </ListItemButton>
                 </ListItem>
               );
@@ -586,7 +565,6 @@ export default function MainLayout() {
                 value={newStore.Name}
                 onChange={(e) => setNewStore({ ...newStore, Name: e.target.value })}
                 size="small"
-                helperText="Public outlet brand title"
               />
             </Grid>
             <Grid item xs={12} sm={6}>

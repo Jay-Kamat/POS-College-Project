@@ -22,17 +22,10 @@ import {
   LinearProgress
 } from '@mui/material';
 import {
-  CurrencyRupee as RupeeIcon,
-  Receipt as InvoiceIcon,
-  ShoppingBag as ItemIcon,
-  WarningAmber as AlertIcon,
   PointOfSale as PosIcon,
-  ArrowForward as ArrowForwardIcon,
   Refresh as RefreshIcon,
   Visibility as ViewIcon,
   AccountBalanceWallet as CashIcon,
-  QrCode2 as UpiIcon,
-  Inventory2 as ProductIcon,
   CheckCircle as CheckCircleIcon,
   RadioButtonUnchecked as UncheckedIcon,
   RocketLaunch as RocketIcon,
@@ -212,18 +205,11 @@ export default function Dashboard() {
       {/* Top Header & Fast Action Launchpad */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3, flexWrap: 'wrap', gap: 2 }}>
         <Box>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-            <Typography variant="h2" sx={{ fontWeight: 800, color: '#111827' }}>
-              Executive Dashboard
-            </Typography>
-            <Chip
-              label="Live Database"
-              size="small"
-              sx={{ bgcolor: '#EBFBEE', color: '#2F9E44', fontWeight: 700, fontSize: 11 }}
-            />
-          </Box>
+          <Typography variant="h2" sx={{ fontWeight: 800, color: '#111827' }}>
+            Dashboard
+          </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            {activeStore?.name || 'DailyMart Express'} — Real-time revenue telemetry, counter sales, and FEFO inventory alerts.
+            {activeStore?.name || 'DailyMart Express'}
           </Typography>
         </Box>
 
@@ -295,38 +281,23 @@ export default function Dashboard() {
               gap: 1.5
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-              <Box
-                sx={{
-                  bgcolor: isAllComplete ? '#DCFCE7' : '#EEF2FF',
-                  color: isAllComplete ? '#10B981' : '#3B5BDB',
-                  p: 0.8,
-                  borderRadius: 2,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center'
-                }}
-              >
-                <RocketIcon sx={{ fontSize: 22 }} />
-              </Box>
-              <Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
-                    Store Launch & Onboarding Checklist
-                  </Typography>
-                  <Chip
-                    label={isAllComplete ? '100% Launch Ready' : `${completedTasksCount} of ${checklistTasks.length} Completed (${Math.round((completedTasksCount / checklistTasks.length) * 100)}%)`}
-                    size="small"
-                    color={isAllComplete ? 'success' : 'primary'}
-                    sx={{ fontWeight: 700, fontSize: 11 }}
-                  />
-                </Box>
-                <Typography variant="caption" sx={{ color: '#64748B' }}>
-                  {isAllComplete
-                    ? 'All essential store setup requirements are fulfilled! Your outlet is fully prepared for counter billing.'
-                    : 'Complete these key retail setup steps to configure tax rates, stock records, and connected services.'}
+            <Box>
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#0F172A' }}>
+                  Store setup checklist
                 </Typography>
+                <Chip
+                  label={isAllComplete ? 'Ready' : `${completedTasksCount} of ${checklistTasks.length} completed`}
+                  size="small"
+                  color={isAllComplete ? 'success' : 'primary'}
+                  sx={{ fontWeight: 700, fontSize: 11 }}
+                />
               </Box>
+              {isAllComplete && (
+                <Typography variant="caption" sx={{ color: '#64748B' }}>
+                  All store setup steps complete.
+                </Typography>
+              )}
             </Box>
 
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -417,7 +388,6 @@ export default function Dashboard() {
                           variant={task.isCompleted ? 'text' : 'outlined'}
                           color={task.isCompleted ? 'inherit' : 'primary'}
                           onClick={() => navigate(task.link)}
-                          endIcon={<ArrowForwardIcon sx={{ fontSize: '13px !important' }} />}
                           sx={{
                             fontSize: 11,
                             fontWeight: 700,
@@ -450,21 +420,15 @@ export default function Dashboard() {
             sx={{
               borderRadius: 2.5,
               border: '1px solid #E3E8EF',
-              borderLeft: '5px solid #3B5BDB',
               boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
               transition: 'transform 0.2s, box-shadow 0.2s',
               '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                  Total Revenue
-                </Typography>
-                <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#EEF2FF', color: '#3B5BDB' }}>
-                  <RupeeIcon fontSize="small" />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', display: 'block', mb: 1 }}>
+                Total Revenue
+              </Typography>
               <Typography variant="h3" sx={{ fontWeight: 800, color: '#1F2937' }}>
                 ₹{totalSalesVal.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </Typography>
@@ -490,21 +454,15 @@ export default function Dashboard() {
             sx={{
               borderRadius: 2.5,
               border: '1px solid #E3E8EF',
-              borderLeft: '5px solid #12B886',
               boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
               transition: 'transform 0.2s, box-shadow 0.2s',
               '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                  Settled Invoices
-                </Typography>
-                <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#EBFBEE', color: '#12B886' }}>
-                  <InvoiceIcon fontSize="small" />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', display: 'block', mb: 1 }}>
+                Settled Invoices
+              </Typography>
               <Typography variant="h3" sx={{ fontWeight: 800, color: '#1F2937' }}>
                 {totalInvoicesCount}
               </Typography>
@@ -528,21 +486,15 @@ export default function Dashboard() {
             sx={{
               borderRadius: 2.5,
               border: '1px solid #E3E8EF',
-              borderLeft: '5px solid #7950F2',
               boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
               transition: 'transform 0.2s, box-shadow 0.2s',
               '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                  Active Catalog SKUs
-                </Typography>
-                <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#F3F0FF', color: '#7950F2' }}>
-                  <ItemIcon fontSize="small" />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', display: 'block', mb: 1 }}>
+                Active Catalog SKUs
+              </Typography>
               <Typography variant="h3" sx={{ fontWeight: 800, color: '#1F2937' }}>
                 {kpis.totalProducts}
               </Typography>
@@ -571,21 +523,15 @@ export default function Dashboard() {
             sx={{
               borderRadius: 2.5,
               border: '1px solid #E3E8EF',
-              borderLeft: '5px solid #F59F00',
               boxShadow: '0 2px 8px rgba(0,0,0,0.03)',
               transition: 'transform 0.2s, box-shadow 0.2s',
               '&:hover': { transform: 'translateY(-2px)', boxShadow: '0 6px 20px rgba(0,0,0,0.08)' }
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                  Expiring Soon (FEFO)
-                </Typography>
-                <Box sx={{ p: 0.8, borderRadius: 1.5, bgcolor: '#FFF9DB', color: '#F59F00' }}>
-                  <AlertIcon fontSize="small" />
-                </Box>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#6B7280', fontWeight: 700, letterSpacing: 0.5, textTransform: 'uppercase', display: 'block', mb: 1 }}>
+                Expiring Soon (FEFO)
+              </Typography>
               <Typography variant="h3" sx={{ fontWeight: 800, color: kpis.expiringCount > 0 ? '#E8590C' : '#1F2937' }}>
                 {kpis.expiringCount}
               </Typography>
@@ -643,21 +589,15 @@ export default function Dashboard() {
         <Grid item xs={12} md={7}>
           <Paper sx={{ p: 2.5, borderRadius: 2.5, border: '1px solid #E3E8EF' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Box>
-                <Typography variant="h4" sx={{ fontWeight: 700, color: '#1F2937' }}>
-                  Recent Sales Invoices
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Latest counter checkouts. Click any invoice to inspect or reprint.
-                </Typography>
-              </Box>
+              <Typography variant="h4" sx={{ fontWeight: 700, color: '#1F2937' }}>
+                Recent Sales Invoices
+              </Typography>
               <Button
                 size="small"
-                endIcon={<ArrowForwardIcon />}
                 onClick={() => navigate('/apps/invoice')}
                 sx={{ fontWeight: 700, color: '#3B5BDB' }}
               >
-                View All
+                All invoices
               </Button>
             </Box>
 
@@ -752,21 +692,15 @@ export default function Dashboard() {
         <Grid item xs={12} md={5}>
           <Paper sx={{ p: 2.5, borderRadius: 2.5, border: '1px solid #E3E8EF' }}>
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-              <Box>
-                <Typography variant="h4" sx={{ fontWeight: 700, color: '#1F2937' }}>
-                  FEFO Expiry Watch
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  Perishable items prioritizing First-Expiry-First-Out sales.
-                </Typography>
-              </Box>
+              <Typography variant="h4" sx={{ fontWeight: 700, color: '#1F2937' }}>
+                FEFO Expiry Watch
+              </Typography>
               <Button
                 size="small"
-                endIcon={<ArrowForwardIcon />}
                 onClick={() => navigate('/apps/product')}
                 sx={{ fontWeight: 700, color: '#7950F2' }}
               >
-                Products
+                All products
               </Button>
             </Box>
 

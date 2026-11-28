@@ -42,9 +42,6 @@ import {
   People as UsersIcon,
   Security as MatrixIcon,
   Save as SaveIcon,
-  AdminPanelSettings as AdminIcon,
-  PointOfSale as CashierIcon,
-  Inventory2 as InventoryIcon,
   Search as SearchIcon,
   Refresh as RefreshIcon,
   Edit as EditIcon,
@@ -254,14 +251,9 @@ export default function UserManagement() {
     <Box sx={{ pb: 6 }}>
       {/* Page Header */}
       <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2, mb: 3 }}>
-        <Box>
-          <Typography variant="h2" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
-            User Management & RBAC Security
-          </Typography>
-          <Typography variant="body2" sx={{ color: '#64748B', mt: 0.5 }}>
-            Manage authenticated staff credentials, store branch assignments, and configure granular role-based permissions.
-          </Typography>
-        </Box>
+        <Typography variant="h2" sx={{ fontWeight: 800, color: '#1E293B', letterSpacing: '-0.5px' }}>
+          Users & Roles
+        </Typography>
         <Stack direction="row" spacing={1.5}>
           <Button
             variant="outlined"
@@ -302,20 +294,12 @@ export default function UserManagement() {
               background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)'
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Total Active Staff
-              </Typography>
-              <Avatar sx={{ bgcolor: '#EEF2FF', color: '#4F46E5', width: 40, height: 40 }}>
-                <UsersIcon sx={{ fontSize: 22 }} />
-              </Avatar>
-            </Box>
-            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B', mb: 0.5 }}>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 1.5 }}>
+              Active Staff
+            </Typography>
+            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B' }}>
               {stats.totalUsers || users.length}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#10B981', fontWeight: 600 }}>
-              ● Authorized store personnel
-            </Typography>
           </Card>
         </Grid>
 
@@ -329,20 +313,12 @@ export default function UserManagement() {
               background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)'
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Administrators
-              </Typography>
-              <Avatar sx={{ bgcolor: '#EDE9FE', color: '#7C3AED', width: 40, height: 40 }}>
-                <AdminIcon sx={{ fontSize: 22 }} />
-              </Avatar>
-            </Box>
-            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B', mb: 0.5 }}>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 1.5 }}>
+              Administrators
+            </Typography>
+            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B' }}>
               {stats.admins || 1}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 500 }}>
-              Full system governance & config
-            </Typography>
           </Card>
         </Grid>
 
@@ -356,20 +332,12 @@ export default function UserManagement() {
               background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)'
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Counter Cashiers
-              </Typography>
-              <Avatar sx={{ bgcolor: '#DCFCE7', color: '#15803D', width: 40, height: 40 }}>
-                <CashierIcon sx={{ fontSize: 22 }} />
-              </Avatar>
-            </Box>
-            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B', mb: 0.5 }}>
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 1.5 }}>
+              Counter Cashiers
+            </Typography>
+            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B' }}>
               {stats.cashiers || 1}
             </Typography>
-            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 500 }}>
-              POS checkout & receipt issuing
-            </Typography>
           </Card>
         </Grid>
 
@@ -383,19 +351,11 @@ export default function UserManagement() {
               background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)'
             }}
           >
-            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
-              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
-                Inventory Officers
-              </Typography>
-              <Avatar sx={{ bgcolor: '#FEF3C7', color: '#D97706', width: 40, height: 40 }}>
-                <InventoryIcon sx={{ fontSize: 22 }} />
-              </Avatar>
-            </Box>
-            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B', mb: 0.5 }}>
-              {stats.inventoryManagers || 1}
+            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', display: 'block', mb: 1.5 }}>
+              Inventory Officers
             </Typography>
-            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 500 }}>
-              Material inward, stock & returns
+            <Typography variant="h3" sx={{ fontWeight: 800, color: '#1E293B' }}>
+              {stats.inventoryManagers || 1}
             </Typography>
           </Card>
         </Grid>
@@ -414,10 +374,10 @@ export default function UserManagement() {
         }}
       >
         <AlertTitle sx={{ fontWeight: 700, color: '#1E40AF', mb: 0.2 }}>
-          Security & Counterparty Access Policy
+          Access policy
         </AlertTitle>
         <Typography variant="body2" sx={{ color: '#1E3A8A' }}>
-          External Counterparty Vendors (e.g. <em>Hindustan Unilever, Amul Dairy</em>) are commercial suppliers and <strong>have zero login credentials</strong> to the internal POS terminal or back-office. Only authorized staff members assigned above are granted authenticated access according to the granular RBAC permissions below.
+          Only staff accounts listed here can sign in. Vendors do not have system login access.
         </Typography>
       </Alert>
 
@@ -641,7 +601,7 @@ export default function UserManagement() {
                     Unsaved Permission Modifications
                   </Typography>
                   <Typography variant="body2" sx={{ color: '#92400E' }}>
-                    You have made changes to the RBAC matrix. Click 'Save Matrix Changes' to persist updates to the database.
+                    Unsaved role permission changes.
                   </Typography>
                 </Box>
                 <Button
@@ -662,7 +622,7 @@ export default function UserManagement() {
 
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
               <Typography variant="subtitle1" sx={{ fontWeight: 800, color: '#1E293B' }}>
-                Module-Level Role Permissions (Admin vs Cashier vs Inventory Manager)
+                Role permissions
               </Typography>
               {!isMatrixDirty && (
                 <Button
@@ -801,12 +761,9 @@ export default function UserManagement() {
       {/* Invite Staff Member Dialog */}
       <Dialog open={inviteOpen} onClose={() => setInviteOpen(false)} maxWidth="sm" fullWidth>
         <DialogTitle sx={{ fontWeight: 800, color: '#1E293B', pb: 1 }}>
-          Invite & Onboard Staff Member
+          Invite staff member
         </DialogTitle>
         <DialogContent dividers>
-          <Typography variant="body2" sx={{ color: '#64748B', mb: 2 }}>
-            Provision a new staff account with assigned role and store branch credentials.
-          </Typography>
           <TextField
             fullWidth
             label="Full Name *"
@@ -831,7 +788,6 @@ export default function UserManagement() {
             margin="normal"
             value={newUserPassword}
             onChange={(e) => setNewUserPassword(e.target.value)}
-            helperText="Staff member uses this password on first sign-in."
           />
           <FormControl fullWidth margin="normal">
             <InputLabel>Assigned Role *</InputLabel>

@@ -26,10 +26,6 @@ import {
   FileDownload as ExportIcon,
   ArrowBack as BackIcon,
   Refresh as RefreshIcon,
-  Storefront as VendorIcon,
-  ShoppingBag as UnitsIcon,
-  CurrencyRupee as RevenueIcon,
-  AccountBalanceWallet as MarginIcon,
   Search as SearchIcon,
   Clear as ClearIcon
 } from '@mui/icons-material';
@@ -127,14 +123,9 @@ export default function VendorWiseSalesReport() {
           >
             Hub
           </Button>
-          <Box>
-            <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
-              Vendor-Wise Sales Performance
-            </Typography>
-            <Typography variant="body2" sx={{ color: '#6B7280' }}>
-              Procurement brand audit, supplier revenue contribution, and estimated gross margin yields.
-            </Typography>
-          </Box>
+          <Typography variant="h4" sx={{ fontWeight: 800, color: '#111827', letterSpacing: '-0.02em' }}>
+            Vendor-wise sales
+          </Typography>
         </Box>
 
         <Box sx={{ display: 'flex', gap: 1.5 }}>
@@ -179,22 +170,12 @@ export default function VendorWiseSalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Suppliers Analyzed
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
-                    {totalVendors}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#059669', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    Active Vendor Partners
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#EFF6FF', color: '#2563EB', width: 46, height: 46 }}>
-                  <VendorIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Vendors
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#1E293B', mt: 0.5 }}>
+                {totalVendors}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -210,22 +191,12 @@ export default function VendorWiseSalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Total Units Sold
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
-                    {totalUnits.toFixed(1)}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#16A34A', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    Billed Quantities
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#DCFCE7', color: '#059669', width: 46, height: 46 }}>
-                  <UnitsIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Units Sold
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#059669', mt: 0.5 }}>
+                {totalUnits.toFixed(1)}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -241,22 +212,12 @@ export default function VendorWiseSalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Gross Sales Yield
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#2563EB', mt: 0.5 }}>
-                    ₹{totalGrossSales.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#2563EB', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    Retail Turnover
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#DBEAFE', color: '#2563EB', width: 46, height: 46 }}>
-                  <RevenueIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Gross Sales
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#2563EB', mt: 0.5 }}>
+                ₹{totalGrossSales.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>
@@ -272,22 +233,12 @@ export default function VendorWiseSalesReport() {
             }}
           >
             <CardContent sx={{ p: 2.5 }}>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
-                    Est. Margin (15%)
-                  </Typography>
-                  <Typography variant="h4" sx={{ fontWeight: 800, color: '#7C3AED', mt: 0.5 }}>
-                    ₹{totalMargin.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </Typography>
-                  <Typography variant="caption" sx={{ color: '#7C3AED', fontWeight: 600, mt: 0.5, display: 'block' }}>
-                    Gross Profit Contribution
-                  </Typography>
-                </Box>
-                <Avatar sx={{ bgcolor: '#F3E8FF', color: '#7C3AED', width: 46, height: 46 }}>
-                  <MarginIcon />
-                </Avatar>
-              </Box>
+              <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600, textTransform: 'uppercase' }}>
+                Est. Margin (15%)
+              </Typography>
+              <Typography variant="h4" sx={{ fontWeight: 800, color: '#7C3AED', mt: 0.5 }}>
+                ₹{totalMargin.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </Typography>
             </CardContent>
           </Card>
         </Grid>

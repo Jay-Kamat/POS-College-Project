@@ -84,10 +84,10 @@ export default function InvoiceSuccessDialog({ open, invoice, onClose }) {
       <DialogTitle sx={{ textAlign: 'center', pt: 3 }}>
         <CheckIcon sx={{ fontSize: 64, color: '#2F9E44', mb: 1 }} />
         <Typography variant="h3" sx={{ fontWeight: 700, color: '#1F2937' }}>
-          Payment Successful!
+          Payment recorded
         </Typography>
         <Typography variant="body2" sx={{ color: '#6B7280' }}>
-          Invoice <strong>{docNum}</strong> has been generated and saved.
+          Invoice <strong>{docNum}</strong> saved.
         </Typography>
       </DialogTitle>
 

@@ -223,13 +223,13 @@ export default function InvoiceDetail() {
           }}
         >
           <Typography variant="subtitle2" sx={{ fontWeight: 800, color: '#C92A2A' }}>
-            THIS INVOICE HAS BEEN SOFT-CANCELLED
+            Invoice cancelled
           </Typography>
           <Typography variant="body2" sx={{ color: '#495057' }}>
             <strong>Reason:</strong> {invoice.CancellationReason || invoice.cancellation_reason || 'Customer returned items at counter'}.
           </Typography>
           <Typography variant="caption" sx={{ color: '#868E96', display: 'block', mt: 0.5 }}>
-            All product quantities have been automatically reversed and added back to warehouse inventory stock.
+            Billed quantities were returned to stock.
           </Typography>
         </Alert>
       )}
