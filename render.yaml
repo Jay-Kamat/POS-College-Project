@@ -6,6 +6,7 @@ services:
     name: dailymart-pos-api
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./Backend/Dockerfile
     dockerContext: .
     healthCheckPath: /api/health
@@ -13,8 +14,8 @@ services:
     envVars:
       - key: ASPNETCORE_ENVIRONMENT
         value: Production
-      # Supabase transaction pooler (port 6543), Npgsql format, e.g.
-      # Host=aws-0-ap-south-1.pooler.supabase.com;Port=6543;Database=postgres;Username=postgres.<ref>;Password=<pw>;SSL Mode=Require;Max Auto Prepare=0;No Reset On Close=true
+      # Supabase shared pooler, transaction mode (port 6543, IPv4), Npgsql format, e.g.
+      # Host=aws-1-ap-southeast-1.pooler.supabase.com;Port=6543;Database=postgres;Username=postgres.<ref>;Password=<pw>;SSL Mode=Require;Max Auto Prepare=0;No Reset On Close=true;Maximum Pool Size=10
       - key: ConnectionStrings__DefaultConnection
         sync: false
       - key: Jwt__Key
@@ -45,11 +46,22 @@ services:
       # The browser talks to Vercel, which proxies /api to this service, so only the Vercel origin is needed
       - key: Cors__AllowedOrigins__0
         sync: false
+      # Passwords for the seeded staff logins. A seeded account without one has its login disabled
+      # (its migration-005 demo hash is public in this repo). Change them in the app after first login.
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: SEED_MANAGER_PASSWORD
+        sync: false
+      - key: SEED_CASHIER_PASSWORD
+        sync: false
+      - key: SEED_INVENTORY_PASSWORD
+        sync: false
 
   - type: web
     name: dailymart-openwa
     runtime: docker
     plan: free
+    region: singapore
     dockerfilePath: ./OpenWA/Dockerfile
     dockerContext: ./OpenWA
     healthCheckPath: /health
@@ -64,6 +76,7 @@ services:
       # Keeps the WhatsApp session in the wa_auth_state table so restarts do not need a re-scan.
       - key: WA_AUTH_STORE
         value: postgres
-      # Supabase connection URI, e.g. postgresql://postgres.<ref>:<pw>@aws-0-ap-south-1.pooler.supabase.com:5432/postgres?sslmode=require
+      # Supabase shared pooler, session mode (port 5432), WITHOUT ?sslmode=... (TLS is enabled in code), e.g.
+      # postgresql://postgres.<ref>:<pw>@aws-1-ap-southeast-1.pooler.supabase.com:5432/postgres
       - key: DATABASE_URL
         sync: false

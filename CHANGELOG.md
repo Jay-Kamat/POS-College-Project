@@ -11,6 +11,7 @@ All notable changes to the POS & Billing System are documented in this file in a
 - OpenWA now rejects every non-health request without the correct `x-api-key`. Before this, a request with no key at all was accepted. The pairing dashboard binds to `127.0.0.1`, uses same-origin endpoints, and its POST calls need an `X-Requested-With` header (CSRF guard).
 - Global per-user/per-IP rate limit (`RateLimiting:PermitPerMinute`, default 300). The login limit is now per client instead of shared by every user.
 - `ReverseProxy:TrustForwardedHeaders` flag so that, behind Render, rate limits see real client IPs.
+- In Production, seeded staff accounts no longer keep migration 005's shared demo password hash, which is public in this repo. Startup sets each one from `SEED_*_PASSWORD`, or disables that login when none is configured.
 
 ### Added
 - PostgreSQL-backed WhatsApp session store (`OpenWA/src/pgAuthState.js`, table `wa_auth_state`), selected with `WA_AUTH_STORE=postgres` or by setting `DATABASE_URL`. Uses the `pg` driver (CR-008).

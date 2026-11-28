@@ -6,6 +6,9 @@ namespace PosBackend.Database;
 
 public class DatabaseMigrator
 {
+    // Hash that migration 005 assigns to every seeded demo account (published in this repository)
+    private const string PublicDemoPasswordHash = "$2a$11$N.Z0iK0KjP2fW43s7zXy8uV1m7zZ7N0a2lXQe6hR4uK8yT0wV6s.u";
+
     private readonly string _connectionString;
     private readonly bool _skipCreateDatabase;
     private readonly bool _autoMigrate;
@@ -71,7 +74,7 @@ public class DatabaseMigrator
 
         foreach (var seed in seeds)
         {
-            if (string.IsNullOrWhiteSpace(seed.Email) || string.IsNullOrWhiteSpace(seed.Password))
+            if (string.IsNullOrWhiteSpace(seed.Email))
                 continue;
 
             var existingHash = await conn.QueryFirstOrDefaultAsync<string?>(
@@ -79,7 +82,24 @@ public class DatabaseMigrator
                 new { seed.Email }
             );
 
-            if (existingHash != null && !string.IsNullOrWhiteSpace(existingHash))
+            // Migration 005 gives every demo account the same hash, which is public in the repository.
+            // In Production that hash must never authenticate anyone.
+            var hasPublicDemoHash = string.Equals(existingHash, PublicDemoPasswordHash, StringComparison.Ordinal);
+            var canSetPassword = string.IsNullOrWhiteSpace(existingHash) || (isProduction && hasPublicDemoHash);
+
+            if (string.IsNullOrWhiteSpace(seed.Password))
+            {
+                if (isProduction && hasPublicDemoHash)
+                {
+                    await conn.ExecuteAsync(
+                        "UPDATE users SET password_hash = NULL, updated_at = NOW() WHERE LOWER(email) = LOWER(@Email) AND password_hash = @Hash",
+                        new { seed.Email, Hash = PublicDemoPasswordHash });
+                    _logger.LogWarning("[DatabaseMigrator] Disabled login for {Email}: it still had the public demo password. Set its SEED_*_PASSWORD to enable it.", seed.Email);
+                }
+                continue;
+            }
+
+            if (!canSetPassword)
                 continue;
 
             var hash = BCrypt.Net.BCrypt.HashPassword(seed.Password, 11);
@@ -90,8 +110,8 @@ public class DatabaseMigrator
                     locked_until = NULL,
                     updated_at = NOW()
                 WHERE LOWER(email) = LOWER(@Email)
-                  AND (password_hash IS NULL OR BTRIM(password_hash) = '')
-            ", new { Hash = hash, seed.Email });
+                  AND (password_hash IS NULL OR BTRIM(password_hash) = '' OR password_hash = @PublicHash)
+            ", new { Hash = hash, seed.Email, PublicHash = PublicDemoPasswordHash });
         }
     }
 
