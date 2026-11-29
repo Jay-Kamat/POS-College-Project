@@ -1,27 +1,38 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
+import { Box, CircularProgress } from '@mui/material';
 import MainLayout from './components/layout/MainLayout';
 import Login from './pages/auth/Login';
-import Dashboard from './pages/apps/dashboard/Dashboard';
-import PosTerminal from './pages/apps/bucket/PosTerminal';
-import InvoiceList from './pages/apps/invoice/InvoiceList';
-import InvoiceDetail from './pages/apps/invoice/InvoiceDetail';
-import ProductList from './pages/apps/product/ProductList';
-import MaterialInward from './pages/apps/materialInward/MaterialInward';
-import PurchaseOrderList from './pages/apps/purchaseOrder/PurchaseOrderList';
-import MaterialReturnList from './pages/apps/returns/MaterialReturnList';
-import VendorList from './pages/apps/vendor/VendorList';
-import CustomerList from './pages/apps/customer/CustomerList';
-import ReportsHub from './pages/apps/reports/ReportsHub';
-import DailySalesReport from './pages/apps/reports/DailySalesReport';
-import VendorWiseSalesReport from './pages/apps/reports/VendorWiseSalesReport';
-import VendorWiseExpiredStockReport from './pages/apps/reports/VendorWiseExpiredStockReport';
-import SettingsPage from './pages/apps/settings/SettingsPage';
-import UserManagement from './pages/apps/users/UserManagement';
-import Forbidden403 from './pages/maintenance/Forbidden403';
-import NotFound404 from './pages/maintenance/NotFound404';
 import { getToken } from './_api/apiClient';
+
+// Each screen is its own chunk, so the login page does not download the whole app
+const Dashboard = lazy(() => import('./pages/apps/dashboard/Dashboard'));
+const PosTerminal = lazy(() => import('./pages/apps/bucket/PosTerminal'));
+const InvoiceList = lazy(() => import('./pages/apps/invoice/InvoiceList'));
+const InvoiceDetail = lazy(() => import('./pages/apps/invoice/InvoiceDetail'));
+const ProductList = lazy(() => import('./pages/apps/product/ProductList'));
+const MaterialInward = lazy(() => import('./pages/apps/materialInward/MaterialInward'));
+const PurchaseOrderList = lazy(() => import('./pages/apps/purchaseOrder/PurchaseOrderList'));
+const MaterialReturnList = lazy(() => import('./pages/apps/returns/MaterialReturnList'));
+const VendorList = lazy(() => import('./pages/apps/vendor/VendorList'));
+const CustomerList = lazy(() => import('./pages/apps/customer/CustomerList'));
+const ReportsHub = lazy(() => import('./pages/apps/reports/ReportsHub'));
+const DailySalesReport = lazy(() => import('./pages/apps/reports/DailySalesReport'));
+const VendorWiseSalesReport = lazy(() => import('./pages/apps/reports/VendorWiseSalesReport'));
+const VendorWiseExpiredStockReport = lazy(() => import('./pages/apps/reports/VendorWiseExpiredStockReport'));
+const SettingsPage = lazy(() => import('./pages/apps/settings/SettingsPage'));
+const UserManagement = lazy(() => import('./pages/apps/users/UserManagement'));
+const Forbidden403 = lazy(() => import('./pages/maintenance/Forbidden403'));
+const NotFound404 = lazy(() => import('./pages/maintenance/NotFound404'));
+
+function PageLoader() {
+  return (
+    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '40vh' }}>
+      <CircularProgress size={32} />
+    </Box>
+  );
+}
 
 function ProtectedRoute({ children }) {
   const { isAuthenticated } = useSelector((state) => state.auth);
@@ -62,6 +73,7 @@ function RootIndexRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
+      <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/login" element={<Login />} />
         
@@ -206,6 +218,7 @@ export default function App() {
           <Route path="*" element={<NotFound404 />} />
         </Route>
       </Routes>
+      </Suspense>
     </BrowserRouter>
   );
 }

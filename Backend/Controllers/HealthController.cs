@@ -47,7 +47,7 @@ public class HealthController : ControllerBase
         {
             sw.Stop();
             dbLatencyMs = sw.ElapsedMilliseconds;
-            dbStatus = $"error: {ex.Message}";
+            dbStatus = "error";
             _logger.LogError(ex, "Database health check failed");
         }
 
@@ -70,7 +70,8 @@ public class HealthController : ControllerBase
         {
             sw.Stop();
             openWaLatencyMs = sw.ElapsedMilliseconds;
-            openWaStatus = $"unavailable ({ex.Message})";
+            openWaStatus = "unavailable";
+            _logger.LogWarning(ex, "OpenWA health probe failed");
         }
 
         bool isOverallHealthy = dbStatus == "healthy";

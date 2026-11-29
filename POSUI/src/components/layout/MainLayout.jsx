@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { useSelector, useDispatch } from 'react-redux';
 import {
@@ -531,7 +531,16 @@ export default function MainLayout() {
       {/* Main Page Content Body */}
       <Box component="main" sx={{ flexGrow: 1, p: 3, width: `calc(100% - ${open ? DRAWER_WIDTH : 64}px)` }}>
         <Toolbar />
-        <Outlet />
+        {/* Keeps the sidebar and header on screen while the next page's code loads */}
+        <Suspense
+          fallback={
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '40vh' }}>
+              <CircularProgress size={32} />
+            </Box>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </Box>
 
       {/* Admin Quick Create Store Outlet Modal */}

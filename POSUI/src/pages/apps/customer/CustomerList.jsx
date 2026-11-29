@@ -48,6 +48,7 @@ import {
   Verified as VerifiedIcon,
   WorkspacePremium as PremiumIcon
 } from '@mui/icons-material';
+import { useSelector } from 'react-redux';
 import customerService from '../../../_api/customerService';
 
 const INDIAN_STATES = [
@@ -105,6 +106,9 @@ const getAvatarColor = (name) => {
 };
 
 export default function CustomerList() {
+  // Deactivating a customer is a manager action on the server, so cashiers don't see the button
+  const role = useSelector((state) => state.auth.user?.role) || 'Cashier';
+  const canDeactivate = role === 'Admin' || role === 'Store Manager';
   const [customers, setCustomers] = useState([]);
   const [stats, setStats] = useState({
     totalCustomers: 0,
@@ -774,18 +778,20 @@ export default function CustomerList() {
                             <EditIcon fontSize="small" />
                           </IconButton>
                         </Tooltip>
-                        <Tooltip title="Deactivate Customer">
-                          <IconButton
-                            size="small"
-                            onClick={() => {
-                              setCustomerToDelete(c);
-                              setDeleteModalOpen(true);
-                            }}
-                            sx={{ color: '#EF4444', '&:hover': { bgcolor: '#FEE2E2' } }}
-                          >
-                            <DeleteIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
+                        {canDeactivate && (
+                          <Tooltip title="Deactivate Customer">
+                            <IconButton
+                              size="small"
+                              onClick={() => {
+                                setCustomerToDelete(c);
+                                setDeleteModalOpen(true);
+                              }}
+                              sx={{ color: '#EF4444', '&:hover': { bgcolor: '#FEE2E2' } }}
+                            >
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
                       </Box>
                     </TableCell>
                   </TableRow>

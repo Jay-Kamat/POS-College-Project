@@ -91,6 +91,7 @@ public class CustomersController : BaseApiController
         return Ok(new { status = "success", data = updated });
     }
 
+    [Authorize(Roles = "Admin,admin,Store Manager,Manager")]
     [HttpDelete("{id}")]
     public async Task<IActionResult> DeleteCustomer(string id)
     {
