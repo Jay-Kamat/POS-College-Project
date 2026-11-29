@@ -19,6 +19,9 @@ public class WhatsAppSendRequest
 [Route("api/[controller]")]
 public class WhatsAppController : BaseApiController
 {
+    // Pairing, unlinking and the outbox control the store's WhatsApp number, so cashiers only get status and send
+    private const string ManagerRoles = "Admin,admin,Store Manager,Manager";
+
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IConfiguration _config;
     private readonly PosDbService _db;
@@ -118,6 +121,7 @@ public class WhatsAppController : BaseApiController
         });
     }
 
+    [Authorize(Roles = ManagerRoles)]
     [HttpGet("qr")]
     public async Task<IActionResult> GetQrCode()
     {
@@ -145,6 +149,7 @@ public class WhatsAppController : BaseApiController
         });
     }
 
+    [Authorize(Roles = ManagerRoles)]
     [HttpPost("request-code")]
     public async Task<IActionResult> RequestCode([FromBody] JsonElement body)
     {
@@ -158,10 +163,12 @@ public class WhatsAppController : BaseApiController
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { status = "error", message = ex.Message });
+            _logger.LogWarning(ex, "OpenWA gateway call failed");
+            return StatusCode(502, new { status = "error", message = "WhatsApp gateway is unreachable. Try again shortly." });
         }
     }
 
+    [Authorize(Roles = ManagerRoles)]
     [HttpPost("refresh-qr")]
     public async Task<IActionResult> RefreshQr()
     {
@@ -174,10 +181,12 @@ public class WhatsAppController : BaseApiController
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { status = "error", message = ex.Message });
+            _logger.LogWarning(ex, "OpenWA gateway call failed");
+            return StatusCode(502, new { status = "error", message = "WhatsApp gateway is unreachable. Try again shortly." });
         }
     }
 
+    [Authorize(Roles = ManagerRoles)]
     [HttpPost("reset")]
     public async Task<IActionResult> ResetSession()
     {
@@ -190,7 +199,8 @@ public class WhatsAppController : BaseApiController
         }
         catch (Exception ex)
         {
-            return StatusCode(500, new { status = "error", message = ex.Message });
+            _logger.LogWarning(ex, "OpenWA gateway call failed");
+            return StatusCode(502, new { status = "error", message = "WhatsApp gateway is unreachable. Try again shortly." });
         }
     }
 
@@ -261,6 +271,7 @@ public class WhatsAppController : BaseApiController
         });
     }
 
+    [Authorize(Roles = ManagerRoles)]
     [HttpGet("outbox")]
     public async Task<IActionResult> GetOutbox([FromQuery] int limit = 50)
     {
@@ -268,6 +279,7 @@ public class WhatsAppController : BaseApiController
         return Ok(new { status = "success", data = pending });
     }
 
+    [Authorize(Roles = ManagerRoles)]
     [HttpPost("outbox/{id}/retry")]
     public async Task<IActionResult> RetryOutboxMessage(string id)
     {
@@ -300,7 +312,8 @@ public class WhatsAppController : BaseApiController
         catch (Exception ex)
         {
             await _db.UpdateWhatsAppOutboxStatusAsync(id, "FAILED", ex.Message);
-            return StatusCode(500, new { status = "error", message = ex.Message });
+            _logger.LogWarning(ex, "OpenWA gateway call failed");
+            return StatusCode(502, new { status = "error", message = "WhatsApp gateway is unreachable. Try again shortly." });
         }
     }
 }

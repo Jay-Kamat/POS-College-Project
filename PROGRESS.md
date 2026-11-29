@@ -300,4 +300,11 @@ All 12 modules requested by the user have been systematically audited, enhanced,
 - **Run script:** `run-all.ps1` pre-flight checks.
 - **Validation:** `dotnet test` 48/48 passing, `npm test` 20/20 passing, live backend login/products/WhatsApp-status checks passing.
 - **CR-008:** `pg@8.23.1` installed in OpenWA. The PostgreSQL session store was round-trip tested against `pos_billing_db`, and the gateway was started in Postgres mode.
-- **Pending:** a real phone pairing in Postgres mode followed by a restart (needs a phone). The Render/Vercel/Supabase accounts still need to be created and linked.
+- **Pending:** a real phone pairing in Postgres mode followed by a restart (needs a phone).
+
+### Phase 6: Live Deployment, Role Tightening & Faster Load (2026-11-29)
+- **Live:** frontend https://dailymart-pos-ashy.vercel.app, API https://dailymart-pos-api.onrender.com, OpenWA https://dailymart-openwa.onrender.com, database on the Supabase pooler.
+- **Roles:** WhatsApp pairing/QR/reset/outbox and customer deactivation need Admin or Store Manager. Verified locally: cashier gets 403, admin gets 200, and cashier status and receipt sending still work.
+- **Errors:** `/api/health` and WhatsApp gateway errors no longer return exception text.
+- **Frontend:** route-level lazy loading, main bundle 964 kB → 49 kB. All 15 routes rendered as admin in the browser with no console errors, and the cashier customer list hides the deactivate button.
+- **Validation:** `dotnet test` 60/60, `npm test` 20/20, `vite build` clean.

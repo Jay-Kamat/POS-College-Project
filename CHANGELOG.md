@@ -4,6 +4,21 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.2.0] - 2026-11-29 (Role Tightening & Faster Load)
+
+### Security
+- WhatsApp pairing, QR, unlink (`reset`) and outbox endpoints now need Admin or Store Manager. Before this, any signed-in cashier could link the store's WhatsApp gateway to their own phone or unlink it. Status and receipt sending stay open to cashiers.
+- Deactivating a customer (`DELETE /api/customers/{id}`) now needs Admin or Store Manager, and the button is hidden for other roles.
+- The public `/api/health` endpoint and WhatsApp gateway errors no longer return raw exception text. Details go to the server log, and gateway failures return 502 with a generic message.
+
+### Performance
+- Each screen is lazy-loaded as its own chunk. The main bundle drops from 964 kB to 49 kB, so the login page no longer downloads the whole app.
+
+### Tests
+- 9 role-authorization tests (60 backend tests total).
+
+---
+
 ## [2.1.0] - 2026-11-19 (Production Hardening & Free-Tier Deployment)
 
 ### Security
