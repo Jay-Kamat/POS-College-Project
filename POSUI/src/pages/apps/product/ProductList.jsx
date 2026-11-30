@@ -84,7 +84,6 @@ export default function ProductList() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState('cat_all');
-  
   // Drawer state (Add / Edit)
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState(null);
