@@ -4,6 +4,23 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.2.2] - 2026-11-30 (Inward History & Faster Scanning)
+
+### Fixed
+- **Inward docket history hid older dockets.** The history tab loaded one page of 50 and had no paging, and search only filtered those 50. The history is now paged and searched in SQL (`GET /api/material-inward/history`), with page controls (10/25/50/100 per page). Search covers docket ID, vendor and PO across every docket, and a typed `%` or `_` matches literally. "Export Register" now exports every docket, not just the first 50.
+
+### Performance
+- **POS scanning.**
+  - The product search waits until typing pauses (250 ms) and ignores out-of-order replies. Before, a scanner typing a 13-digit code fired a search for every character.
+  - Plain barcodes are matched against the loaded catalog. A scan now makes one server call (the stock reservation, which still enforces stock) instead of two.
+  - The product grid is memoized, so typing into the scan box no longer redraws every card: about 27 ms → 9 ms per character in the production build.
+  - The camera scanner uses the browser's native BarcodeDetector where available, runs at 25 fps, and starts 250 ms sooner.
+
+### Tests
+- Integration test for history paging, search, wildcard escaping and store isolation (61 backend tests).
+
+---
+
 ## [2.2.1] - 2026-11-30 (Cold-Start Resilience)
 
 ### Fixed

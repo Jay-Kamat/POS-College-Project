@@ -115,7 +115,7 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
 
     async function startScanner() {
       // Short delay to ensure DOM element is mounted
-      await new Promise(res => setTimeout(res, 300));
+      await new Promise(res => setTimeout(res, 50));
       if (!isMounted) return;
 
       const element = document.getElementById(containerId);
@@ -137,6 +137,8 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
       try {
         const scanner = new Html5Qrcode(containerId, {
           verbose: false,
+          // Use the browser's native BarcodeDetector (Chrome, Android) when present: it decodes far faster
+          useBarCodeDetectorIfSupported: true,
           formatsToSupport: [
             Html5QrcodeSupportedFormats.QR_CODE,
             Html5QrcodeSupportedFormats.EAN_13,
@@ -152,7 +154,7 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
         scannerRef.current = scanner;
 
         const config = {
-          fps: 15,
+          fps: 25,
           qrbox: { width: 280, height: 200 },
           aspectRatio: 1.333
         };

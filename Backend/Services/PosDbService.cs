@@ -2039,22 +2039,39 @@ public class PosDbService
     // -------------------------------------------------------------
     // Material Inward
     // -------------------------------------------------------------
-    public async Task<IEnumerable<dynamic>> GetMaterialInwardAsync(string? storeId = null)
+    // Paged in SQL so the history covers every docket, not just the newest page the client happened to load
+    public async Task<(IEnumerable<dynamic> Items, int Total)> GetMaterialInwardPageAsync(
+        string? storeId, string? search, int page, int pageSize)
     {
         using var conn = CreateConn();
-        var sql = @"SELECT id as ""Id"", purchase_order_id as ""PurchaseOrderId"", vendor_id as ""VendorId"", 
-                           vendor_name as ""VendorName"", store_id as ""StoreId"", store_name as ""StoreName"", date as ""Date"", is_po_available as ""IsPoAvailable"", 
-                           items as ""Items"", created_at as ""CreatedAt"" 
-                    FROM material_inward 
-                    WHERE record_status = 0";
+        var where = "WHERE record_status = 0";
         var p = new DynamicParameters();
         if (!string.IsNullOrWhiteSpace(storeId))
         {
-            sql += " AND store_id = @StoreId";
+            where += " AND store_id = @StoreId";
             p.Add("StoreId", storeId.Trim());
         }
-        sql += " ORDER BY date DESC";
-        return await conn.QueryAsync(sql, p);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            // '!' escapes LIKE wildcards so a typed % or _ matches literally
+            where += @" AND (id ILIKE @Search ESCAPE '!' OR vendor_name ILIKE @Search ESCAPE '!'
+                        OR COALESCE(purchase_order_id, '') ILIKE @Search ESCAPE '!')";
+            var escaped = search.Trim().Replace("!", "!!").Replace("%", "!%").Replace("_", "!_");
+            p.Add("Search", $"%{escaped}%");
+        }
+
+        var size = Math.Clamp(pageSize, 1, 200);
+        p.Add("Limit", size);
+        p.Add("Offset", (Math.Max(1, page) - 1) * size);
+
+        var total = await conn.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM material_inward {where}", p);
+        var items = await conn.QueryAsync($@"SELECT id as ""Id"", purchase_order_id as ""PurchaseOrderId"", vendor_id as ""VendorId"",
+                           vendor_name as ""VendorName"", store_id as ""StoreId"", store_name as ""StoreName"", date as ""Date"", is_po_available as ""IsPoAvailable"",
+                           items as ""Items"", created_at as ""CreatedAt""
+                    FROM material_inward {where}
+                    ORDER BY date DESC NULLS LAST, created_at DESC NULLS LAST
+                    LIMIT @Limit OFFSET @Offset", p);
+        return (items, total);
     }
 
     public async Task<dynamic?> GetMaterialInwardByIdAsync(string id)

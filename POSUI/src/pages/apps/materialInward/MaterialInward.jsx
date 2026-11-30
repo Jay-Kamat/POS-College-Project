@@ -20,6 +20,7 @@ import {
   TableRow,
   TableCell,
   TableContainer,
+  TablePagination,
   Card,
   CardContent,
   Chip,
@@ -80,8 +81,15 @@ export default function MaterialInward() {
   const [availableProducts, setAvailableProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Filter & Search states for history
+  // Docket history is paged and searched on the server so older dockets are always reachable
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyRowsPerPage, setHistoryRowsPerPage] = useState(25);
+  const [historyItems, setHistoryItems] = useState([]);
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
 
   // Wizard state
   const [mode, setMode] = useState('with_po'); // 'with_po' | 'without_po'
@@ -396,6 +404,7 @@ export default function MaterialInward() {
           severity: 'success'
         });
         loadData();
+        setHistoryRefreshKey((k) => k + 1);
       } catch (err) {
         setToast({ open: true, message: 'Inward creation failed: ' + err.message, severity: 'error' });
       }
@@ -412,26 +421,56 @@ export default function MaterialInward() {
     setSelectedUnitFilter('all');
   };
 
-  // Filter history
-  const filteredInwards = useMemo(() => {
-    if (!search.trim()) return inwards;
-    const q = search.toLowerCase();
-    return inwards.filter((inw) =>
-      (inw.Id && inw.Id.toLowerCase().includes(q)) ||
-      (inw.VendorName && inw.VendorName.toLowerCase().includes(q)) ||
-      (inw.PurchaseOrderId && inw.PurchaseOrderId.toLowerCase().includes(q))
-    );
-  }, [inwards, search]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search);
+      setHistoryPage(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    if (currentTab !== 1) return;
+    let isCurrent = true;
+    setHistoryLoading(true);
+    materialInwardService
+      .getInwardHistory({ page: historyPage + 1, pageSize: historyRowsPerPage, search: debouncedSearch })
+      .then(({ items, total }) => {
+        if (!isCurrent) return;
+        setHistoryItems(items);
+        setHistoryTotal(total);
+      })
+      .catch((err) => {
+        if (isCurrent) setToast({ open: true, message: 'Failed to load inward history: ' + err.message, severity: 'error' });
+      })
+      .finally(() => {
+        if (isCurrent) setHistoryLoading(false);
+      });
+    return () => {
+      isCurrent = false;
+    };
+  }, [currentTab, historyPage, historyRowsPerPage, debouncedSearch, historyRefreshKey, activeStore?.id]);
 
   // Export CSV of Inwards
-  const handleExportCSV = () => {
-    if (!inwards.length) {
+  const handleExportCSV = async () => {
+    let allInwards = [];
+    try {
+      for (let page = 1; ; page++) {
+        const { items, total } = await materialInwardService.getInwardHistory({ page, pageSize: 200 });
+        allInwards = allInwards.concat(items);
+        if (!items.length || allInwards.length >= total) break;
+      }
+    } catch (err) {
+      setToast({ open: true, message: 'Export failed: ' + err.message, severity: 'error' });
+      return;
+    }
+    if (!allInwards.length) {
       setToast({ open: true, message: 'No inward records to export', severity: 'warning' });
       return;
     }
 
     const headers = ['Inward Docket ID', 'Date & Time', 'Vendor Name', 'Reference PO', 'Total Items', 'Total Value (INR)'];
-    const rows = inwards.map((inw) => {
+    const rows = allInwards.map((inw) => {
       const items = Array.isArray(inw.Items) ? inw.Items : [];
       const totalVal = items.reduce((sum, itm) => sum + (Number(itm.Rate || 0) * Number(itm.ReceivedQty || 0)), 0);
       return [
@@ -607,7 +646,7 @@ export default function MaterialInward() {
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {loading ? (
+                  {historyLoading ? (
                     <TableRow>
                       <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
                         <CircularProgress size={32} sx={{ color: '#10B981' }} />
@@ -616,7 +655,7 @@ export default function MaterialInward() {
                         </Typography>
                       </TableCell>
                     </TableRow>
-                  ) : filteredInwards.length === 0 ? (
+                  ) : historyItems.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={7} align="center" sx={{ py: 6, color: '#94A3B8' }}>
                         <InwardIcon sx={{ fontSize: 48, mb: 1, color: '#CBD5E1' }} />
@@ -624,12 +663,14 @@ export default function MaterialInward() {
                           No Material Inwards Found
                         </Typography>
                         <Typography variant="body2" sx={{ color: '#94A3B8' }}>
-                          Receive your first consignment using the "New Material Inward" tab.
+                          {debouncedSearch.trim()
+                            ? `No dockets match "${debouncedSearch.trim()}".`
+                            : 'Receive your first consignment using the "New Material Inward" tab.'}
                         </Typography>
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredInwards.map((inw) => {
+                    historyItems.map((inw) => {
                       const items = Array.isArray(inw.Items) ? inw.Items : [];
                       const totalQty = items.reduce((sum, itm) => sum + (Number(itm.ReceivedQty || 0)), 0);
                       const totalVal = items.reduce((sum, itm) => sum + (Number(itm.Rate || 0) * Number(itm.ReceivedQty || 0)), 0);
@@ -708,6 +749,19 @@ export default function MaterialInward() {
                   )}
                 </TableBody>
               </Table>
+              <TablePagination
+                component="div"
+                count={historyTotal}
+                page={historyPage}
+                onPageChange={(_, p) => setHistoryPage(p)}
+                rowsPerPage={historyRowsPerPage}
+                onRowsPerPageChange={(e) => {
+                  setHistoryRowsPerPage(parseInt(e.target.value, 10));
+                  setHistoryPage(0);
+                }}
+                rowsPerPageOptions={[10, 25, 50, 100]}
+                labelRowsPerPage="Dockets per page"
+              />
             </TableContainer>
           </Box>
         )}
