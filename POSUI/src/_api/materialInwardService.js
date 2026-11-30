@@ -77,6 +77,17 @@ export const materialInwardService = {
     return list.map(normalizeInward);
   },
 
+  // Server-paged docket history with search across every docket: returns { items, total }
+  getInwardHistory: async ({ page = 1, pageSize = 25, search = '' } = {}) => {
+    const params = new URLSearchParams({ page, pageSize });
+    if (search.trim()) params.append('search', search.trim());
+    const data = await apiClient.get(`/api/material-inward/history?${params.toString()}`);
+    return {
+      items: (data?.items || []).map(normalizeInward),
+      total: Number(data?.total || 0)
+    };
+  },
+
   getInwardById: async (id) => {
     const data = await apiClient.get(`/api/material-inward/${id}`);
     return normalizeInward(data);

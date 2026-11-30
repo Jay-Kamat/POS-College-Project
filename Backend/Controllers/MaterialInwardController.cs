@@ -20,23 +20,36 @@ public class MaterialInwardController : BaseApiController
     [HttpGet]
     public async Task<IActionResult> GetMaterialInward(
         [FromQuery] string? storeId,
+        [FromQuery] string? search,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 50)
     {
         var targetStoreId = ResolveStoreId(storeId);
-        var list = (await _db.GetMaterialInwardAsync(targetStoreId)).ToList();
-        
-        var totalCount = list.Count;
-        var pagedItems = list.Skip((Math.Max(1, page) - 1) * Math.Max(1, pageSize)).Take(Math.Max(1, pageSize)).ToList();
+        var size = Math.Clamp(pageSize, 1, 200);
+        var (items, totalCount) = await _db.GetMaterialInwardPageAsync(targetStoreId, search, page, size);
 
         return Ok(new {
             status = "success",
             count = totalCount,
-            pageNumber = page,
-            pageSize = pageSize,
-            totalPages = (int)Math.Ceiling((double)totalCount / Math.Max(1, pageSize)),
-            data = pagedItems
+            pageNumber = Math.Max(1, page),
+            pageSize = size,
+            totalPages = (int)Math.Ceiling((double)totalCount / size),
+            data = items
         });
+    }
+
+    // History table: the total travels inside data, since the UI's API client unwraps data and drops top-level fields
+    [HttpGet("history")]
+    public async Task<IActionResult> GetMaterialInwardHistory(
+        [FromQuery] string? storeId,
+        [FromQuery] string? search,
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 25)
+    {
+        var targetStoreId = ResolveStoreId(storeId);
+        var size = Math.Clamp(pageSize, 1, 200);
+        var (items, total) = await _db.GetMaterialInwardPageAsync(targetStoreId, search, page, size);
+        return Ok(new { status = "success", data = new { items, total, page = Math.Max(1, page), pageSize = size } });
     }
 
     [HttpGet("stats")]

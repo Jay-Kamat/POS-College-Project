@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   Box,
@@ -237,27 +237,59 @@ export default function PosTerminal() {
     }
   }, [activeStore?.id, activeStore?.state, dispatch]);
 
+  // Barcode -> product map of the store catalog, so a plain barcode scan skips a server lookup
+  const catalogByCodeRef = useRef(new Map());
+
+  const rememberCatalog = (prods) => {
+    const map = new Map();
+    (prods || []).forEach((p) => {
+      [p.ProductNumber, p.productNumber, p.Id, p.id].forEach((code) => {
+        if (code) map.set(String(code).toLowerCase(), p);
+      });
+    });
+    catalogByCodeRef.current = map;
+  };
+
+  const updateCatalogStock = (prodId, newStock) => {
+    if (newStock === undefined || newStock === null) return;
+    catalogByCodeRef.current.forEach((p, code) => {
+      if (String(p.Id || p.id) === String(prodId)) {
+        catalogByCodeRef.current.set(code, { ...p, StockQuantity: newStock, stockQuantity: newStock });
+      }
+    });
+  };
+
   // Load initial catalog and categories when component mounts or active store changes
   useEffect(() => {
     async function loadData() {
       const cats = await productService.getCategories();
       setCategories(cats);
-      const prods = await productService.getProducts({ categoryId: 'cat_all' });
-      setProducts(prods);
+      const prods = await productService.getProducts({ categoryId: 'cat_all', pageSize: 500 });
+      rememberCatalog(prods);
     }
     loadData();
   }, [activeStore?.id]);
 
-  // Filter products when category, search query, or active store changes
+  // Filter products when category, search query, or active store changes.
+  // Debounced: a hardware scanner types a whole code in milliseconds, and searching on every
+  // keystroke flooded the server with requests that delayed the actual scan lookup.
   useEffect(() => {
-    async function filterProds() {
-      const prods = await productService.getProducts({
-        categoryId: selectedCategory,
-        searchTerm: searchQuery
-      });
-      setProducts(prods);
-    }
-    filterProds();
+    let isCurrent = true;
+    const t = setTimeout(async () => {
+      try {
+        const prods = await productService.getProducts({
+          categoryId: selectedCategory,
+          searchTerm: searchQuery
+        });
+        if (isCurrent) setProducts(prods);
+      } catch (err) {
+        console.warn('Product search failed:', err);
+      }
+    }, searchQuery ? 250 : 0);
+    return () => {
+      isCurrent = false;
+      clearTimeout(t);
+    };
   }, [selectedCategory, searchQuery, activeStore?.id]);
 
   // Global Keyboard Shortcuts (F1: guide, F2: search, F4: customer, F7: held, F8: hold, F9: checkout, F10/Alt+P: pay, Alt+C: clear, Esc: cancel)
@@ -398,6 +430,7 @@ export default function PosTerminal() {
         return false;
       }
 
+      updateCatalogStock(prodId, reserveRes?.newStock);
       // Deduct stock in local products state immediately
       setProducts(prev => prev.map(p => {
         if (String(p.Id || p.id) === prodId || (p.ProductNumber && String(p.ProductNumber) === String(product.ProductNumber || product.productNumber))) {
@@ -592,7 +625,11 @@ export default function PosTerminal() {
 
     // 2. Standard Barcode / SKU / Fallback scan
     try {
-      const matched = await productService.getProductByBarcode(clean);
+      // A plain code that is in the loaded catalog with stock needs no lookup round trip;
+      // the reservation still checks stock on the server. Anything else asks the server.
+      const local = /^[\w.-]+$/.test(clean) ? catalogByCodeRef.current.get(clean.toLowerCase()) : null;
+      const localStock = Number(local?.StockQuantity ?? local?.stockQuantity ?? 0);
+      const matched = local && localStock >= 1 ? local : await productService.getProductByBarcode(clean);
       if (matched) {
         if (isWeighedOrMeasured(matched.Unit)) {
           const inCart = cart.items.find(i => String(i.id) === String(matched.Id || matched.ProductNumber));
@@ -922,6 +959,125 @@ export default function PosTerminal() {
     }
   };
 
+  // The product grid only depends on the catalog and the cart. Memoizing it keeps typing or scanning
+  // into the search box from redrawing every card on each keystroke. Clicks go through a ref so the
+  // handler always sees current state.
+  const productClickRef = useRef(handleProductCardClick);
+  productClickRef.current = handleProductCardClick;
+  const productCards = useMemo(
+    () =>
+      products.map((prod) => {
+        const prodNum = String(prod.ProductNumber || '');
+        const inCart = cart.items.find(i => String(i.id) === String(prod.Id) || (prodNum && String(i.productNumber) === prodNum));
+        const inCartQty = inCart ? inCart.quantity : 0;
+        const isOutOfStock = prod.StockQuantity <= 0;
+        const isMaxInCart = inCartQty >= prod.StockQuantity && !isOutOfStock;
+
+        return (
+          <Grid item xs={12} sm={6} md={6} lg={4} key={prod.Id}>
+            <Card
+              onClick={() => productClickRef.current(prod)}
+              sx={{
+                cursor: isOutOfStock ? 'not-allowed' : 'pointer',
+                opacity: isOutOfStock ? 0.6 : 1,
+                bgcolor: isOutOfStock ? '#F8FAFC' : '#FFFFFF',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                borderRadius: 2,
+                transition: 'border-color 150ms ease-out',
+                border: isOutOfStock
+                  ? '1px dashed #CBD5E1'
+                  : (isMaxInCart ? '1.5px solid #F59F00' : (inCartQty > 0 ? '1.5px solid #3B5BDB' : '1px solid #E2E8F0')),
+                boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+                '&:hover': {
+                  borderColor: isOutOfStock ? '#CBD5E1' : '#3B5BDB'
+                }
+              }}
+            >
+              <CardContent sx={{ p: 1.5, pb: '12px !important', display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
+                <Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 0.5, mb: 0.5 }}>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        fontWeight: 700,
+                        color: isOutOfStock ? '#9CA3AF' : '#1E293B',
+                        fontSize: 13,
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                        minHeight: 38,
+                        lineHeight: 1.35
+                      }}
+                    >
+                      {prod.Name}
+                    </Typography>
+                    {prod.IsExpDate && (
+                      <Chip
+                        label={`${prod.Days}d`}
+                        size="small"
+                        sx={{ height: 18, fontSize: 10, bgcolor: '#FFF9DB', color: '#D9480F', fontWeight: 700, flexShrink: 0 }}
+                      />
+                    )}
+                  </Box>
+                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
+                    <Typography variant="caption" sx={{ color: '#64748B', fontSize: 11 }}>
+                      #{prod.ProductNumber}
+                    </Typography>
+                    <Chip
+                      label={prod.Unit || 'PCS'}
+                      size="small"
+                      icon={isWeighedOrMeasured(prod.Unit) ? <ScaleIcon sx={{ fontSize: '11px !important' }} /> : undefined}
+                      sx={{
+                        height: 18,
+                        fontSize: 10,
+                        fontWeight: 700,
+                        bgcolor: ['KG', 'GM'].includes(prod.Unit) ? '#EBFBEE' : (['LTR', 'ML'].includes(prod.Unit) ? '#E0F2FE' : '#F1F5F9'),
+                        color: ['KG', 'GM'].includes(prod.Unit) ? '#2B8A3E' : (['LTR', 'ML'].includes(prod.Unit) ? '#0284C7' : '#475569')
+                      }}
+                    />
+                  </Box>
+                </Box>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 'auto', pt: 0.5 }}>
+                  <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.25 }}>
+                    <Typography variant="h6" sx={{ fontWeight: 600, color: isOutOfStock ? '#94A3B8' : '#0F172A', fontSize: '1.05rem' }}>
+                      ₹{prod.Cost.toFixed(2)}
+                    </Typography>
+                    <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
+                      /{getUnitMeta(prod.Unit).short}
+                    </Typography>
+                  </Box>
+                  {isOutOfStock ? (
+                    <Chip
+                      label="Out of Stock"
+                      size="small"
+                      sx={{ height: 20, fontSize: 10, bgcolor: '#FFE3E3', color: '#E03131', fontWeight: 700 }}
+                    />
+                  ) : (
+                    <Chip
+                      label={isMaxInCart ? `Max (${formatQtyWithUnit(prod.StockQuantity, prod.Unit)})` : (inCartQty > 0 ? `In Cart: ${formatQtyWithUnit(inCartQty, prod.Unit)}` : `Stock: ${formatQtyWithUnit(prod.StockQuantity, prod.Unit)}`)}
+                      size="small"
+                      sx={{
+                        height: 20,
+                        fontSize: 10.5,
+                        bgcolor: isMaxInCart ? '#FFF9DB' : (inCartQty > 0 ? '#EEF2FF' : '#EBFBEE'),
+                        color: isMaxInCart ? '#D9480F' : (inCartQty > 0 ? '#3B5BDB' : '#2F9E44'),
+                        fontWeight: 700
+                      }}
+                    />
+                  )}
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+        );
+      }),
+    [products, cart.items]
+  );
+
   return (
     <Box sx={{ height: { xs: 'auto', md: 'calc(100vh - 96px)' }, display: 'flex', flexDirection: 'column' }}>
       <Grid container spacing={2} sx={{ height: '100%' }}>
@@ -1063,115 +1219,7 @@ export default function PosTerminal() {
           {/* Product Cards Grid */}
           <Box sx={{ flexGrow: 1, overflowY: 'auto', pr: 1 }}>
             <Grid container spacing={1.5}>
-              {products.map((prod) => {
-                const prodNum = String(prod.ProductNumber || '');
-                const inCart = cart.items.find(i => String(i.id) === String(prod.Id) || (prodNum && String(i.productNumber) === prodNum));
-                const inCartQty = inCart ? inCart.quantity : 0;
-                const isOutOfStock = prod.StockQuantity <= 0;
-                const isMaxInCart = inCartQty >= prod.StockQuantity && !isOutOfStock;
-
-                return (
-                  <Grid item xs={12} sm={6} md={6} lg={4} key={prod.Id}>
-                    <Card
-                      onClick={() => handleProductCardClick(prod)}
-                      sx={{
-                        cursor: isOutOfStock ? 'not-allowed' : 'pointer',
-                        opacity: isOutOfStock ? 0.6 : 1,
-                        bgcolor: isOutOfStock ? '#F8FAFC' : '#FFFFFF',
-                        height: '100%',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'space-between',
-                        borderRadius: 2,
-                        transition: 'border-color 150ms ease-out',
-                        border: isOutOfStock
-                          ? '1px dashed #CBD5E1'
-                          : (isMaxInCart ? '1.5px solid #F59F00' : (inCartQty > 0 ? '1.5px solid #3B5BDB' : '1px solid #E2E8F0')),
-                        boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
-                        '&:hover': {
-                          borderColor: isOutOfStock ? '#CBD5E1' : '#3B5BDB'
-                        }
-                      }}
-                    >
-                      <CardContent sx={{ p: 1.5, pb: '12px !important', display: 'flex', flexDirection: 'column', height: '100%', justifyContent: 'space-between' }}>
-                        <Box>
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 0.5, mb: 0.5 }}>
-                            <Typography
-                              variant="body2"
-                              sx={{
-                                fontWeight: 700,
-                                color: isOutOfStock ? '#9CA3AF' : '#1E293B',
-                                fontSize: 13,
-                                display: '-webkit-box',
-                                WebkitLineClamp: 2,
-                                WebkitBoxOrient: 'vertical',
-                                overflow: 'hidden',
-                                minHeight: 38,
-                                lineHeight: 1.35
-                              }}
-                            >
-                              {prod.Name}
-                            </Typography>
-                            {prod.IsExpDate && (
-                              <Chip
-                                label={`${prod.Days}d`}
-                                size="small"
-                                sx={{ height: 18, fontSize: 10, bgcolor: '#FFF9DB', color: '#D9480F', fontWeight: 700, flexShrink: 0 }}
-                              />
-                            )}
-                          </Box>
-                          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 1 }}>
-                            <Typography variant="caption" sx={{ color: '#64748B', fontSize: 11 }}>
-                              #{prod.ProductNumber}
-                            </Typography>
-                            <Chip
-                              label={prod.Unit || 'PCS'}
-                              size="small"
-                              icon={isWeighedOrMeasured(prod.Unit) ? <ScaleIcon sx={{ fontSize: '11px !important' }} /> : undefined}
-                              sx={{
-                                height: 18,
-                                fontSize: 10,
-                                fontWeight: 700,
-                                bgcolor: ['KG', 'GM'].includes(prod.Unit) ? '#EBFBEE' : (['LTR', 'ML'].includes(prod.Unit) ? '#E0F2FE' : '#F1F5F9'),
-                                color: ['KG', 'GM'].includes(prod.Unit) ? '#2B8A3E' : (['LTR', 'ML'].includes(prod.Unit) ? '#0284C7' : '#475569')
-                              }}
-                            />
-                          </Box>
-                        </Box>
-                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 'auto', pt: 0.5 }}>
-                          <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.25 }}>
-                            <Typography variant="h6" sx={{ fontWeight: 600, color: isOutOfStock ? '#94A3B8' : '#0F172A', fontSize: '1.05rem' }}>
-                              ₹{prod.Cost.toFixed(2)}
-                            </Typography>
-                            <Typography variant="caption" sx={{ color: '#64748B', fontWeight: 600 }}>
-                              /{getUnitMeta(prod.Unit).short}
-                            </Typography>
-                          </Box>
-                          {isOutOfStock ? (
-                            <Chip
-                              label="Out of Stock"
-                              size="small"
-                              sx={{ height: 20, fontSize: 10, bgcolor: '#FFE3E3', color: '#E03131', fontWeight: 700 }}
-                            />
-                          ) : (
-                            <Chip
-                              label={isMaxInCart ? `Max (${formatQtyWithUnit(prod.StockQuantity, prod.Unit)})` : (inCartQty > 0 ? `In Cart: ${formatQtyWithUnit(inCartQty, prod.Unit)}` : `Stock: ${formatQtyWithUnit(prod.StockQuantity, prod.Unit)}`)}
-                              size="small"
-                              sx={{
-                                height: 20,
-                                fontSize: 10.5,
-                                bgcolor: isMaxInCart ? '#FFF9DB' : (inCartQty > 0 ? '#EEF2FF' : '#EBFBEE'),
-                                color: isMaxInCart ? '#D9480F' : (inCartQty > 0 ? '#3B5BDB' : '#2F9E44'),
-                                fontWeight: 700
-                              }}
-                            />
-                          )}
-                        </Box>
-                      </CardContent>
-                    </Card>
-                  </Grid>
-                );
-              })}
+              {productCards}
             </Grid>
           </Box>
         </Grid>
