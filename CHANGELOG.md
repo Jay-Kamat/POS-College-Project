@@ -4,6 +4,17 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.2.1] - 2026-11-30 (Cold-Start Resilience)
+
+### Fixed
+- After the free Render backend had been idle, the first requests failed with "Request failed with status 502". That 502 comes from the hosting edge while the API starts. Reads (GET) and sign-in now retry on 502/503/504 or a network error, with backoff (2, 4, 8, 15, 20 s). Writes such as checkout are never retried, so they can't be applied twice. If the server is still starting after that, the user sees a clear "server is waking up" message instead of a raw status code.
+- The login page pings `/api/health` when it opens, so the backend is already waking while the user types.
+
+### Tests
+- 5 retry-policy tests (25 frontend tests total). Verified locally against a simulated cold start: sign-in survived three 502s and reached the dashboard.
+
+---
+
 ## [2.2.0] - 2026-11-29 (Role Tightening & Faster Load)
 
 ### Security

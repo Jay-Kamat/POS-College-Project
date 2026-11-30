@@ -1,4 +1,5 @@
 // Central Production REST API Client with JWT Bearer Auth and 401 Token Refresh
+import { shouldRetry, RETRY_DELAYS_MS, WAKING_STATUSES, WAKING_MESSAGE } from './retryPolicy';
 const BASE_URL = import.meta.env.VITE_API_URL || '';
 
 export const getToken = () => localStorage.getItem('pos_token') || '';
@@ -41,6 +42,28 @@ const processQueue = (error, token = null) => {
   failedQueue = [];
 };
 
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchWithWakeRetry(url, init, endpoint) {
+  for (let attempt = 0; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(url, init);
+    } catch (netErr) {
+      if (shouldRetry({ method: init.method, endpoint, networkError: true, attempt })) {
+        await sleep(RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      throw new Error(`Network error connecting to API: ${netErr.message}`);
+    }
+    if (shouldRetry({ method: init.method, endpoint, status: res.status, attempt })) {
+      await sleep(RETRY_DELAYS_MS[attempt]);
+      continue;
+    }
+    return res;
+  }
+}
+
 async function executeRequest(endpoint, options = {}, isRetry = false) {
   const url = endpoint.startsWith('http') ? endpoint : `${BASE_URL}${endpoint}`;
   const token = getToken();
@@ -59,12 +82,7 @@ async function executeRequest(endpoint, options = {}, isRetry = false) {
     headers['Content-Type'] = 'application/json';
   }
 
-  let res;
-  try {
-    res = await fetch(url, { ...options, headers });
-  } catch (netErr) {
-    throw new Error(`Network error connecting to API: ${netErr.message}`);
-  }
+  const res = await fetchWithWakeRetry(url, { ...options, headers }, endpoint);
 
   // Handle 401 Unauthorized by attempting Refresh Token rotation
   if (res.status === 401 && !isRetry && !endpoint.includes('/auth/login') && !endpoint.includes('/auth/refresh')) {
@@ -124,7 +142,8 @@ async function handleResponse(res, endpoint) {
     try {
       errBody = await res.json();
     } catch {
-      errBody = { message: res.statusText };
+      // A non-JSON gateway error comes from the hosting edge, not the API: the backend is still starting
+      errBody = { message: WAKING_STATUSES.includes(res.status) ? WAKING_MESSAGE : res.statusText };
     }
 
     // Extract message from ProblemDetails or custom API format
