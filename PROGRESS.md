@@ -308,3 +308,4 @@ All 12 modules requested by the user have been systematically audited, enhanced,
 - **Errors:** `/api/health` and WhatsApp gateway errors no longer return exception text.
 - **Frontend:** route-level lazy loading, main bundle 964 kB → 49 kB. All 15 routes rendered as admin in the browser with no console errors, and the cashier customer list hides the deactivate button.
 - **Validation:** `dotnet test` 60/60, `npm test` 20/20, `vite build` clean.
+- **Cold starts (2026-11-30):** the frontend retries reads and sign-in on 502/503/504 while the idle Render API starts, and the login page wakes the API early. Verified against a simulated cold start (3× HTML 502, then success). `npm test` 25/25, `vite build` clean.

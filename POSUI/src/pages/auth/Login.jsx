@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useDispatch } from 'react-redux';
 import {
@@ -31,6 +31,11 @@ export default function Login() {
   const [password, setPassword] = useState('Admin@Pass123');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+
+  // Start waking the idle backend while the user is still typing, so sign-in doesn't wait for a cold start
+  useEffect(() => {
+    apiClient.get('/api/health').catch(() => {});
+  }, []);
 
   const executeAuth = async (authEmail, authPassword) => {
     setLoading(true);
