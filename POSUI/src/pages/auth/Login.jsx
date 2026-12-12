@@ -15,6 +15,10 @@ import {
 import { setAuth, setActiveStore } from '../../store/authSlice';
 import apiClient, { setAuthTokens } from '../../_api/apiClient';
 
+// Seeded demo logins only work on a local database, so the live site hides them
+// unless VITE_SHOW_DEMO_LOGINS=true is set for a demo deployment.
+const SHOW_DEMO_LOGINS = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_LOGINS === 'true';
+
 const PRECONFIGURED_CREDENTIALS = [
   { role: 'Admin', email: 'admin@dailymart.in', pass: 'Admin@Pass123', color: 'primary' },
   { role: 'Store Manager', email: 'manager.mumbai@dailymart.in', pass: 'Manager@Pass123', color: 'success' },
@@ -27,8 +31,8 @@ export default function Login() {
   const location = useLocation();
   const dispatch = useDispatch();
 
-  const [email, setEmail] = useState('admin@dailymart.in');
-  const [password, setPassword] = useState('Admin@Pass123');
+  const [email, setEmail] = useState(SHOW_DEMO_LOGINS ? PRECONFIGURED_CREDENTIALS[0].email : '');
+  const [password, setPassword] = useState(SHOW_DEMO_LOGINS ? PRECONFIGURED_CREDENTIALS[0].pass : '');
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
@@ -221,27 +225,31 @@ export default function Login() {
             </Button>
           </Box>
 
-          <Divider sx={{ my: 2.5 }}>
-            <Typography variant="caption" color="text.secondary">
-              Demo accounts
-            </Typography>
-          </Divider>
+          {SHOW_DEMO_LOGINS && (
+            <>
+              <Divider sx={{ my: 2.5 }}>
+                <Typography variant="caption" color="text.secondary">
+                  Demo accounts
+                </Typography>
+              </Divider>
 
-          {/* Quick-fill credential chips for seeded users */}
-          <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
-            {PRECONFIGURED_CREDENTIALS.map((cred) => (
-              <Chip
-                key={cred.role}
-                label={cred.role}
-                clickable
-                color={cred.color}
-                variant={email === cred.email ? 'filled' : 'outlined'}
-                onClick={() => handleFillCredentials(cred)}
-                size="small"
-                sx={{ fontWeight: 600, px: 0.5 }}
-              />
-            ))}
-          </Box>
+              {/* Quick-fill credential chips for seeded users */}
+              <Box sx={{ display: 'flex', gap: 1, justifyContent: 'center', flexWrap: 'wrap' }}>
+                {PRECONFIGURED_CREDENTIALS.map((cred) => (
+                  <Chip
+                    key={cred.role}
+                    label={cred.role}
+                    clickable
+                    color={cred.color}
+                    variant={email === cred.email ? 'filled' : 'outlined'}
+                    onClick={() => handleFillCredentials(cred)}
+                    size="small"
+                    sx={{ fontWeight: 600, px: 0.5 }}
+                  />
+                ))}
+              </Box>
+            </>
+          )}
         </Paper>
       </Box>
     </Box>

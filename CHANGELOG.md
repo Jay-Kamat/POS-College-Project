@@ -4,6 +4,28 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.2.4] - 2026-12-12 (Full Test Pass: Safer Input, Printing and Phones)
+
+### Fixed
+- **Overlong text crashed saves with a 500.** Categories, products, stores, tax rates and vendors returned a server error for text longer than the column. Database input errors (too long, number too large, missing required field, missing related record, invalid value) now return 400 with a plain message.
+- **Checkout accepted zero or negative quantities** and silently billed them as 1. They are now rejected.
+- **WhatsApp receipts with no number went to a hardcoded test number.** The API now requires a valid 10-digit mobile (or 91 + 10 digits) and caps the message at 4000 characters.
+- **Printed receipts, invoices, labels and debit notes ran HTML from stored text** (a product or customer name could inject script into the print frame). All printed text is now escaped.
+- **The app was hard to use on phones.** The side menu now slides over the page on small screens and closes after a tap, page padding shrinks, and the product and settings tables scroll sideways instead of being cut off.
+- **The live sign-in page prefilled demo logins that don't exist in production.** Demo accounts now show only in local development, or when `VITE_SHOW_DEMO_LOGINS=true`.
+
+### Performance
+- The camera scanner loads only when it is opened: the POS terminal chunk went from 405 kB (118 kB gzip) to 63 kB (17 kB gzip).
+
+### Build & CI
+- Pinned `Microsoft.Bcl.Cryptography` 10.0.16 to clear advisory GHSA-jhxf-6qff-p2jg, which failed the warnings-as-errors build (CR-009).
+- CI now migrates the test database before running backend tests.
+
+### Tests
+- `dotnet test` 63/63, `npm test` 26/26, API end-to-end tests 5/5. A black-box sweep of 306 calls across 4 roles found no 500s and no reply slower than 500 ms; role limits held (cashier and inventory get 403 where expected, anonymous 401).
+
+---
+
 ## [2.2.3] - 2026-12-12 (WhatsApp Gateway Stays Up)
 
 ### Fixed
