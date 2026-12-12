@@ -32,7 +32,8 @@ import {
   Button,
   Snackbar,
   Alert,
-  CircularProgress
+  CircularProgress,
+  useMediaQuery
 } from '@mui/material';
 import {
   Menu as MenuIcon,
@@ -72,7 +73,9 @@ export default function MainLayout() {
   const dispatch = useDispatch();
   const { user, activeStore } = useSelector(state => state.auth);
 
-  const [open, setOpen] = useState(true);
+  // Phones and small tablets get a slide-over menu that starts closed, so pages keep the full width
+  const isSmallScreen = useMediaQuery((theme) => theme.breakpoints.down('md'));
+  const [open, setOpen] = useState(() => !(typeof window !== 'undefined' && window.matchMedia?.('(max-width: 899.95px)').matches));
   const [storeAnchor, setStoreAnchor] = useState(null);
   const [userAnchor, setUserAnchor] = useState(null);
   const [availableStores, setAvailableStores] = useState([]);
@@ -390,7 +393,7 @@ export default function MainLayout() {
               <Chip
                 label={`Role: ${currentRole}`}
                 color={isAdmin ? 'primary' : (currentRole === 'Store Manager' ? 'success' : 'default')}
-                sx={{ fontWeight: 700 }}
+                sx={{ fontWeight: 700, display: { xs: 'none', sm: 'inline-flex' } }}
               />
             </Tooltip>
 
@@ -431,7 +434,10 @@ export default function MainLayout() {
 
       {/* Collapsible Left Navigation Drawer */}
       <Drawer
-        variant="permanent"
+        variant={isSmallScreen ? 'temporary' : 'permanent'}
+        open={isSmallScreen ? open : true}
+        onClose={() => setOpen(false)}
+        ModalProps={{ keepMounted: true }}
         className="no-print"
         sx={{
           width: open ? DRAWER_WIDTH : 64,
@@ -454,7 +460,10 @@ export default function MainLayout() {
               return (
                 <ListItem key={item.text} disablePadding sx={{ display: 'block', mb: 0.5 }}>
                   <ListItemButton
-                    onClick={() => navigate(item.path)}
+                    onClick={() => {
+                      navigate(item.path);
+                      if (isSmallScreen) setOpen(false);
+                    }}
                     selected={isSelected}
                     sx={{
                       minHeight: 44,
@@ -529,7 +538,15 @@ export default function MainLayout() {
       </Drawer>
 
       {/* Main Page Content Body */}
-      <Box component="main" sx={{ flexGrow: 1, p: 3, width: `calc(100% - ${open ? DRAWER_WIDTH : 64}px)` }}>
+      <Box
+        component="main"
+        sx={{
+          flexGrow: 1,
+          minWidth: 0,
+          p: { xs: 1.5, sm: 2, md: 3 },
+          width: isSmallScreen ? '100%' : `calc(100% - ${open ? DRAWER_WIDTH : 64}px)`
+        }}
+      >
         <Toolbar />
         {/* Keeps the sidebar and header on screen while the next page's code loads */}
         <Suspense

@@ -843,7 +843,7 @@ export default function SettingsPage() {
               </Button>
             </Box>
 
-            <TableContainer sx={{ border: '1px solid #E5E7EB', borderRadius: 2.5, overflow: 'hidden' }}>
+            <TableContainer sx={{ border: '1px solid #E5E7EB', borderRadius: 2.5, overflowX: 'auto' }}>
               <Table>
                 <TableHead sx={{ bgcolor: '#F8FAFC' }}>
                   <TableRow>

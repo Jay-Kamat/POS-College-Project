@@ -461,7 +461,7 @@ export default function ProductList() {
       </Paper>
 
       {/* Product Table */}
-      <TableContainer component={Paper} sx={{ borderRadius: 2.5, border: '1px solid #E2E8F0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+      <TableContainer component={Paper} sx={{ borderRadius: 2.5, border: '1px solid #E2E8F0', boxShadow: '0 1px 2px rgba(0,0,0,0.05)', overflowX: 'auto' }}>
         <Table sx={{ minWidth: 800 }}>
           <TableHead sx={{ bgcolor: '#F8FAFC' }}>
             <TableRow>
