@@ -12,6 +12,7 @@ All notable changes to the POS & Billing System are documented in this file in a
 - **WhatsApp receipts with no number went to a hardcoded test number.** The API now requires a valid 10-digit mobile (or 91 + 10 digits) and caps the message at 4000 characters.
 - **Printed receipts, invoices, labels and debit notes ran HTML from stored text** (a product or customer name could inject script into the print frame). All printed text is now escaped.
 - **The app was hard to use on phones.** The side menu now slides over the page on small screens and closes after a tap, page padding shrinks, and the product and settings tables scroll sideways instead of being cut off.
+- **A blank white page after each deploy.** Anyone who had the app open when a new version went live got an empty page on the next screen they opened, because that screen's file from the old version no longer exists. The app now reloads itself once to pick up the new version, and any screen that still fails shows a Reload button instead of a blank page.
 - **The live sign-in page prefilled demo logins that don't exist in production.** Demo accounts now show only in local development, or when `VITE_SHOW_DEMO_LOGINS=true`.
 
 ### Performance

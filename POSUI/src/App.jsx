@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { Box, CircularProgress } from '@mui/material';
 import MainLayout from './components/layout/MainLayout';
 import Login from './pages/auth/Login';
+import AppErrorBoundary from './components/common/AppErrorBoundary';
 import { getToken } from './_api/apiClient';
 
 // Each screen is its own chunk, so the login page does not download the whole app
@@ -73,6 +74,7 @@ function RootIndexRedirect() {
 export default function App() {
   return (
     <BrowserRouter>
+      <AppErrorBoundary>
       <Suspense fallback={<PageLoader />}>
       <Routes>
         <Route path="/login" element={<Login />} />
@@ -219,6 +221,7 @@ export default function App() {
         </Route>
       </Routes>
       </Suspense>
+      </AppErrorBoundary>
     </BrowserRouter>
   );
 }
