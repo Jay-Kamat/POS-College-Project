@@ -25,6 +25,12 @@ try {
   console.warn('[OpenWA] Baileys module load notice:', err.message);
 }
 
+// A stray rejected promise (a failed database write, a WhatsApp socket hiccup) should be logged,
+// not take the whole gateway down. Node exits with status 1 on these by default.
+process.on('unhandledRejection', (reason) => {
+  console.error('[OpenWA] Unhandled promise rejection:', reason?.message || reason);
+});
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const AUTH_DIR = process.env.AUTH_DIR
@@ -43,12 +49,18 @@ if (AUTH_STORE === 'postgres') {
     console.error('[OpenWA] WA_AUTH_STORE=postgres requires DATABASE_URL.');
     process.exit(1);
   }
-  try {
-    pgPool = await createPgPool(process.env.DATABASE_URL);
-    console.log(`[OpenWA] Auth store: PostgreSQL (wa_auth_state, session "${SESSION_NAME}")`);
-  } catch (err) {
-    console.error('[OpenWA] Could not open PostgreSQL auth store:', err.message);
-    process.exit(1);
+  // Retry for about two minutes so a briefly unreachable database (pooler restart, Supabase waking up)
+  // does not turn into a crash loop.
+  const MAX_ATTEMPTS = 8;
+  for (let attempt = 1; attempt <= MAX_ATTEMPTS && !pgPool; attempt++) {
+    try {
+      pgPool = await createPgPool(process.env.DATABASE_URL);
+      console.log(`[OpenWA] Auth store: PostgreSQL (wa_auth_state, session "${SESSION_NAME}")`);
+    } catch (err) {
+      console.error(`[OpenWA] Could not open PostgreSQL auth store (attempt ${attempt}/${MAX_ATTEMPTS}):`, err.message);
+      if (attempt === MAX_ATTEMPTS) process.exit(1);
+      await new Promise((resolve) => setTimeout(resolve, Math.min(30000, 2000 * 2 ** (attempt - 1))));
+    }
   }
 } else {
   if (!fs.existsSync(AUTH_DIR)) {

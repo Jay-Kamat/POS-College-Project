@@ -27,7 +27,15 @@ export async function createPgPool(rawConnectionString) {
   const pool = new pg.Pool({
     connectionString,
     max: 3,
-    ssl: /sslmode=require|supabase\.(co|com)/i.test(connectionString) ? { rejectUnauthorized: false } : undefined
+    ssl: /sslmode=require|supabase\.(co|com)/i.test(connectionString) ? { rejectUnauthorized: false } : undefined,
+    // Drop idle connections before Supabase's pooler does, and keep TCP alive on the ones in use
+    idleTimeoutMillis: 30000,
+    keepAlive: true
+  });
+  // Without this listener, an idle connection that the database or pooler closes (restart, maintenance,
+  // network blip) is an unhandled 'error' event and Node exits with status 1. The pool replaces it.
+  pool.on('error', (err) => {
+    console.error('[OpenWA] PostgreSQL idle connection error (pool will reconnect):', err.message);
   });
   // Same definition as Backend migration 006. Creating it here lets OpenWA start before the API has migrated.
   await pool.query(`
@@ -114,7 +122,11 @@ export async function usePostgresAuthState(pool, sessionName, baileys) {
         }
       }
     },
-    saveCreds: () => writeData(pool, CREDS_KEY, creds)
+    // Baileys does not await this, so a rejected write must be caught here or it crashes the process
+    saveCreds: () =>
+      writeData(pool, CREDS_KEY, creds).catch((err) => {
+        console.error('[OpenWA] Could not save WhatsApp credentials:', err.message);
+      })
   };
 }
 
