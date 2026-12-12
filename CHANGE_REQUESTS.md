@@ -111,3 +111,11 @@ Any structural, database schema, security rule, or dependency alteration to the 
   - Used only when `WA_AUTH_STORE=postgres` (the default whenever `DATABASE_URL` is set). Local runs with no `DATABASE_URL` keep using the disk store and do not need `pg`.
   - `pg` is loaded on demand. If it is missing in Postgres mode, OpenWA exits at startup with a message that points here.
   - Verified against local `pos_billing_db`: creds and keys round-trip with Buffers intact, app-state keys decode as protobuf, deletes and session clear work, and the gateway starts in Postgres mode and emits a QR code.
+
+---
+
+### CR-009: Pin `Microsoft.Bcl.Cryptography` to a patched version
+- **Date Proposed:** 2026-12-12
+- **Status:** **Approved & Implemented** (user asked on 2026-12-12 to test and fix everything until CI and the app work)
+- **Reason & Context:** `Microsoft.AspNetCore.Authentication.JwtBearer` 10.0.13 pulls in `Microsoft.Bcl.Cryptography` 10.0.2, which has a high-severity advisory (GHSA-jhxf-6qff-p2jg). NuGet reports it as NU1903, and the CI build's `-warnaserror` turned that into a failed build, so the backend tests never ran.
+- **Technical Scope & Impact:** One direct `PackageReference` to `Microsoft.Bcl.Cryptography` 10.0.16 in `Backend/PosBackend.csproj`. It is an existing transitive dependency, not a new library; no code changes.

@@ -41,6 +41,19 @@ jobs:
       - name: Build Backend with Strict Warnings
         run: dotnet build Backend/PosBackend.csproj -c Release -warnaserror
 
+      # The integration tests expect the schema and seed data, which the API creates on startup
+      - name: Apply Database Migrations
+        run: |
+          dotnet run --project Backend/PosBackend.csproj -c Release --no-build --no-launch-profile > api.log 2>&1 &
+          for i in $(seq 1 40); do curl -sf http://localhost:5000/api/health > /dev/null && break; sleep 3; done
+          curl -sf http://localhost:5000/api/health || (cat api.log; exit 1)
+          kill %1
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://localhost:5000
+          OpenWA__Enabled: "false"
+          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=pos_billing_db;Username=postgres;Password=root;
+
       - name: Run Backend Unit & Integration Tests
         run: dotnet test Backend.Tests/Backend.Tests.csproj --configuration Release --logger "console;verbosity=detailed"
         env:
