@@ -132,6 +132,30 @@ public class PostgreSqlIntegrationTests
         }
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-3)]
+    public async Task Checkout_Rejects_Zero_Or_Negative_Quantity(int quantity)
+    {
+        var products = await _db.GetProductsAsync(null, null, _activeStore.Id);
+        var product = products.First(p => p.StockQuantity > 0);
+
+        var cart = new CartDto
+        {
+            Customer = new CartCustomerDto { Name = "Quantity Tester", MobileNumber = "9999900003" },
+            PaymentMode = 0,
+            Items = new List<CartLineItem>
+            {
+                new() { Id = product.Id, ProductNumber = product.ProductNumber, Name = product.Name, Unit = product.Unit, Quantity = quantity }
+            }
+        };
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _db.CreateInvoiceAsync(cart, _activeStore, "test_cashier")
+        );
+        Assert.Contains("more than zero", ex.Message);
+    }
+
     [Fact]
     public async Task Checkout_Throws_409_InsufficientStockException_When_Stock_Is_Short()
     {

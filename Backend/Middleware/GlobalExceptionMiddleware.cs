@@ -53,6 +53,19 @@ public class GlobalExceptionMiddleware
                     _ => "A record with this unique identifier already exists."
                 }
             ),
+            // Bad input that only the database caught (text too long, number out of range, missing or unknown reference)
+            Npgsql.PostgresException pgEx when pgEx.SqlState is "22001" or "22003" or "22P02" or "23502" or "23503" or "23514" => (
+                (int)HttpStatusCode.BadRequest,
+                "Invalid Input",
+                pgEx.SqlState switch
+                {
+                    "22001" => "One of the text fields is too long.",
+                    "22003" => "One of the numbers is too large.",
+                    "23502" => "A required field is missing.",
+                    "23503" => "The request refers to a record that does not exist.",
+                    _ => "One of the values is not valid."
+                }
+            ),
             UnauthorizedAccessException => (
                 (int)HttpStatusCode.Forbidden,
                 "Forbidden",

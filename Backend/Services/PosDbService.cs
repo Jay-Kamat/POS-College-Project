@@ -1134,7 +1134,9 @@ public class PosDbService
             {
                 var pId = !string.IsNullOrWhiteSpace(item.Id) ? item.Id.Trim() : (!string.IsNullOrWhiteSpace(item.ProductId) ? item.ProductId.Trim() : "");
                 var pNum = !string.IsNullOrWhiteSpace(item.ProductNumber) ? item.ProductNumber.Trim() : (!string.IsNullOrWhiteSpace(item.Barcode) ? item.Barcode.Trim() : pId);
-                var qty = item.Quantity > 0 ? item.Quantity : 1m;
+                if (item.Quantity <= 0)
+                    throw new InvalidOperationException($"Quantity for '{item.Name ?? pNum}' must be more than zero.");
+                var qty = item.Quantity;
 
                 // 2. Lock product row in DB for concurrency safety (SELECT ... FOR UPDATE)
                 var prodRow = await conn.QueryFirstOrDefaultAsync(

@@ -208,8 +208,14 @@ public class WhatsAppController : BaseApiController
     [HttpPost("send")]
     public async Task<IActionResult> SendReceipt([FromBody] WhatsAppSendRequest req)
     {
-        var recipient = !string.IsNullOrWhiteSpace(req.To) ? req.To : (req.MobileNumber ?? "9876543210");
+        var recipient = (!string.IsNullOrWhiteSpace(req.To) ? req.To : req.MobileNumber)?.Trim() ?? "";
+        var digits = new string(recipient.Where(char.IsDigit).ToArray());
+        // An Indian mobile number, optionally with the 91 country code; never fall back to a made-up number
+        if (!(digits.Length == 10 || (digits.Length == 12 && digits.StartsWith("91"))))
+            return BadRequest(new { status = "error", message = "Enter a valid 10-digit mobile number." });
         var message = req.Message ?? "POS Tax Invoice Receipt dispatched.";
+        if (message.Length > 4000)
+            return BadRequest(new { status = "error", message = "Message is too long." });
 
         if (!IsWhatsAppEnabled())
         {
@@ -218,7 +224,7 @@ public class WhatsAppController : BaseApiController
                 status = "disabled",
                 message = "WhatsApp dispatch is disabled in configuration.",
                 recipient,
-                fallbackUrl = $"https://wa.me/91{recipient}?text={Uri.EscapeDataString(message)}"
+                fallbackUrl = $"https://wa.me/{(digits.Length == 10 ? "91" + digits : digits)}?text={Uri.EscapeDataString(message)}"
             });
         }
 
