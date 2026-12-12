@@ -74,6 +74,21 @@ export function numberToWordsINR(amount) {
 /**
  * Executes print via a hidden iframe to prevent modifying or distorting the active React DOM.
  */
+const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/**
+ * Returns a copy with every string HTML-escaped, so names and notes typed by staff or customers
+ * cannot inject markup or scripts into the print documents built below with template strings.
+ */
+export function escapeForPrint(value) {
+  if (typeof value === 'string') return value.replace(/[&<>"']/g, (ch) => HTML_ESCAPES[ch]);
+  if (Array.isArray(value)) return value.map(escapeForPrint);
+  if (value && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, escapeForPrint(v)]));
+  }
+  return value;
+}
+
 function printHtmlViaIframe(htmlContent, title = 'POS Print') {
   return new Promise((resolve) => {
     let iframe = document.getElementById('pos_print_iframe');
@@ -123,8 +138,10 @@ function printHtmlViaIframe(htmlContent, title = 'POS Print') {
 /**
  * 1. Thermal POS Receipt (80mm / 58mm standard)
  */
-export function printThermalReceipt(invoice, options = {}) {
-  if (!invoice) return;
+export function printThermalReceipt(rawInvoice, rawOptions = {}) {
+  if (!rawInvoice) return;
+  const invoice = escapeForPrint(rawInvoice);
+  const options = escapeForPrint(rawOptions);
 
   const paperWidth = options.paperWidth || '80mm';
   const widthPx = paperWidth === '58mm' ? '200px' : '290px';
@@ -406,8 +423,10 @@ export function printThermalReceipt(invoice, options = {}) {
 /**
  * 2. Formal A4 Tax Invoice (GST Compliant)
  */
-export function printA4Invoice(invoice, options = {}) {
-  if (!invoice) return;
+export function printA4Invoice(rawInvoice, rawOptions = {}) {
+  if (!rawInvoice) return;
+  const invoice = escapeForPrint(rawInvoice);
+  const options = escapeForPrint(rawOptions);
 
   const isCancelled = (invoice.recordStatus ?? invoice.RecordStatus) === 1;
   const items = Array.isArray(invoice.items) ? invoice.items : (Array.isArray(invoice.Items) ? invoice.Items : []);
@@ -778,8 +797,10 @@ export function printA4Invoice(invoice, options = {}) {
  * Supports multi-unit packet serialization (e.g. 7 milk packets -> 7 unique stickers),
  * rendered with vector SVG QR codes and Code 128 barcodes, printable in one PDF document.
  */
-export async function printBarcodeLabels(itemsOrUnits, options = {}) {
-  if (!itemsOrUnits || itemsOrUnits.length === 0) return;
+export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
+  if (!rawItemsOrUnits || rawItemsOrUnits.length === 0) return;
+  const itemsOrUnits = escapeForPrint(rawItemsOrUnits);
+  const options = escapeForPrint(rawOptions);
 
   const storeName = options.storeName || 'DailyMart';
   const layout = options.layout || 'thermal'; // 'thermal' (Individual stickers) | 'sheet' (A4 Multi-label Sheet)
@@ -1161,8 +1182,10 @@ export async function printTestLabel(options = {}) {
 /**
  * 4. Material Return Debit Note Printing
  */
-export function printDebitNote(note, options = {}) {
-  if (!note) return;
+export function printDebitNote(rawNote, rawOptions = {}) {
+  if (!rawNote) return;
+  const note = escapeForPrint(rawNote);
+  const options = escapeForPrint(rawOptions);
 
   const formattedDate = note.Date ? new Date(note.Date).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
   const amountWords = numberToWordsINR(note.TotalReturnAmount || 0);

@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { numberToWordsINR } from '../src/utils/printService.js';
+import { numberToWordsINR, escapeForPrint } from '../src/utils/printService.js';
 
 describe('Invoice Payload Normalization & Calculations', () => {
   test('numberToWordsINR converts rupee amounts correctly', () => {
@@ -102,5 +102,20 @@ describe('Invoice Payload Normalization & Calculations', () => {
 
     assert.equal(effectiveAmountReceived, 45);
     assert.ok(effectiveAmountReceived >= cart.grandTotal);
+  });
+});
+
+describe('Print document escaping', () => {
+  test('escapeForPrint neutralises markup in nested invoice text and keeps numbers', () => {
+    const escaped = escapeForPrint({
+      CustomerName: '<img src=x onerror=alert(1)>',
+      Items: [{ ProductName: 'Tom & Jerry "Combo"', Quantity: 2, Rate: 30.5 }],
+      RecordStatus: 1
+    });
+    assert.equal(escaped.CustomerName, '&lt;img src=x onerror=alert(1)&gt;');
+    assert.equal(escaped.Items[0].ProductName, 'Tom &amp; Jerry &quot;Combo&quot;');
+    assert.equal(escaped.Items[0].Quantity, 2);
+    assert.equal(escaped.Items[0].Rate, 30.5);
+    assert.equal(escaped.RecordStatus, 1);
   });
 });
