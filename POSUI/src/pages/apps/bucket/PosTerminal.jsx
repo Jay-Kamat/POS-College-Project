@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
 import {
   Box,
@@ -72,7 +72,6 @@ import customerService from '../../../_api/customerService';
 import invoiceService from '../../../_api/invoiceService';
 import whatsappService from '../../../_api/whatsappService';
 import bucketService from '../../../_api/bucketService';
-import BarcodeScannerDialog from './BarcodeScannerDialog';
 import WeightModal from './WeightModal';
 import InvoiceSuccessDialog from '../invoice/InvoiceSuccessDialog';
 import labelService from '../../../_api/labelService';
@@ -85,6 +84,9 @@ import {
   formatQtyWithUnit,
   formatRatePerUnit
 } from '../../../utils/uomHelper';
+
+// The camera scanner library is large, so it loads only when the scanner is opened
+const BarcodeScannerDialog = lazy(() => import('./BarcodeScannerDialog'));
 
 export default function PosTerminal() {
   const dispatch = useDispatch();
@@ -1942,11 +1944,15 @@ export default function PosTerminal() {
       </Grid>
 
       {/* Camera Barcode / QR Scanner Dialog */}
-      <BarcodeScannerDialog
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        onScanSuccess={handleCameraScan}
-      />
+      {scannerOpen && (
+        <Suspense fallback={null}>
+          <BarcodeScannerDialog
+            open={scannerOpen}
+            onClose={() => setScannerOpen(false)}
+            onScanSuccess={handleCameraScan}
+          />
+        </Suspense>
+      )}
 
       {/* Invoice Success & WhatsApp Share Dialog */}
       {showSuccessDialog && createdInvoice && (
