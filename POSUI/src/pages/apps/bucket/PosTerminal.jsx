@@ -28,7 +28,8 @@ import {
   Select,
   FormControl,
   InputLabel,
-  CircularProgress
+  CircularProgress,
+  useMediaQuery
 } from '@mui/material';
 import {
   QrCodeScanner as ScannerIcon,
@@ -84,6 +85,9 @@ import {
   formatQtyWithUnit,
   formatRatePerUnit
 } from '../../../utils/uomHelper';
+
+// The shop's own UPI ID for the payment QR. Without it the QR is hidden, so no customer pays a placeholder ID.
+const STORE_UPI_ID = (import.meta.env.VITE_STORE_UPI_ID || '').trim();
 
 // The camera scanner library is large, so it loads only when the scanner is opened
 const BarcodeScannerDialog = lazy(() => import('./BarcodeScannerDialog'));
@@ -193,6 +197,8 @@ export default function PosTerminal() {
   });
 
   const barcodeInputRef = useRef(null);
+  const cartPaneRef = useRef(null);
+  const isSmallScreen = useMediaQuery(theme => theme.breakpoints.down('md'));
   const customerInputRef = useRef(null);
   const scannerBufferRef = useRef('');
   const lastKeyTimeRef = useRef(0);
@@ -1229,7 +1235,7 @@ export default function PosTerminal() {
         {/* ========================================================= */}
         {/* RIGHT PANE (40%): CART, GST BREAKDOWN, PAYMENTS & CHECKOUT */}
         {/* ========================================================= */}
-        <Grid item xs={12} md={5} lg={4.5} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+        <Grid item xs={12} md={5} lg={4.5} ref={cartPaneRef} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           <Paper sx={{ p: 2, flex: '1 1 auto', display: 'flex', flexDirection: 'column', borderRadius: 2, height: '100%', overflow: 'hidden' }}>
             {/* Cart Header: Active Cart, Held Buckets & Clear Action */}
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, flexShrink: 0 }}>
@@ -1865,15 +1871,23 @@ export default function PosTerminal() {
                 {cart.paymentMode === 1 && (
                   <Box sx={{ mt: 1, p: 1.5, bgcolor: '#EEF2FF', borderRadius: 1.5, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
                     <Typography variant="caption" sx={{ fontWeight: 700, color: '#3B5BDB' }}>Scan to Pay ₹{cart.grandTotal.toFixed(2)}</Typography>
-                    <Box sx={{ p: 1, bgcolor: '#FFFFFF', borderRadius: 1, border: '2px solid #3B5BDB', display: 'inline-flex' }}>
-                      <QRCodeSVG
-                        value={`upi://pay?pa=store@upi&pn=DailyMart&am=${cart.grandTotal.toFixed(2)}&cu=INR&tn=POS+Invoice`}
-                        size={110}
-                        level="M"
-                        includeMargin={false}
-                      />
-                    </Box>
-                    <Typography variant="caption" sx={{ color: '#6B7280', textAlign: 'center', fontSize: 10.5 }}>Scan with any UPI app</Typography>
+                    {STORE_UPI_ID ? (
+                      <>
+                        <Box sx={{ p: 1, bgcolor: '#FFFFFF', borderRadius: 1, border: '2px solid #3B5BDB', display: 'inline-flex' }}>
+                          <QRCodeSVG
+                            value={`upi://pay?pa=${encodeURIComponent(STORE_UPI_ID)}&pn=${encodeURIComponent(activeStore?.name || 'DailyMart')}&am=${cart.grandTotal.toFixed(2)}&cu=INR&tn=POS+Invoice`}
+                            size={110}
+                            level="M"
+                            includeMargin={false}
+                          />
+                        </Box>
+                        <Typography variant="caption" sx={{ color: '#6B7280', textAlign: 'center', fontSize: 10.5 }}>Scan with any UPI app</Typography>
+                      </>
+                    ) : (
+                      <Typography variant="caption" sx={{ color: '#6B7280', textAlign: 'center', fontSize: 11 }}>
+                        No shop UPI ID is set up, so no payment QR is shown. Collect UPI on the shop's own QR.
+                      </Typography>
+                    )}
                     <Button
                       size="small"
                       variant={cart.isPaymentReceived ? 'contained' : 'outlined'}
@@ -1942,6 +1956,21 @@ export default function PosTerminal() {
           </Paper>
         </Grid>
       </Grid>
+
+      {/* On phones the cart sits below the products, so keep its total in reach */}
+      {isSmallScreen && cart.items.length > 0 && (
+        <Paper
+          elevation={8}
+          sx={{ position: 'sticky', bottom: 0, mt: 1.5, p: 1.25, display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderRadius: 2, zIndex: 2 }}
+        >
+          <Typography sx={{ fontWeight: 700 }}>
+            {cart.items.length} {cart.items.length === 1 ? 'item' : 'items'} · ₹{cart.grandTotal.toFixed(2)}
+          </Typography>
+          <Button variant="contained" size="small" onClick={() => cartPaneRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>
+            View cart
+          </Button>
+        </Paper>
+      )}
 
       {/* Camera Barcode / QR Scanner Dialog */}
       {scannerOpen && (

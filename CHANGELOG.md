@@ -13,6 +13,8 @@ All notable changes to the POS & Billing System are documented in this file in a
 - **Printed receipts, invoices, labels and debit notes ran HTML from stored text** (a product or customer name could inject script into the print frame). All printed text is now escaped.
 - **The app was hard to use on phones.** The side menu now slides over the page on small screens and closes after a tap, page padding shrinks, and the product and settings tables scroll sideways instead of being cut off.
 - **A blank white page after each deploy.** Anyone who had the app open when a new version went live got an empty page on the next screen they opened, because that screen's file from the old version no longer exists. The app now reloads itself once to pick up the new version, and any screen that still fails shows a Reload button instead of a blank page.
+- **The POS UPI payment QR paid a placeholder ID (`store@upi`).** A customer scanning it would not pay the shop. The QR now uses the shop's own UPI ID from `VITE_STORE_UPI_ID`, and is hidden with a short note until that is set.
+- **On phones the cart was below every product.** A bar at the bottom of the POS now shows the item count and total, with a View cart button.
 - **The live sign-in page prefilled demo logins that don't exist in production.** Demo accounts now show only in local development, or when `VITE_SHOW_DEMO_LOGINS=true`.
 
 ### Performance
