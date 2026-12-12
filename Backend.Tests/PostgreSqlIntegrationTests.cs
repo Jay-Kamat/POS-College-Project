@@ -502,6 +502,139 @@ public class PostgreSqlIntegrationTests
         }
     }
 
+    [Fact]
+    public async Task Release_Cannot_Raise_Stock_Beyond_What_A_Cart_Holds()
+    {
+        var product = await CreateHoldTestProductAsync("Release Cap Test Item", 5m);
+        try
+        {
+            // Nothing held: a release must not add stock
+            var (_, stockAfterBogus, _) = await _db.ReleaseBucketItemAsync(product.Id, 50m, storeId: _activeStore.Id);
+            Assert.Equal(5m, stockAfterBogus);
+
+            // Hold 2, then try to release 10: only the 2 held go back
+            var (ok, held, _) = await _db.ReserveBucketItemAsync(product.Id, 2m, storeId: _activeStore.Id);
+            Assert.True(ok);
+            Assert.Equal(3m, held);
+            var (_, stockAfterRelease, _) = await _db.ReleaseBucketItemAsync(product.Id, 10m, storeId: _activeStore.Id);
+            Assert.Equal(5m, stockAfterRelease);
+
+            // Release-all with nothing held left changes nothing
+            await _db.ReleaseBucketItemsAsync(new List<CartLineItem> { new CartLineItem { Id = product.Id, Quantity = 20m } }, _activeStore.Id);
+            Assert.Equal(5m, (await _db.GetProductByIdAsync(product.Id))?.StockQuantity);
+        }
+        finally
+        {
+            await CleanupHoldTestProductAsync(product.Id, null);
+        }
+    }
+
+    [Fact]
+    public async Task PreDeducted_Flag_Without_A_Hold_Still_Checks_And_Deducts_Stock()
+    {
+        var product = await CreateHoldTestProductAsync("Flag Bypass Test Item", 5m);
+        string? invId = null;
+        try
+        {
+            CartDto MakeCart(decimal qty) => new CartDto
+            {
+                BucketId = "bkt_test_flag",
+                BucketNumber = "BKT-FLAG",
+                PaymentMode = 0,
+                IsPaymentReceived = true,
+                IsStockPreDeducted = true,
+                Customer = new CartCustomerDto { Name = "Walk-in Customer", State = "Maharashtra" },
+                Items = new List<CartLineItem>
+                {
+                    new CartLineItem { Id = product.Id, ProductId = product.Id, ProductNumber = product.ProductNumber, Name = product.Name, Rate = 50m, Quantity = qty, TaxPercent = 5m }
+                }
+            };
+
+            // Claiming pre-deduction must not allow selling more than the shelf has
+            await Assert.ThrowsAsync<InsufficientStockException>(() => _db.CreateInvoiceAsync(MakeCart(6m), _activeStore, "cashier"));
+            Assert.Equal(5m, (await _db.GetProductByIdAsync(product.Id))?.StockQuantity);
+
+            // And a sale with nothing held takes stock off the shelf
+            var inv = await _db.CreateInvoiceAsync(MakeCart(2m), _activeStore, "cashier");
+            invId = inv.Id;
+            Assert.Equal(3m, (await _db.GetProductByIdAsync(product.Id))?.StockQuantity);
+        }
+        finally
+        {
+            await CleanupHoldTestProductAsync(product.Id, invId);
+        }
+    }
+
+    [Fact]
+    public async Task Checkout_Uses_Held_Stock_First_Then_The_Shelf()
+    {
+        var product = await CreateHoldTestProductAsync("Partial Hold Test Item", 5m);
+        string? invId = null;
+        try
+        {
+            // Hold 1, then sell 3: 1 comes from the hold and 2 from the shelf
+            var (ok, _, _) = await _db.ReserveBucketItemAsync(product.Id, 1m, storeId: _activeStore.Id);
+            Assert.True(ok);
+            var cart = new CartDto
+            {
+                BucketId = "bkt_test_partial",
+                BucketNumber = "BKT-PART",
+                PaymentMode = 0,
+                IsPaymentReceived = true,
+                IsStockPreDeducted = true,
+                Customer = new CartCustomerDto { Name = "Walk-in Customer", State = "Maharashtra" },
+                Items = new List<CartLineItem>
+                {
+                    new CartLineItem { Id = product.Id, ProductId = product.Id, ProductNumber = product.ProductNumber, Name = product.Name, Rate = 50m, Quantity = 3m, TaxPercent = 5m }
+                }
+            };
+            var inv = await _db.CreateInvoiceAsync(cart, _activeStore, "cashier");
+            invId = inv.Id;
+            Assert.Equal(2m, (await _db.GetProductByIdAsync(product.Id))?.StockQuantity);
+
+            // The hold was used up by the sale, so a later release adds nothing
+            var (_, afterRelease, _) = await _db.ReleaseBucketItemAsync(product.Id, 1m, storeId: _activeStore.Id);
+            Assert.Equal(2m, afterRelease);
+        }
+        finally
+        {
+            await CleanupHoldTestProductAsync(product.Id, invId);
+        }
+    }
+
+    private async Task<Product> CreateHoldTestProductAsync(string name, decimal stock)
+    {
+        var product = new Product
+        {
+            Id = $"test_prod_{Guid.NewGuid():N}",
+            ProductNumber = $"TH-{Guid.NewGuid():N}"[..12],
+            Name = name,
+            Cost = 50m,
+            TaxPercent = 5m,
+            StockQuantity = stock,
+            Unit = "PCS",
+            StoreId = _activeStore.Id
+        };
+        var created = await _db.CreateProductAsync(product);
+        product.Id = created.Id;
+        return product;
+    }
+
+    private async Task CleanupHoldTestProductAsync(string productId, string? invoiceId)
+    {
+        using var conn = _db.CreateConn();
+        if (invoiceId != null)
+        {
+            await conn.ExecuteAsync("DELETE FROM whatsapp_outbox WHERE invoice_id = @InvId; DELETE FROM invoices WHERE id = @InvId;", new { InvId = invoiceId });
+        }
+        await conn.ExecuteAsync(@"
+            DELETE FROM stock_holds WHERE product_id = @ProdId;
+            DELETE FROM stock_movements WHERE product_id = @ProdId;
+            DELETE FROM stock_batches WHERE product_id = @ProdId;
+            DELETE FROM products WHERE id = @ProdId;",
+            new { ProdId = productId });
+    }
+
     private class CheckoutResult
     {
         public bool Success { get; set; }

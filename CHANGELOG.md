@@ -4,6 +4,16 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.2.5] - 2026-12-12 (Stock Holds Checked on the Server)
+
+### Security
+- **Staff could raise stock without a sale, or sell past the stock check.** A cart's stock hold lived only in the browser, so the server trusted any "release" call (adding stock back that was never taken) and skipped the stock check for any checkout that said its stock was already taken off (`isStockPreDeducted`). The server now keeps its own record of held stock in a new `stock_holds` table (migration 008, additive only, filled from the carts on hold at upgrade time). Releases, release-all and discarding a held cart give back at most what is held; checkout uses held stock first and checks and deducts the rest from the shelf, ignoring the client's flag.
+
+### Tests
+- Three new integration tests (release can't add unheld stock, the pre-deducted flag can't skip the stock check, checkout uses held stock first). `dotnet test` 66/66; black-box sweep of 306 calls still clean.
+
+---
+
 ## [2.2.4] - 2026-12-12 (Full Test Pass: Safer Input, Printing and Phones)
 
 ### Fixed

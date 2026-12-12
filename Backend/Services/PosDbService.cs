@@ -641,6 +641,81 @@ public class PosDbService
         return new { id, bucketNumber = bucketNum, customerName = custName, itemsCount, total, timestamp = time, storeId = targetStoreId };
     }
 
+    // -------------------------------------------------------------
+    // Stock holds: server-side record of stock taken off the shelf by open carts
+    // -------------------------------------------------------------
+    private static Task AddHeldStockAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string storeId, string productId, decimal qty)
+    {
+        return conn.ExecuteAsync(
+            @"INSERT INTO stock_holds (store_id, product_id, held_qty, updated_at)
+              VALUES (@StoreId, @ProdId, @Qty, NOW())
+              ON CONFLICT (store_id, product_id)
+              DO UPDATE SET held_qty = stock_holds.held_qty + EXCLUDED.held_qty, updated_at = NOW()",
+            new { StoreId = storeId, ProdId = productId, Qty = qty },
+            transaction: tx
+        );
+    }
+
+    // Takes up to `wanted` from the product's held stock and returns how much was actually held.
+    private static async Task<decimal> TakeHeldStockAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string storeId, string productId, decimal wanted)
+    {
+        if (wanted <= 0m) return 0m;
+        var held = await conn.QueryFirstOrDefaultAsync<decimal?>(
+            "SELECT held_qty FROM stock_holds WHERE store_id = @StoreId AND product_id = @ProdId FOR UPDATE",
+            new { StoreId = storeId, ProdId = productId },
+            transaction: tx
+        ) ?? 0m;
+
+        var take = Math.Min(held, wanted);
+        if (take > 0m)
+        {
+            await conn.ExecuteAsync(
+                "UPDATE stock_holds SET held_qty = held_qty - @Take, updated_at = NOW() WHERE store_id = @StoreId AND product_id = @ProdId",
+                new { Take = take, StoreId = storeId, ProdId = productId },
+                transaction: tx
+            );
+        }
+        return take;
+    }
+
+    // Returns one cart line's held stock to the shelf, never more than the server recorded as held.
+    private static async Task<decimal> ReleaseHeldLineAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string pId, string pNum, decimal qty, string storeId, string? labelUnitId, string? labelCode)
+    {
+        var prodId = await conn.QueryFirstOrDefaultAsync<string?>(
+            @"SELECT id FROM products
+              WHERE (id = @Id OR product_number = @Id OR id = @PNum OR product_number = @PNum)
+                AND (store_id = @StoreId OR store_id IS NULL)
+                AND record_status = 0
+              ORDER BY (store_id IS NULL), id
+              LIMIT 1
+              FOR UPDATE",
+            new { Id = pId, PNum = pNum, StoreId = storeId },
+            transaction: tx
+        );
+        if (prodId == null) return 0m;
+
+        var released = await TakeHeldStockAsync(conn, tx, storeId, prodId, qty);
+        if (released <= 0m) return 0m;
+
+        await conn.ExecuteAsync(
+            "UPDATE products SET stock_quantity = stock_quantity + @Qty, updated_at = NOW() WHERE id = @Id",
+            new { Qty = released, Id = prodId },
+            transaction: tx
+        );
+
+        if (!string.IsNullOrWhiteSpace(labelUnitId) || !string.IsNullOrWhiteSpace(labelCode))
+        {
+            await conn.ExecuteAsync(
+                @"UPDATE label_units 
+                  SET status = 'InStock' 
+                  WHERE (id = @LblId OR code = @LblCode) AND status = 'Reserved'",
+                new { LblId = labelUnitId ?? "", LblCode = labelCode ?? "" },
+                transaction: tx
+            );
+        }
+        return released;
+    }
+
     public async Task<(bool success, decimal newStock, string message)> ReserveBucketItemAsync(string productId, decimal quantity, string? labelUnitId = null, string? labelCode = null, string? storeId = null)
     {
         var targetStoreId = !string.IsNullOrWhiteSpace(storeId) ? storeId.Trim() : "store_mum_01";
@@ -698,6 +773,9 @@ public class PosDbService
                 new { NewStock = updatedStock, Id = (string)prod.id },
                 transaction: tx
             );
+
+            // Record the hold so the server can check later releases and checkouts against it
+            await AddHeldStockAsync(conn, tx, targetStoreId, (string)prod.id, quantity);
 
             if (!string.IsNullOrWhiteSpace(labelUnitId) || !string.IsNullOrWhiteSpace(labelCode))
             {
@@ -763,7 +841,15 @@ public class PosDbService
             }
 
             decimal currentStock = Convert.ToDecimal(prod.stock_quantity ?? 0m);
-            decimal updatedStock = currentStock + quantity;
+
+            // Only stock that a cart actually holds can go back to the shelf
+            decimal released = await TakeHeldStockAsync(conn, tx, targetStoreId, (string)prod.id, quantity);
+            if (released <= 0m)
+            {
+                await tx.RollbackAsync();
+                return (true, currentStock, "No stock is held for this product, so inventory is unchanged");
+            }
+            decimal updatedStock = currentStock + released;
 
             await conn.ExecuteAsync(
                 @"UPDATE products 
@@ -785,7 +871,9 @@ public class PosDbService
             }
 
             await tx.CommitAsync();
-            return (true, updatedStock, "Stock reverted to inventory successfully");
+            return (true, updatedStock, released < quantity
+                ? $"Only {released} was held, so only {released} went back to inventory"
+                : "Stock reverted to inventory successfully");
         }
         catch
         {
@@ -812,26 +900,7 @@ public class PosDbService
 
                 if (string.IsNullOrWhiteSpace(pId) && string.IsNullOrWhiteSpace(pNum)) continue;
 
-                await conn.ExecuteAsync(
-                    @"UPDATE products 
-                      SET stock_quantity = stock_quantity + @Qty, updated_at = NOW() 
-                      WHERE (id = @Id OR product_number = @Id OR id = @PNum OR product_number = @PNum) 
-                        AND (store_id = @StoreId OR store_id IS NULL) 
-                        AND record_status = 0",
-                    new { Qty = qty, Id = pId, PNum = pNum, StoreId = targetStoreId },
-                    transaction: tx
-                );
-
-                if (!string.IsNullOrWhiteSpace(item.LabelUnitId) || !string.IsNullOrWhiteSpace(item.LabelCode))
-                {
-                    await conn.ExecuteAsync(
-                        @"UPDATE label_units 
-                          SET status = 'InStock' 
-                          WHERE (id = @LblId OR code = @LblCode) AND status = 'Reserved'",
-                        new { LblId = item.LabelUnitId ?? "", LblCode = item.LabelCode ?? "" },
-                        transaction: tx
-                    );
-                }
+                await ReleaseHeldLineAsync(conn, tx, pId, pNum, qty, targetStoreId, item.LabelUnitId, item.LabelCode);
             }
 
             await tx.CommitAsync();
@@ -873,7 +942,10 @@ public class PosDbService
                 try
                 {
                     using var doc = JsonDocument.Parse(cartDataJson);
-                    if (doc.RootElement.TryGetProperty("items", out var itemsElem) && itemsElem.ValueKind == JsonValueKind.Array)
+                    var itemsElem = doc.RootElement.ValueKind == JsonValueKind.Array
+                        ? doc.RootElement
+                        : (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("items", out var ie) ? ie : default);
+                    if (itemsElem.ValueKind == JsonValueKind.Array)
                     {
                         foreach (var it in itemsElem.EnumerateArray())
                         {
@@ -883,28 +955,9 @@ public class PosDbService
                             var lblId = it.TryGetProperty("labelUnitId", out var lip) ? lip.GetString() : null;
                             var lblCode = it.TryGetProperty("labelCode", out var lcp) ? lcp.GetString() : null;
 
-                            if (!string.IsNullOrWhiteSpace(pId) || !string.IsNullOrWhiteSpace(pNum))
+                            if ((!string.IsNullOrWhiteSpace(pId) || !string.IsNullOrWhiteSpace(pNum)) && qty > 0)
                             {
-                                await conn.ExecuteAsync(
-                                    @"UPDATE products 
-                                      SET stock_quantity = stock_quantity + @Qty, updated_at = NOW() 
-                                      WHERE (id = @Id OR product_number = @Id OR id = @PNum OR product_number = @PNum) 
-                                        AND (store_id = @StoreId OR store_id IS NULL) 
-                                        AND record_status = 0",
-                                    new { Qty = qty, Id = pId ?? "", PNum = pNum ?? "", StoreId = bStoreId },
-                                    transaction: tx
-                                );
-
-                                if (!string.IsNullOrWhiteSpace(lblId) || !string.IsNullOrWhiteSpace(lblCode))
-                                {
-                                    await conn.ExecuteAsync(
-                                        @"UPDATE label_units 
-                                          SET status = 'InStock' 
-                                          WHERE (id = @LblId OR code = @LblCode) AND status = 'Reserved'",
-                                        new { LblId = lblId ?? "", LblCode = lblCode ?? "" },
-                                        transaction: tx
-                                    );
-                                }
+                                await ReleaseHeldLineAsync(conn, tx, pId ?? "", pNum ?? "", qty, bStoreId, lblId, lblCode);
                             }
                         }
                     }
@@ -1161,11 +1214,16 @@ public class PosDbService
                 string actualUnit = (string)(prodRow.unit ?? "PCS");
                 decimal availableStock = (decimal)(prodRow.stock_quantity ?? 0m);
 
-                // 3. Strict Stock Verification (skip if stock was already pre-deducted when added to bucket)
-                if (!cart.IsStockPreDeducted && availableStock < qty)
+                // 3. Strict Stock Verification. Stock a cart already holds (recorded by the server when it
+                //    was reserved) is used first; the rest must come from the shelf. The client's
+                //    IsStockPreDeducted flag is ignored so it can't be used to skip this check.
+                decimal heldTake = await TakeHeldStockAsync(conn, tx, targetStoreId, actualProdId, qty);
+                decimal fromShelf = qty - heldTake;
+                if (availableStock < fromShelf)
                 {
-                    throw new InsufficientStockException(actualProdName, availableStock, qty);
+                    throw new InsufficientStockException(actualProdName, availableStock + heldTake, qty);
                 }
+                decimal shelfLeft = fromShelf;
 
                 // 4. Server-side Recalculation (Never trust client rates or totals)
                 var lineSubtotal = Math.Round(actualCost * qty, 2);
@@ -1214,8 +1272,9 @@ public class PosDbService
                         transaction: tx
                     );
 
-                    if (!cart.IsStockPreDeducted)
-                        runningStockAfter = Math.Max(0m, runningStockAfter - take);
+                    var shelfPart = Math.Min(take, shelfLeft);
+                    shelfLeft -= shelfPart;
+                    runningStockAfter = Math.Max(0m, runningStockAfter - shelfPart);
 
                     string mvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
                     await conn.ExecuteAsync(
@@ -1230,8 +1289,9 @@ public class PosDbService
 
                 if (qtyNeeded > 0)
                 {
-                    if (!cart.IsStockPreDeducted)
-                        runningStockAfter = Math.Max(0m, runningStockAfter - qtyNeeded);
+                    var shelfPart = Math.Min(qtyNeeded, shelfLeft);
+                    shelfLeft -= shelfPart;
+                    runningStockAfter = Math.Max(0m, runningStockAfter - shelfPart);
 
                     string mvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
                     await conn.ExecuteAsync(
@@ -1242,14 +1302,14 @@ public class PosDbService
                     );
                 }
 
-                // 6. Deduct product overall stock_quantity (only if not pre-deducted during bucket staging)
-                if (!cart.IsStockPreDeducted)
+                // 6. Deduct from the shelf only the part a cart didn't already hold
+                if (fromShelf > 0m)
                 {
                     await conn.ExecuteAsync(
                         @"UPDATE products 
                           SET stock_quantity = GREATEST(0, stock_quantity - @Qty), updated_at = NOW() 
                           WHERE id = @ProdId AND (store_id = @StoreId OR store_id IS NULL)",
-                        new { Qty = qty, ProdId = actualProdId, StoreId = targetStoreId },
+                        new { Qty = fromShelf, ProdId = actualProdId, StoreId = targetStoreId },
                         transaction: tx
                     );
                 }
@@ -1273,7 +1333,7 @@ public class PosDbService
                         string lStatus = (string)labelRow.status;
                         string lCode = (string)labelRow.code;
                         if (!lStatus.Equals("InStock", StringComparison.OrdinalIgnoreCase) &&
-                            !(cart.IsStockPreDeducted && lStatus.Equals("Reserved", StringComparison.OrdinalIgnoreCase)))
+                            !(heldTake > 0m && lStatus.Equals("Reserved", StringComparison.OrdinalIgnoreCase)))
                         {
                             throw new InvalidOperationException($"Scanned label unit '{lCode}' cannot be sold (current status: '{lStatus}').");
                         }

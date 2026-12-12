@@ -190,6 +190,15 @@ CREATE TABLE IF NOT EXISTS staged_buckets (
 
 CREATE INDEX IF NOT EXISTS idx_staged_buckets_store ON staged_buckets(store_id);
 
+-- Stock taken off the shelf by open carts and held buckets (see migration 008)
+CREATE TABLE IF NOT EXISTS stock_holds (
+  store_id VARCHAR(64) NOT NULL,
+  product_id VARCHAR(64) NOT NULL,
+  held_qty NUMERIC(14, 3) NOT NULL DEFAULT 0 CHECK (held_qty >= 0),
+  updated_at TIMESTAMPTZ DEFAULT NOW(),
+  PRIMARY KEY (store_id, product_id)
+);
+
 CREATE TABLE IF NOT EXISTS invoices (
   id VARCHAR(64) PRIMARY KEY,
   document_number VARCHAR(64) UNIQUE NOT NULL,
