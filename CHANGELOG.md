@@ -4,6 +4,17 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.2.3] - 2026-12-12 (WhatsApp Gateway Stays Up)
+
+### Fixed
+- **OpenWA exited with status 1 when the database connection dropped.** The `pg` pool had no `error` listener, so an idle connection closed by Supabase (pooler restart, network blip, or the free project being paused) crashed the process. A failed WhatsApp credentials write was also an unhandled rejection. Both are now logged and the pool reconnects.
+- On startup OpenWA retries the database for about two minutes before giving up, instead of exiting on the first failure.
+
+### Operations
+- Supabase pauses free projects after 7 days without activity, which takes down both the API and OpenWA. Restore the project from the Supabase dashboard, then redeploy any service whose deploy failed while it was paused.
+
+---
+
 ## [2.2.2] - 2026-11-30 (Inward History & Faster Scanning)
 
 ### Fixed
