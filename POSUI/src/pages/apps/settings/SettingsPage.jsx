@@ -55,7 +55,8 @@ import {
   Send as SendIcon,
   OpenInNew as OpenInNewIcon,
   Lock as LockIcon,
-  Star as StarIcon
+  Star as StarIcon,
+  DeleteOutline as DeleteIcon
 } from '@mui/icons-material';
 import settingService from '../../../_api/settingService';
 import whatsappService from '../../../_api/whatsappService';
@@ -95,6 +96,8 @@ export default function SettingsPage() {
   const [stores, setStores] = useState([]);
   const [selectedStoreId, setSelectedStoreId] = useState(activeStore?.id || 'store_mum_01');
   const [createStoreOpen, setCreateStoreOpen] = useState(false);
+  const [deleteStoreOpen, setDeleteStoreOpen] = useState(false);
+  const [deletingStore, setDeletingStore] = useState(false);
   const [newStore, setNewStore] = useState({
     Name: '',
     LongName: '',
@@ -345,6 +348,24 @@ export default function SettingsPage() {
     setToast({ open: true, message: `"${profile.Name}" is now the active POS Terminal outlet!`, severity: 'success' });
   };
 
+  const handleDeleteStore = async () => {
+    const target = stores.find((s) => (s.Id || s.id) === selectedStoreId);
+    const targetName = target?.Name || target?.name || selectedStoreId;
+    setDeletingStore(true);
+    try {
+      await settingService.deleteStore(selectedStoreId);
+      const updatedList = await settingService.getStores();
+      setStores(updatedList || []);
+      setDeleteStoreOpen(false);
+      await handleSelectStore(activeStore?.id || activeStore?.Id || (updatedList?.[0]?.Id ?? ''));
+      setToast({ open: true, message: `Store branch "${targetName}" deleted. Its past sales and stock records are kept.`, severity: 'success' });
+    } catch (err) {
+      setToast({ open: true, message: err.message || 'Failed to delete store branch.', severity: 'error' });
+    } finally {
+      setDeletingStore(false);
+    }
+  };
+
   const handleCreateStore = async () => {
     if (!newStore.Name.trim()) {
       setToast({ open: true, message: 'Display Store Name is required.', severity: 'warning' });
@@ -556,6 +577,18 @@ export default function SettingsPage() {
                     sx={{ bgcolor: '#3B5BDB', fontWeight: 700, textTransform: 'none', '&:hover': { bgcolor: '#2B44B8' } }}
                   >
                     New store branch
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    size="small"
+                    color="error"
+                    startIcon={<DeleteIcon />}
+                    onClick={() => setDeleteStoreOpen(true)}
+                    // The outlet this terminal bills from can't be deleted from here
+                    disabled={selectedStoreId === (activeStore?.id || activeStore?.Id) || stores.length <= 1}
+                    sx={{ fontWeight: 700, textTransform: 'none' }}
+                  >
+                    Delete branch
                   </Button>
                 </Box>
               </Paper>
@@ -1445,6 +1478,42 @@ export default function SettingsPage() {
             }}
           >
             Register Slab
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Delete Store Branch Confirmation (Admin Only) */}
+      <Dialog
+        open={deleteStoreOpen}
+        onClose={() => !deletingStore && setDeleteStoreOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: 3, p: 1 } }}
+      >
+        <DialogTitle sx={{ fontWeight: 600, color: '#111827', display: 'flex', alignItems: 'center', gap: 1 }}>
+          <DeleteIcon sx={{ color: '#DC2626' }} />
+          <span>Delete store branch?</span>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Typography variant="body2" sx={{ color: '#334155', mb: 1.5 }}>
+            <strong>{stores.find((s) => (s.Id || s.id) === selectedStoreId)?.Name || selectedStoreId}</strong> will be removed from the store list and can no longer be selected.
+          </Typography>
+          <Typography variant="body2" sx={{ color: '#64748B' }}>
+            Its past invoices, stock and documents are kept for your records. A branch that still has users, held bills or open carts can't be deleted.
+          </Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button onClick={() => setDeleteStoreOpen(false)} disabled={deletingStore} sx={{ textTransform: 'none', fontWeight: 600 }}>
+            Cancel
+          </Button>
+          <Button
+            variant="contained"
+            color="error"
+            onClick={handleDeleteStore}
+            disabled={deletingStore}
+            sx={{ textTransform: 'none', fontWeight: 700 }}
+          >
+            {deletingStore ? 'Deleting…' : 'Delete branch'}
           </Button>
         </DialogActions>
       </Dialog>

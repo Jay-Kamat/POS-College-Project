@@ -62,4 +62,16 @@ public class StoresController : BaseApiController
         var updated = await _db.UpdateStoreProfileAsync(store);
         return Ok(updated);
     }
+
+    [Authorize(Roles = "Admin,admin")]
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> DeleteStore(string id)
+    {
+        var (found, error) = await _db.DeleteStoreAsync(id);
+        if (!found)
+            return NotFound(new { status = "error", message = "Store not found" });
+        if (error != null)
+            return Conflict(new { status = "error", message = error });
+        return Ok(new { status = "success", message = "Store branch deleted" });
+    }
 }

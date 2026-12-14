@@ -31,6 +31,11 @@ export const settingService = {
     return created;
   },
 
+  // Soft-deletes a store branch (admin only). The server refuses while users, held bills or carts use it.
+  deleteStore: async (storeId) => {
+    return await apiClient.delete(`/api/stores/${encodeURIComponent(storeId)}`);
+  },
+
   getTaxRates: async () => {
     const data = await apiClient.get('/api/tax-rates');
     return Array.isArray(data) ? data : [];

@@ -291,6 +291,44 @@ public class StockIntegrityTests
         finally { await CleanupAsync(p.Id); }
     }
 
+    [Fact]
+    public async Task DeleteStore_SoftDeletes_AndRefusesWhileInUse()
+    {
+        var storeId = $"store_qa_{Guid.NewGuid():N}"[..24];
+        var userId = $"usr_qa_{Guid.NewGuid():N}"[..20];
+        using var conn = _db.CreateConn();
+        await conn.ExecuteAsync(
+            @"INSERT INTO stores (id, name, address, mobile_number, email, state, record_status)
+              VALUES (@Id, 'QA Branch', 'QA Street', '9000000000', 'qa-branch@qa.test', 'Maharashtra', 0)", new { Id = storeId });
+        try
+        {
+            // A user still assigned to the branch blocks the delete
+            await conn.ExecuteAsync(
+                @"INSERT INTO users (id, name, email, password_hash, role, store_id, record_status)
+                  VALUES (@Id, 'QA User', @Email, 'x', 'Cashier', @StoreId, 0)",
+                new { Id = userId, Email = $"{userId}@qa.test", StoreId = storeId });
+            var (found, error) = await _db.DeleteStoreAsync(storeId);
+            Assert.True(found);
+            Assert.Contains("user", error);
+
+            await conn.ExecuteAsync("UPDATE users SET record_status = 1 WHERE id = @Id", new { Id = userId });
+            (found, error) = await _db.DeleteStoreAsync(storeId);
+            Assert.True(found);
+            Assert.Null(error);
+            Assert.Equal(1, await conn.ExecuteScalarAsync<int>("SELECT record_status FROM stores WHERE id = @Id", new { Id = storeId }));
+            Assert.DoesNotContain(await _db.GetStoresAsync(), s => s.Id == storeId);
+
+            // Already deleted: not found
+            (found, _) = await _db.DeleteStoreAsync(storeId);
+            Assert.False(found);
+        }
+        finally
+        {
+            await conn.ExecuteAsync("DELETE FROM users WHERE id = @Id", new { Id = userId });
+            await conn.ExecuteAsync("DELETE FROM stores WHERE id = @Id", new { Id = storeId });
+        }
+    }
+
     [Theory]
     [InlineData("Sent", "Received", true)]
     [InlineData("Sent", "Cancelled", true)]

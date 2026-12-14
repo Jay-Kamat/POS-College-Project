@@ -1700,6 +1700,55 @@ public class PosDbService
         };
     }
 
+    // Soft-deletes a store branch. Sales, stock and documents stay for history. Refused while the
+    // branch is still in use: it is the last active store, users are assigned to it, or carts hold stock.
+    public async Task<(bool found, string? error)> DeleteStoreAsync(string id)
+    {
+        using var conn = (NpgsqlConnection)CreateConn();
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
+
+        var name = await conn.QueryFirstOrDefaultAsync<string?>(
+            "SELECT name FROM stores WHERE id = @Id AND record_status = 0 FOR UPDATE",
+            new { Id = id }, transaction: tx);
+        if (name == null)
+        {
+            await tx.RollbackAsync();
+            return (false, null);
+        }
+
+        string? error = null;
+        var activeStores = await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM stores WHERE record_status = 0", transaction: tx);
+        var users = await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM users WHERE store_id = @Id AND record_status = 0", new { Id = id }, transaction: tx);
+        var heldBills = await conn.ExecuteScalarAsync<int>(
+            "SELECT COUNT(*) FROM staged_buckets WHERE store_id = @Id AND record_status = 0", new { Id = id }, transaction: tx);
+        var heldStock = await conn.ExecuteScalarAsync<decimal>(
+            "SELECT COALESCE(SUM(held_qty), 0) FROM stock_holds WHERE store_id = @Id", new { Id = id }, transaction: tx);
+
+        if (activeStores <= 1)
+            error = "This is the only active store, so it can't be deleted.";
+        else if (users > 0)
+            error = $"{users} active user(s) are assigned to {name}. Move them to another store or deactivate them first.";
+        else if (heldBills > 0)
+            error = $"{name} has {heldBills} held bill(s). Finish or discard them first.";
+        else if (heldStock > 0)
+            error = $"{name} has items in open POS carts. Clear the carts first.";
+
+        if (error != null)
+        {
+            await tx.RollbackAsync();
+            return (true, error);
+        }
+
+        await conn.ExecuteAsync(
+            "UPDATE stores SET record_status = 1, updated_at = NOW() WHERE id = @Id",
+            new { Id = id }, transaction: tx);
+        await tx.CommitAsync();
+        return (true, null);
+    }
+
     public async Task<Store> CreateStoreAsync(Store s)
     {
         using var conn = CreateConn();
