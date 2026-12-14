@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo, Suspense, lazy } from 'react';
 import { useSelector, useDispatch } from 'react-redux';
+import { useOutletContext } from 'react-router-dom';
 import {
   Box,
   Grid,
@@ -46,6 +47,8 @@ import {
   Payments as CashIcon,
   ClearAll as ClearIcon,
   CameraAlt as CameraIcon,
+  Fullscreen as FullscreenIcon,
+  FullscreenExit as FullscreenExitIcon,
   RestorePage as RestoreIcon,
   Layers as LayersIcon,
   Keyboard as KeyboardIcon,
@@ -198,7 +201,15 @@ export default function PosTerminal() {
 
   const barcodeInputRef = useRef(null);
   const cartPaneRef = useRef(null);
-  const isSmallScreen = useMediaQuery(theme => theme.breakpoints.down('md'));
+  // Phones stack the cart below the products; tablets and up keep it beside them
+  const isSmallScreen = useMediaQuery(theme => theme.breakpoints.down('sm'));
+  // Touch screens get bigger targets; touch screens and narrower windows drop the keyboard-shortcut hints
+  const isTouch = useMediaQuery('(pointer: coarse)');
+  const isNarrow = useMediaQuery(theme => theme.breakpoints.down('lg'));
+  const showKeyHints = !isTouch && !isNarrow;
+  const kbd = (key) => (showKeyHints ? ` (${key})` : '');
+  // Full-screen mode lives in the layout (it hides the header and menu); the POS just shows the toggle
+  const { posFullScreen = false, togglePosFullScreen } = useOutletContext() || {};
   const customerInputRef = useRef(null);
   const scannerBufferRef = useRef('');
   const lastKeyTimeRef = useRef(0);
@@ -1006,7 +1017,7 @@ export default function PosTerminal() {
         const isMaxInCart = inCartQty >= prod.StockQuantity && !isOutOfStock;
 
         return (
-          <Grid item xs={12} sm={6} md={6} lg={4} key={prod.Id}>
+          <Grid item xs={6} sm={6} md={6} lg={4} xl={3} key={prod.Id}>
             <Card
               onClick={() => productClickRef.current(prod)}
               sx={{
@@ -1073,7 +1084,7 @@ export default function PosTerminal() {
                     />
                   </Box>
                 </Box>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 'auto', pt: 0.5 }}>
+                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 0.5, mt: 'auto', pt: 0.5 }}>
                   <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 0.25 }}>
                     <Typography variant="h6" sx={{ fontWeight: 600, color: isOutOfStock ? '#94A3B8' : '#0F172A', fontSize: '1.05rem' }}>
                       ₹{prod.Cost.toFixed(2)}
@@ -1111,12 +1122,24 @@ export default function PosTerminal() {
   );
 
   return (
-    <Box sx={{ height: { xs: 'auto', md: 'calc(100vh - 96px)' }, display: 'flex', flexDirection: 'column' }}>
-      <Grid container spacing={2} sx={{ height: '100%' }}>
+    <Box
+      sx={{
+        // Fill the screen below the header (100dvh follows tablet browser bars as they show and hide)
+        height: { xs: 'auto', sm: 'calc(100dvh - var(--pos-chrome, 96px))' },
+        display: 'flex',
+        flexDirection: 'column',
+        '@media (pointer: coarse)': {
+          '& .MuiIconButton-sizeSmall': { padding: '10px' },
+          '& .MuiChip-clickable': { height: 34, fontSize: 13 },
+          '& .MuiButtonGroup-root .MuiButton-root': { minHeight: 48 }
+        }
+      }}
+    >
+      <Grid container spacing={{ xs: 1.5, sm: 1.5, lg: 2 }} sx={{ height: '100%' }}>
         {/* ========================================================= */}
         {/* LEFT PANE (60%): PRODUCT DISCOVERY & BARCODE SCANNER       */}
         {/* ========================================================= */}
-        <Grid item xs={12} md={7} lg={7.5} sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+        <Grid item xs={12} sm={7} md={7} lg={7.5} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           <Paper sx={{ p: 2, mb: 2, borderRadius: 2 }}>
             <Box sx={{
               display: 'flex',
@@ -1132,14 +1155,14 @@ export default function PosTerminal() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={handleBarcodeSubmit}
-                placeholder="Scan barcode / QR or search product... (F2)"
+                placeholder={`Scan barcode / QR or search product...${kbd('F2')}`}
                 InputProps={{
                   startAdornment: (
                     <InputAdornment position="start">
                       <SearchIcon sx={{ color: '#64748B', fontSize: 20 }} />
                     </InputAdornment>
                   ),
-                  endAdornment: (
+                  endAdornment: !showKeyHints ? null : (
                     <InputAdornment position="end">
                       <Chip label="F2" size="small" sx={{ fontWeight: 600, bgcolor: '#EEF2FF', color: '#3B5BDB', height: 22, fontSize: 11 }} />
                     </InputAdornment>
@@ -1185,6 +1208,7 @@ export default function PosTerminal() {
                     Camera
                   </Button>
                 </Tooltip>
+                {!isTouch && (
                 <Tooltip title="View POS Keyboard Shortcuts Cheat Sheet (F1)">
                   <Button
                     variant="outlined"
@@ -1209,6 +1233,33 @@ export default function PosTerminal() {
                     <Box component="span" sx={{ display: { xs: 'inline', lg: 'none' } }}>Shortcuts</Box>
                   </Button>
                 </Tooltip>
+                )}
+                {togglePosFullScreen && (
+                  <Tooltip title={posFullScreen ? 'Exit full screen' : 'Full screen: hide the menu and header'}>
+                    <Button
+                      variant={posFullScreen ? 'contained' : 'outlined'}
+                      onClick={togglePosFullScreen}
+                      aria-label={posFullScreen ? 'Exit full screen' : 'Full screen'}
+                      startIcon={posFullScreen ? <FullscreenExitIcon sx={{ fontSize: 20 }} /> : <FullscreenIcon sx={{ fontSize: 20 }} />}
+                      sx={{
+                        height: 44,
+                        px: 1.75,
+                        flexShrink: 0,
+                        whiteSpace: 'nowrap',
+                        borderRadius: 2,
+                        fontWeight: 700,
+                        fontSize: '0.85rem',
+                        textTransform: 'none',
+                        boxShadow: 'none',
+                        ...(posFullScreen
+                          ? { bgcolor: '#334155', color: '#FFFFFF', '&:hover': { bgcolor: '#1E293B' } }
+                          : { borderColor: '#CBD5E1', color: '#334155', bgcolor: '#FFFFFF', '&:hover': { bgcolor: '#F8FAFC', borderColor: '#3B5BDB', color: '#3B5BDB' } })
+                      }}
+                    >
+                      {posFullScreen ? 'Exit full screen' : 'Full screen'}
+                    </Button>
+                  </Tooltip>
+                )}
               </Box>
             </Box>
 
@@ -1259,7 +1310,7 @@ export default function PosTerminal() {
         {/* ========================================================= */}
         {/* RIGHT PANE (40%): CART, GST BREAKDOWN, PAYMENTS & CHECKOUT */}
         {/* ========================================================= */}
-        <Grid item xs={12} md={5} lg={4.5} ref={cartPaneRef} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+        <Grid item xs={12} sm={5} md={5} lg={4.5} ref={cartPaneRef} sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
           <Paper sx={{ p: 2, flex: '1 1 auto', display: 'flex', flexDirection: 'column', borderRadius: 2, height: '100%', overflow: 'hidden' }}>
             {/* Cart Header: Active Cart, Held Buckets & Clear Action */}
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5, flexShrink: 0 }}>
@@ -1277,7 +1328,7 @@ export default function PosTerminal() {
                       variant="contained"
                       onClick={() => setHeldBucketsDialogOpen(true)}
                       startIcon={<LayersIcon sx={{ fontSize: 16 }} />}
-                      endIcon={<Chip label="F7" size="small" sx={{ height: 16, fontSize: 9, bgcolor: '#FFE066', fontWeight: 600, color: '#D9480F' }} />}
+                      endIcon={!showKeyHints ? null : <Chip label="F7" size="small" sx={{ height: 16, fontSize: 9, bgcolor: '#FFE066', fontWeight: 600, color: '#D9480F' }} />}
                       sx={{
                         fontSize: 11,
                         py: 0.25,
@@ -1474,7 +1525,7 @@ export default function PosTerminal() {
                       <TextField
                         {...params}
                         inputRef={customerInputRef}
-                        placeholder="Customer name or mobile (F4)"
+                        placeholder={`Customer name or mobile${kbd('F4')}`}
                         InputProps={{
                           ...params.InputProps,
                           startAdornment: (
@@ -1484,9 +1535,11 @@ export default function PosTerminal() {
                           ),
                           endAdornment: (
                             <>
-                              <InputAdornment position="end">
-                                <Chip label="F4" size="small" sx={{ height: 20, fontSize: 10, fontWeight: 700, bgcolor: '#EEF2FF', color: '#3B5BDB' }} />
-                              </InputAdornment>
+                              {showKeyHints && (
+                                <InputAdornment position="end">
+                                  <Chip label="F4" size="small" sx={{ height: 20, fontSize: 10, fontWeight: 700, bgcolor: '#EEF2FF', color: '#3B5BDB' }} />
+                                </InputAdornment>
+                              )}
                               {params.InputProps.endAdornment}
                             </>
                           )
@@ -1547,11 +1600,14 @@ export default function PosTerminal() {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
+                        // In a narrow cart (portrait tablet) the name takes its own line above the controls
+                        flexWrap: 'wrap',
+                        rowGap: 0.5,
                         py: 1,
                         borderBottom: '1px solid #F1F5F9'
                       }}
                     >
-                      <Box sx={{ flexGrow: 1, pr: 1, minWidth: 0 }}>
+                      <Box sx={{ flex: '1 1 150px', pr: 1, minWidth: 0 }}>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
                           <Typography variant="body2" sx={{ fontWeight: 600, color: '#1F2937', noWrap: true }}>
                             {item.name}
@@ -1823,7 +1879,7 @@ export default function PosTerminal() {
                     onClick={() => dispatch(setPaymentMode(0))}
                     sx={{ py: 0.75, fontWeight: 700, borderRadius: '8px 0 0 8px' }}
                   >
-                    CASH (F10)
+                    {`CASH${kbd('F10')}`}
                   </Button>
                   <Button
                     variant={cart.paymentMode === 1 ? 'contained' : 'outlined'}
@@ -1832,7 +1888,7 @@ export default function PosTerminal() {
                     onClick={() => dispatch(setPaymentMode(1))}
                     sx={{ py: 0.75, fontWeight: 700, borderRadius: '0 8px 8px 0' }}
                   >
-                    UPI / QR (F10)
+                    {`UPI / QR${kbd('F10')}`}
                   </Button>
                 </ButtonGroup>
 
@@ -1936,7 +1992,7 @@ export default function PosTerminal() {
                       startIcon={<HoldIcon />}
                       onClick={handleHoldBucket}
                       sx={{
-                        height: 46,
+                        height: { xs: 46, sm: 52 },
                         px: 1.75,
                         fontWeight: 700,
                         textTransform: 'none',
@@ -1947,12 +2003,12 @@ export default function PosTerminal() {
                         '&:hover': { bgcolor: '#FFF9DB', borderColor: '#E67700' }
                       }}
                     >
-                      Hold (F8)
+                      {`Hold${kbd('F8')}`}
                     </Button>
                   </span>
                 </Tooltip>
                 <Tooltip title="Generate invoice and complete billing (F9)">
-                  <span style={{ display: 'inline-flex', flex: 1 }}>
+                  <span style={{ display: 'inline-flex', flex: 1, minWidth: 0 }}>
                     <Button
                       fullWidth
                       variant="contained"
@@ -1961,8 +2017,9 @@ export default function PosTerminal() {
                       startIcon={isCheckingOut ? <CircularProgress size={20} color="inherit" /> : <PayIcon />}
                       onClick={handleCheckout}
                       sx={{
-                        height: 46,
+                        height: { xs: 46, sm: 52 },
                         fontSize: '0.95rem',
+                        whiteSpace: 'nowrap',
                         fontWeight: 600,
                         borderRadius: 2,
                         bgcolor: '#2F9E44',
@@ -1971,7 +2028,7 @@ export default function PosTerminal() {
                         '&.Mui-disabled': { bgcolor: '#E2E8F0', color: '#94A3B8' }
                       }}
                     >
-                      {isCheckingOut ? 'Processing...' : 'Generate invoice (F9)'}
+                      {isCheckingOut ? 'Processing...' : `Generate invoice${kbd('F9')}`}
                     </Button>
                   </span>
                 </Tooltip>

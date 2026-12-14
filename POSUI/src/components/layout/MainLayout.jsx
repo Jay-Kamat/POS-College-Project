@@ -196,6 +196,54 @@ export default function MainLayout() {
 
   const handleToggleDrawer = () => setOpen(!open);
 
+  // POS on tablets: the sidebar folds to its icon rail so the products and cart get the width,
+  // and full-screen mode hides the header and menu (and the browser's bars where it allows).
+  const isPosRoute = location.pathname.startsWith('/apps/bucket');
+  const isTabletWidth = useMediaQuery((theme) => theme.breakpoints.between('md', 'xl'));
+  const [posFullScreen, setPosFullScreen] = useState(false);
+
+  useEffect(() => {
+    if (isPosRoute && isTabletWidth) setOpen(false);
+  }, [isPosRoute, isTabletWidth]);
+
+  const exitBrowserFullScreen = () => {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl) return;
+    (document.exitFullscreen || document.webkitExitFullscreen)?.call(document)?.catch?.(() => {});
+  };
+
+  const handleTogglePosFullScreen = () => {
+    if (posFullScreen) {
+      setPosFullScreen(false);
+      exitBrowserFullScreen();
+      return;
+    }
+    setPosFullScreen(true);
+    const root = document.documentElement;
+    // Not every browser allows page full screen (iPhone Safari doesn't); the app still hides its own chrome
+    (root.requestFullscreen || root.webkitRequestFullscreen)?.call(root)?.catch?.(() => {});
+  };
+
+  // Leaving the POS, or the browser leaving full screen (Esc, swipe), ends full-screen mode
+  useEffect(() => {
+    if (!isPosRoute && posFullScreen) {
+      setPosFullScreen(false);
+      exitBrowserFullScreen();
+    }
+  }, [isPosRoute, posFullScreen]);
+
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!(document.fullscreenElement || document.webkitFullscreenElement)) setPosFullScreen(false);
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+    };
+  }, []);
+
   const navigationItems = [
     { text: 'Dashboard', path: '/dashboard', icon: <DashboardIcon />, roles: ['Admin', 'Store Manager'] },
     { text: 'POS Terminal', path: '/apps/bucket', icon: <PosIcon />, roles: ['Admin', 'Store Manager', 'Cashier'] },
@@ -230,6 +278,7 @@ export default function MainLayout() {
         position="fixed"
         className="no-print"
         sx={{
+          display: posFullScreen ? 'none' : 'flex',
           zIndex: (theme) => theme.zIndex.drawer + 1,
           bgcolor: '#FFFFFF',
           color: '#1F2937',
@@ -433,6 +482,7 @@ export default function MainLayout() {
       </AppBar>
 
       {/* Collapsible Left Navigation Drawer */}
+      {!posFullScreen && (
       <Drawer
         variant={isSmallScreen ? 'temporary' : 'permanent'}
         open={isSmallScreen ? open : true}
@@ -536,6 +586,7 @@ export default function MainLayout() {
           </List>
         </Box>
       </Drawer>
+      )}
 
       {/* Main Page Content Body */}
       <Box
@@ -543,11 +594,13 @@ export default function MainLayout() {
         sx={{
           flexGrow: 1,
           minWidth: 0,
-          p: { xs: 1.5, sm: 2, md: 3 },
-          width: isSmallScreen ? '100%' : `calc(100% - ${open ? DRAWER_WIDTH : 64}px)`
+          p: posFullScreen ? { xs: 1, sm: 1.5 } : (isPosRoute ? { xs: 1.5, sm: 2 } : { xs: 1.5, sm: 2, md: 3 }),
+          width: posFullScreen || isSmallScreen ? '100%' : `calc(100% - ${open ? DRAWER_WIDTH : 64}px)`,
+          // Space the POS screen takes up above and below itself, so it can fill the rest of the height
+          '--pos-chrome': posFullScreen ? '24px' : '96px'
         }}
       >
-        <Toolbar />
+        {!posFullScreen && <Toolbar />}
         {/* Keeps the sidebar and header on screen while the next page's code loads */}
         <Suspense
           fallback={
@@ -556,7 +609,7 @@ export default function MainLayout() {
             </Box>
           }
         >
-          <Outlet />
+          <Outlet context={{ posFullScreen, togglePosFullScreen: handleTogglePosFullScreen }} />
         </Suspense>
       </Box>
 

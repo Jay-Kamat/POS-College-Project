@@ -1,6 +1,8 @@
 {
-  "name": "Point On Sale System",
-  "short_name": "POS",
+  "name": "DailyMart POS",
+  "short_name": "DailyMart POS",
+  "start_url": "/",
+  "scope": "/",
   "icons": [
     {
       "src": "/web-app-manifest-192x192.png",
@@ -17,5 +19,6 @@
   ],
   "theme_color": "#ffffff",
   "background_color": "#ffffff",
-  "display": "standalone"
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"]
 }

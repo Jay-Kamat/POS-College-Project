@@ -4,6 +4,30 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.3.2] - 2026-12-14 (Tablet & Phone POS)
+
+### Added
+- **Full-screen POS:** a "Full screen" button in the POS toolbar hides the header and menu (and the browser's own bars where the browser allows), so the products and cart use the whole tablet screen. "Exit full screen", Esc or leaving the POS turns it off.
+- **Add to home screen:** on a tablet or phone, the site can be added to the home screen and then opens full screen like an app.
+
+### Changed
+- **POS on tablets:** the cart stays beside the products in portrait and landscape (before, portrait put it below the products), and the screen fills the height exactly, with no page scroll. On the POS, the side menu folds to icons on tablet-sized screens.
+- **Touch-friendly:** bigger tap targets on touch screens; keyboard-shortcut hints (F2, F8, F9…) are hidden on touch screens and narrow windows, so buttons don't get cut off.
+- **Phones:** products show two per row; cart rows and product cards wrap instead of spilling over the edge.
+
+---
+
+## [2.3.1] - 2026-12-14 (Delete Store Branches)
+
+### Added
+- **Admins can delete a store branch** from Settings → Store Profile ("Delete branch", with a confirmation). It is a soft delete: the branch leaves the store list, while its invoices, stock and documents are kept.
+- The server (`DELETE /api/stores/{id}`, Admin only) refuses while the branch is still in use, with a clear message: the last active store, users assigned to it, held bills, or stock in open carts. The outlet the terminal is billing from can't be deleted from the UI.
+
+### Tests
+- Integration test for the delete rules (85 backend tests).
+
+---
+
 ## [2.3.0] - 2026-12-14 (Optional Expiry & Stock Integrity)
 
 ### Changed
