@@ -890,9 +890,10 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
     const qrData = unit.Code; // Strictly <ProductNumber>-<BatchNo>-<Serial>
 
     try {
+      // A white border (quiet zone) round the code is what lets a phone or laptop camera find it
       const qrDataUrl = await QRCode.toDataURL(qrData, {
         errorCorrectionLevel: 'M',
-        margin: 0,
+        margin: 2,
         width: 360,
         color: { dark: '#000000', light: '#ffffff' }
       });
@@ -901,7 +902,7 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
       try {
         const qrSvg = await QRCode.toString(qrData, {
           type: 'svg',
-          margin: 0,
+          margin: 2,
           errorCorrectionLevel: 'M',
           color: { dark: '#000000', light: '#ffffff' }
         });

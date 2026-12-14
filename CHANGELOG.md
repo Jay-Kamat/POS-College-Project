@@ -4,6 +4,19 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.3.5] - 2026-12-14 (Scanner Fallbacks and Clearer Camera Errors)
+
+### Fixed
+- **Camera errors say what to do:** a blocked camera, a camera in use by another app, no camera, or a non-https page each get their own message, including the Windows "Let desktop apps access your camera" switch. Retry restarts the camera.
+- **Camera start falls back:** if a camera refuses the HD/autofocus request, the scanner starts again with plain settings instead of failing.
+- **Printed label QR codes have a white border** (quiet zone), which cameras need to find the code.
+
+### Added
+- **Scan from photo** in the camera scanner: take or choose a photo of a barcode or label QR when there is no live camera feed. A photo the decoder misses is retried at several sizes.
+- Simulate-scan chips now use demo store barcodes.
+
+---
+
 ## [2.3.4] - 2026-12-14 (Presentation Demo Data)
 
 ### Added

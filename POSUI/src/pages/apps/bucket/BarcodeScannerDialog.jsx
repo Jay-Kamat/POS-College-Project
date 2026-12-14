@@ -22,12 +22,10 @@ import {
 } from '@mui/material';
 import {
   Close as CloseIcon,
-  Cameraswitch as CameraSwitchIcon,
   QrCodeScanner as QrIcon,
   CheckCircle as CheckIcon,
-  VolumeUp as VolumeIcon,
   Replay as RetryIcon,
-  FlashOn as FlashIcon
+  PhotoCamera as PhotoIcon
 } from '@mui/icons-material';
 import { Html5Qrcode, Html5QrcodeSupportedFormats } from 'html5-qrcode';
 
@@ -52,6 +50,63 @@ const playBeep = () => {
   }
 };
 
+const SCAN_FORMATS = [
+  Html5QrcodeSupportedFormats.QR_CODE,
+  Html5QrcodeSupportedFormats.EAN_13,
+  Html5QrcodeSupportedFormats.EAN_8,
+  Html5QrcodeSupportedFormats.CODE_128,
+  Html5QrcodeSupportedFormats.CODE_39,
+  Html5QrcodeSupportedFormats.UPC_A,
+  Html5QrcodeSupportedFormats.UPC_E
+];
+
+// The decoder misses some codes at particular pixel sizes, so a photo is also tried redrawn at a few
+// sizes with a white border; the first size that reads wins
+const PHOTO_WIDTHS = [480, 640, 360, 800, 300];
+const photoVariants = async (file) => {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const variants = [];
+    for (const width of PHOTO_WIDTHS) {
+      const scale = width / Math.max(img.width, img.height);
+      const pad = Math.round(width * 0.08);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale) + 2 * pad;
+      canvas.height = Math.round(img.height * scale) + 2 * pad;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, pad, pad, img.width * scale, img.height * scale);
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+      if (blob) variants.push(new File([blob], 'scan.png', { type: 'image/png' }));
+    }
+    return variants;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+};
+
+// html5-qrcode reports camera failures as plain strings, so match on the text as well as the error name
+const describeCameraError = (err) => {
+  const text = `${err?.name || ''} ${err?.message || ''} ${typeof err === 'string' ? err : ''}`.toLowerCase();
+  if (typeof window !== 'undefined' && !window.isSecureContext) {
+    return 'The camera only works on a secure (https) page. Open the app from its https address.';
+  }
+  if (text.includes('notallowed') || text.includes('permission') || text.includes('denied')) {
+    return 'Camera access is blocked. Click the camera icon in the address bar and choose Allow. On Windows, also turn on Settings > Privacy & security > Camera > "Let desktop apps access your camera". Then press Retry.';
+  }
+  if (text.includes('notreadable') || text.includes('could not start video') || text.includes('in use') || text.includes('trackstart')) {
+    return 'The camera is being used by another app (Camera, Zoom, Teams, Meet). Close that app, then press Retry.';
+  }
+  if (text.includes('notfound') || text.includes('not found') || text.includes('no camera') || text.includes('devicesnotfound')) {
+    return 'No camera was found. Use "Scan from photo" below, or a USB barcode scanner in the search box.';
+  }
+  return 'Could not start the camera. Press Retry, or use "Scan from photo" below.';
+};
+
 export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, lastScannedInfo }) {
   const [cameras, setCameras] = useState([]);
   const [selectedCameraId, setSelectedCameraId] = useState('');
@@ -60,6 +115,10 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
   const [isContinuous, setIsContinuous] = useState(true);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [recentScan, setRecentScan] = useState(null);
+  const [retryKey, setRetryKey] = useState(0);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoError, setPhotoError] = useState('');
+  const photoInputRef = useRef(null);
 
   const scannerRef = useRef(null);
   const lastScannedCodeRef = useRef({ code: '', time: 0 });
@@ -116,51 +175,52 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
       }
 
       try {
-        const scanner = new Html5Qrcode(containerId, {
-          verbose: false,
-          // Use the browser's native BarcodeDetector (Chrome, Android) when present: it decodes far faster
-          useBarCodeDetectorIfSupported: true,
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.QR_CODE,
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E
-          ]
-        });
-
-        activeScanner = scanner;
-        scannerRef.current = scanner;
+        const makeScanner = () => {
+          const instance = new Html5Qrcode(containerId, {
+            verbose: false,
+            // Use the browser's native BarcodeDetector (Chrome, Android) when present: it decodes far faster
+            useBarCodeDetectorIfSupported: true,
+            formatsToSupport: SCAN_FORMATS
+          });
+          activeScanner = instance;
+          scannerRef.current = instance;
+          return instance;
+        };
+        const scanner = makeScanner();
 
         const cameraConfig = selectedCameraId === 'default'
           ? { facingMode: 'environment' }
           : { deviceId: { exact: selectedCameraId } };
 
-        const config = {
+        const baseConfig = {
           fps: 30,
           // Read most of the picture, so a code doesn't have to sit inside a small box to be found
           qrbox: (viewW, viewH) => ({
             width: Math.max(160, Math.floor(viewW * 0.85)),
             height: Math.max(120, Math.floor(viewH * 0.7))
           }),
-          disableFlip: true,
-          // HD with continuous autofocus, so small label QR codes are sharp enough to read
-          videoConstraints: {
-            ...cameraConfig,
-            width: { ideal: 1280 },
-            height: { ideal: 720 },
-            advanced: [{ focusMode: 'continuous' }]
-          }
+          disableFlip: true
         };
+        const onDecoded = (decodedText) => scanHandlerRef.current?.(decodedText);
 
-        await scanner.start(
-          cameraConfig,
-          config,
-          (decodedText) => scanHandlerRef.current?.(decodedText),
-          () => {}
-        );
+        try {
+          // HD with continuous autofocus, so small label QR codes are sharp enough to read
+          await scanner.start(cameraConfig, {
+            ...baseConfig,
+            videoConstraints: {
+              ...cameraConfig,
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+              advanced: [{ focusMode: 'continuous' }]
+            }
+          }, onDecoded, () => {});
+        } catch (hdErr) {
+          // A camera that refuses the HD request still gets a plain start; a blocked camera fails both
+          const hdText = `${hdErr?.name || ''} ${hdErr?.message || ''} ${typeof hdErr === 'string' ? hdErr : ''}`.toLowerCase();
+          if (hdText.includes('notallowed') || hdText.includes('permission') || hdText.includes('denied') || !isMounted) throw hdErr;
+          try { scanner.clear(); } catch { /* the failed start may have left nothing to clear */ }
+          await makeScanner().start(cameraConfig, baseConfig, onDecoded, () => {});
+        }
 
         if (isMounted) {
           setIsScanning(true);
@@ -170,11 +230,7 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
         console.error('Failed to start camera scanner:', err);
         if (isMounted) {
           setIsScanning(false);
-          setCameraError(
-            err.message?.includes('Permission') || err.name === 'NotAllowedError'
-              ? 'Camera permission denied. Please allow camera access in your browser address bar.'
-              : 'Could not access camera. Please check camera connection or select a different device.'
-          );
+          setCameraError(describeCameraError(err));
         }
       }
     }
@@ -188,14 +244,14 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
           if (activeScanner.isScanning) {
             activeScanner.stop().catch(() => {});
           }
-          activeScanner.clear().catch(() => {});
+          activeScanner.clear();
         } catch (e) {
           // Ignore
         }
       }
       setIsScanning(false);
     };
-  }, [open, selectedCameraId]);
+  }, [open, selectedCameraId, retryKey]);
 
   // Handle scanned barcode
   const handleScanMatch = (decodedText) => {
@@ -246,12 +302,45 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
     onClose();
   };
 
+  // Read a code from a photo: works without a live camera feed (blocked webcam, or a phone's camera app)
+  const handlePhotoPicked = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true);
+    setPhotoError('');
+    try {
+      const reader = new Html5Qrcode('pos-barcode-photo-reader', { verbose: false, formatsToSupport: SCAN_FORMATS });
+      let text = null;
+      const tryRead = async (img) => {
+        try { return await reader.scanFile(img, false); } catch { return null; }
+      };
+      try {
+        text = await tryRead(file);
+        if (!text) {
+          for (const variant of await photoVariants(file)) {
+            text = await tryRead(variant);
+            if (text) break;
+          }
+        }
+      } finally {
+        try { reader.clear(); } catch { /* nothing rendered */ }
+      }
+      if (!text) throw new Error('not found');
+      handleScanMatch(text);
+    } catch {
+      setPhotoError('No barcode or QR code found in that photo. Take it closer, in good light, with the code filling most of the picture.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
   // Sample quick barcodes for convenient testing
   const sampleBarcodes = [
-    { label: 'Cow Milk (Dairy)', code: '200100101001' },
-    { label: 'Wheat Bread (Bakery)', code: '200100102002' },
-    { label: 'Cold Coffee (Beverage)', code: '200100103003' },
-    { label: 'Basmati Rice (Staples)', code: '200100104004' }
+    { label: 'Full Cream Milk 1L', code: '8907100000001' },
+    { label: 'Multigrain Bread', code: '8907100000008' },
+    { label: 'Toor Dal 1kg', code: '8907100000020' },
+    { label: 'Masala Tea 250g', code: '8907100000026' }
   ];
 
   return (
@@ -359,7 +448,11 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
                 color="inherit"
                 size="small"
                 startIcon={<RetryIcon />}
-                onClick={() => setSelectedCameraId(prev => prev === 'default' ? '' : 'default')}
+                onClick={() => {
+                  setCameraError(null);
+                  setSelectedCameraId((prev) => prev || 'default');
+                  setRetryKey((k) => k + 1);
+                }}
               >
                 Retry
               </Button>
@@ -492,6 +585,37 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
               <Chip label="Success" size="small" sx={{ bgcolor: '#10B981', color: 'white', fontWeight: 600 }} />
             </Paper>
           </Fade>
+        )}
+
+        {/* Scan from a photo */}
+        <Box sx={{ mt: 2, display: 'flex', alignItems: 'center', gap: 1.5, flexWrap: 'wrap' }}>
+          <Button
+            variant="outlined"
+            startIcon={photoBusy ? <CircularProgress size={16} sx={{ color: '#93C5FD' }} /> : <PhotoIcon />}
+            disabled={photoBusy}
+            onClick={() => photoInputRef.current?.click()}
+            sx={{ color: '#BFDBFE', borderColor: '#3B82F6', textTransform: 'none', fontWeight: 600, '&:hover': { borderColor: '#60A5FA', bgcolor: '#1E293B' } }}
+          >
+            {photoBusy ? 'Reading photo...' : 'Scan from photo'}
+          </Button>
+          <Typography variant="caption" sx={{ color: '#94A3B8' }}>
+            No camera feed? Take or choose a photo of the barcode.
+          </Typography>
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            onChange={handlePhotoPicked}
+            data-testid="scan-photo-input"
+          />
+          <div id="pos-barcode-photo-reader" style={{ display: 'none' }} />
+        </Box>
+        {photoError && (
+          <Alert severity="warning" sx={{ mt: 1.5, bgcolor: '#451A03', color: '#FDBA74', '& .MuiAlert-icon': { color: '#FB923C' } }}>
+            {photoError}
+          </Alert>
         )}
 
         {/* Quick Test Barcode Simulations */}
