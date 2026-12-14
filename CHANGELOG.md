@@ -4,6 +4,26 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.3.4] - 2026-12-14 (Presentation Demo Data)
+
+### Added
+- **Demo data for the Mumbai store** (migration `011_presentation_demo_data.sql`): 7 Maharashtra suppliers, 25 customers (2 with GSTIN), 40 everyday grocery products across dairy, bakery, fruit & vegetables, staples, beverages, snacks, personal care, household and masala, with stock batches, shelf labels and a full stock ledger. Also 30 days of bills (cash, UPI and card, a few cancelled), purchase orders in every status, goods inwards, vendor returns, and a few expired and near-expiry lots for the expiry report.
+- Only adds rows: existing records and logins are untouched and no users are created. Product stock always equals what is left in its batches. It runs once, and skips itself if the Mumbai store is missing or a demo supplier code is already taken.
+
+---
+
+## [2.3.3] - 2026-12-14 (Faster Scanner, No Expiry on Non-perishable Labels)
+
+### Fixed
+- **Labels of non-perishable products no longer show an expiry.** The printed label always had an "EXP:" line, reading "NONE" (inward) or "Non-perishable" (catalog). Now the line is printed only when there is a real expiry date; the inward label previews drop "Exp: None" too.
+- **Camera scanner reads the latest cart.** The scanner kept the screen's state from when the camera started, so the "already in cart" check and the Beep / Continuous switches went stale while scanning.
+
+### Changed
+- **Faster camera scanning:** the rear camera opens straight away (the camera list is read afterwards), runs in HD with continuous autofocus so small label QR codes read, and reads most of the frame instead of a small box. The scanner's code is fetched in the background, so the Camera button opens it at once.
+- **Faster label scans:** when the product is already on screen, the packet is reserved while its label is looked up (one round trip instead of two). If the lookup shows it can't be sold (expired), the hold is let go. A warm scan reaches the cart in about 130 ms locally.
+
+---
+
 ## [2.3.2] - 2026-12-14 (Tablet & Phone POS)
 
 ### Added
