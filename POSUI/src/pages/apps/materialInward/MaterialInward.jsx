@@ -1252,7 +1252,7 @@ export default function MaterialInward() {
 
                         <Box sx={{ mt: 1.5, pt: 1, borderTop: '1px dashed #CBD5E1' }}>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#475569', fontWeight: 600, mb: 1 }}>
-                            <span>Exp: <strong style={{ color: '#D97706' }}>{unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'None'}</strong></span>
+                            {unit.ExpiryDate && <span>Exp: <strong style={{ color: '#D97706' }}>{String(unit.ExpiryDate).split('T')[0]}</strong></span>}
                             <span>MRP: <strong style={{ color: '#0F172A' }}>₹{Number(unit.Mrp || 0).toFixed(2)}</strong></span>
                           </Box>
                           <Button
@@ -1463,7 +1463,7 @@ export default function MaterialInward() {
                           </Typography>
                           <Divider sx={{ my: 1 }} />
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#475569' }}>
-                            <span>Exp: {unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'None'}</span>
+                            {unit.ExpiryDate && <span>Exp: {String(unit.ExpiryDate).split('T')[0]}</span>}
                             <span>MRP: ₹{Number(unit.Mrp || 0).toFixed(2)}</span>
                           </Box>
                         </Card>

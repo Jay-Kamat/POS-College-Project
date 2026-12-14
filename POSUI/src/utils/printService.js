@@ -913,7 +913,8 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
 
     const mrp = Number(unit.Mrp || 0).toFixed(2);
     const unitBadge = unit.TotalUnits > 1 ? `${unit.UnitIndex}/${unit.TotalUnits}` : '1/1';
-    const cleanExp = unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'NONE';
+    // Only a real date prints; products that don't track expiry get no EXP line at all
+    const cleanExp = /^\d{4}-\d{2}-\d{2}/.test(String(unit.ExpiryDate || '')) ? String(unit.ExpiryDate).slice(0, 10) : '';
 
     return `
       <div class="${isThermal ? 'label-card' : 'sheet-card'}">
@@ -931,7 +932,7 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
           <div class="info-box">
             <div class="lbl-code">${unit.Code}</div>
             <div class="lbl-row"><span>BATCH:</span> <strong>${unit.BatchNo}</strong></div>
-            <div class="lbl-row"><span>EXP:</span> <strong>${cleanExp}</strong></div>
+            ${cleanExp ? `<div class="lbl-row"><span>EXP:</span> <strong>${cleanExp}</strong></div>` : ''}
             <div class="lbl-mrp">MRP: <strong>₹${mrp}</strong></div>
             <div class="lbl-tax-tag">INCL. OF ALL TAXES</div>
           </div>

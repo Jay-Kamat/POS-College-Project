@@ -65,46 +65,27 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
   const lastScannedCodeRef = useRef({ code: '', time: 0 });
   const containerId = 'pos-barcode-scanner-viewport';
 
-  // Fetch available camera devices
+  // The scanner keeps one callback for its whole run, so it reads the latest handler and switches through refs
+  const scanHandlerRef = useRef(null);
+  const settingsRef = useRef({ isContinuous: true, soundEnabled: true });
+  settingsRef.current = { isContinuous, soundEnabled };
+
+  // Open the rear camera straight away; the camera list (for the switcher) is read once it is running
   useEffect(() => {
     if (!open) return;
-
-    let isMounted = true;
     setCameraError(null);
     setRecentScan(null);
-
-    async function initCameras() {
-      try {
-        const devices = await Html5Qrcode.getCameras();
-        if (isMounted) {
-          if (devices && devices.length > 0) {
-            setCameras(devices);
-            // Prefer back/rear camera if available
-            const backCam = devices.find(d =>
-              d.label.toLowerCase().includes('back') ||
-              d.label.toLowerCase().includes('rear') ||
-              d.label.toLowerCase().includes('environment')
-            );
-            setSelectedCameraId(backCam ? backCam.id : devices[0].id);
-          } else {
-            // No device list returned directly, will try default facingMode
-            setSelectedCameraId('default');
-          }
-        }
-      } catch (err) {
-        console.warn('Could not list cameras, using default facingMode', err);
-        if (isMounted) {
-          setSelectedCameraId('default');
-        }
-      }
-    }
-
-    initCameras();
-
-    return () => {
-      isMounted = false;
-    };
+    setSelectedCameraId('default');
   }, [open]);
+
+  useEffect(() => {
+    if (!open || !isScanning || cameras.length > 0) return;
+    let isMounted = true;
+    Html5Qrcode.getCameras()
+      .then((devices) => { if (isMounted && devices?.length) setCameras(devices); })
+      .catch(() => {});
+    return () => { isMounted = false; };
+  }, [open, isScanning, cameras.length]);
 
   // Start scanning when camera is selected and modal is open
   useEffect(() => {
@@ -114,8 +95,8 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
     let activeScanner = null;
 
     async function startScanner() {
-      // Short delay to ensure DOM element is mounted
-      await new Promise(res => setTimeout(res, 50));
+      // Wait one frame so the dialog's viewport element is mounted
+      await new Promise(res => requestAnimationFrame(() => res()));
       if (!isMounted) return;
 
       const element = document.getElementById(containerId);
@@ -153,25 +134,32 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
         activeScanner = scanner;
         scannerRef.current = scanner;
 
-        const config = {
-          fps: 25,
-          qrbox: { width: 280, height: 200 },
-          aspectRatio: 1.333
-        };
-
         const cameraConfig = selectedCameraId === 'default'
           ? { facingMode: 'environment' }
           : { deviceId: { exact: selectedCameraId } };
 
+        const config = {
+          fps: 30,
+          // Read most of the picture, so a code doesn't have to sit inside a small box to be found
+          qrbox: (viewW, viewH) => ({
+            width: Math.max(160, Math.floor(viewW * 0.85)),
+            height: Math.max(120, Math.floor(viewH * 0.7))
+          }),
+          disableFlip: true,
+          // HD with continuous autofocus, so small label QR codes are sharp enough to read
+          videoConstraints: {
+            ...cameraConfig,
+            width: { ideal: 1280 },
+            height: { ideal: 720 },
+            advanced: [{ focusMode: 'continuous' }]
+          }
+        };
+
         await scanner.start(
           cameraConfig,
           config,
-          (decodedText, decodedResult) => {
-            handleScanMatch(decodedText);
-          },
-          (errorMessage) => {
-            // Frame error - continuous scanning noise, ignore
-          }
+          (decodedText) => scanHandlerRef.current?.(decodedText),
+          () => {}
         );
 
         if (isMounted) {
@@ -214,15 +202,15 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
     const raw = String(decodedText || '').trim();
     if (!raw) return;
 
-    // Check debounce: ignore same code within 1.8 seconds
+    // The same code seen again within 1.5 s is the same item still in front of the camera
     const now = Date.now();
-    if (lastScannedCodeRef.current.code === raw && now - lastScannedCodeRef.current.time < 1800) {
+    if (lastScannedCodeRef.current.code === raw && now - lastScannedCodeRef.current.time < 1500) {
       return;
     }
 
     lastScannedCodeRef.current = { code: raw, time: now };
 
-    if (soundEnabled) {
+    if (settingsRef.current.soundEnabled) {
       playBeep();
     }
 
@@ -236,10 +224,11 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
     }
 
     // If single-scan mode, close modal
-    if (!isContinuous) {
+    if (!settingsRef.current.isContinuous) {
       handleClose();
     }
   };
+  scanHandlerRef.current = handleScanMatch;
 
   const handleClose = async () => {
     if (scannerRef.current) {
@@ -400,15 +389,14 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
               id={containerId}
               sx={{
                 width: '100%',
+                // Show the whole camera frame (no cropping), so what's on screen is exactly what gets read
                 '& video': {
                   width: '100% !important',
                   height: 'auto !important',
-                  maxHeight: '340px !important',
-                  borderRadius: '8px',
-                  objectFit: 'cover'
-                },
-                '& #qr-shaded-region': {
-                  borderWidth: '30px !important'
+                  maxHeight: '55vh',
+                  objectFit: 'contain',
+                  display: 'block',
+                  borderRadius: '8px'
                 }
               }}
             />
@@ -447,8 +435,8 @@ export default function BarcodeScannerDialog({ open, onClose, onScanSuccess, las
               >
                 <Box
                   sx={{
-                    width: 250,
-                    height: 160,
+                    width: '85%',
+                    height: '70%',
                     border: '2px dashed rgba(59, 130, 246, 0.7)',
                     borderRadius: 2,
                     position: 'relative',

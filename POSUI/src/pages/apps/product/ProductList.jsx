@@ -287,7 +287,7 @@ export default function ProductList() {
       Barcode: labelProduct.ProductNumber || labelProduct.Id,
       Rate: labelProduct.Cost || 0,
       Mrp: labelProduct.Cost || 0,
-      ExpiryDate: labelProduct.IsExpDate ? localDateAfterDays(labelProduct.Days || 3) : 'Non-perishable',
+      ExpiryDate: labelProduct.IsExpDate ? localDateAfterDays(labelProduct.Days || 3) : null,
       Unit: getUnitMeta(labelProduct.Unit).short || 'PCS',
       QrPayload: JSON.stringify({
         barcode: labelProduct.ProductNumber || labelProduct.Id,

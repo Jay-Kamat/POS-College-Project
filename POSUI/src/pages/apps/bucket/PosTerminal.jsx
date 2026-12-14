@@ -93,7 +93,8 @@ import {
 const STORE_UPI_ID = (import.meta.env.VITE_STORE_UPI_ID || '').trim();
 
 // The camera scanner library is large, so it loads only when the scanner is opened
-const BarcodeScannerDialog = lazy(() => import('./BarcodeScannerDialog'));
+const loadScannerDialog = () => import('./BarcodeScannerDialog');
+const BarcodeScannerDialog = lazy(loadScannerDialog);
 
 export default function PosTerminal() {
   const dispatch = useDispatch();
@@ -231,6 +232,12 @@ export default function PosTerminal() {
       setCustomerLoading(false);
     }
   };
+
+  // Fetch the camera scanner's code in the background, so the Camera button opens it without a wait
+  useEffect(() => {
+    const id = setTimeout(() => { loadScannerDialog().catch(() => {}); }, 1500);
+    return () => clearTimeout(id);
+  }, []);
 
   useEffect(() => {
     fetchCustomers('');
@@ -518,11 +525,47 @@ export default function PosTerminal() {
         return false;
       }
 
-      try {
-        const res = await labelService.getLabelByCode(parsed.cleanCode, activeStore?.id);
-        const labelData = res?.data || res;
+      // When the product is already in the loaded catalog, reserve the packet while the label is looked up
+      // (one round trip instead of two). The server checks the label is in this store, this product's and on
+      // the shelf; if the lookup then shows it can't be sold (expired), the early hold is let go.
+      const knownProd = parsed.productNumber ? catalogByCodeRef.current.get(parsed.productNumber.toLowerCase()) : null;
+      const earlyReserve = knownProd
+        ? bucketService.reserveItem({
+            productId: String(knownProd.Id || knownProd.id),
+            quantity: 1,
+            labelCode: parsed.cleanCode,
+            storeId: activeStore?.id
+          }).then(
+            (r) => ({ ok: r?.success === true || r?.status === 'success', newStock: r?.newStock }),
+            (e) => ({ ok: false, message: e.data?.message || e.message || '' })
+          )
+        : null;
+      const dropEarlyReserve = async () => {
+        if (!earlyReserve) return;
+        const r = await earlyReserve;
+        if (!r.ok) return;
+        try {
+          await bucketService.releaseItem({ productId: String(knownProd.Id || knownProd.id), quantity: 1, labelCode: parsed.cleanCode, storeId: activeStore?.id });
+        } catch (relErr) {
+          console.warn('Could not release early hold:', relErr);
+        }
+      };
 
-        if (labelData && String(labelData.Status || '').toLowerCase() === 'instock') {
+      try {
+        let res;
+        try {
+          res = await labelService.getLabelByCode(parsed.cleanCode, activeStore?.id);
+        } catch (lookupErr) {
+          await dropEarlyReserve();
+          throw lookupErr;
+        }
+        const labelData = res?.data || res;
+        // Our own early hold may already have marked the packet Reserved by the time it was looked up
+        const earlyResult = earlyReserve ? await earlyReserve : null;
+        const labelStatus = String(labelData?.Status || '').toLowerCase();
+        const sellable = labelStatus === 'instock' || (earlyResult?.ok && labelStatus === 'reserved');
+
+        if (labelData && sellable) {
           const prod = labelData.Product || {};
           const batch = labelData.Batch || {};
 
@@ -530,6 +573,7 @@ export default function PosTerminal() {
           if (batch.ExpiryDate) {
             const expDate = new Date(batch.ExpiryDate);
             if (expDate < new Date()) {
+              await dropEarlyReserve();
               posAudio.playErrorBeep();
               setToast({
                 open: true,
@@ -547,7 +591,13 @@ export default function PosTerminal() {
           const resolvedLabelId = labelData.LabelId || labelData.Id || labelData.id;
           const resolvedLabelCode = labelData.LabelCode || labelData.Code || labelData.code || parsed.rawCode;
           let reserveMsg = '';
-          try {
+          const early = earlyResult && String(knownProd.Id || knownProd.id) === prodId ? earlyResult : null;
+          if (early) {
+            reserveSuccess = early.ok;
+            newStock = early.newStock;
+            reserveMsg = early.message || '';
+          } else try {
+            if (earlyReserve) await dropEarlyReserve();
             const reserveRes = await bucketService.reserveItem({
               productId: prodId,
               quantity: 1,
@@ -610,6 +660,7 @@ export default function PosTerminal() {
           setSearchQuery('');
           return true;
         } else {
+          await dropEarlyReserve();
           posAudio.playErrorBeep();
           setToast({
             open: true,
