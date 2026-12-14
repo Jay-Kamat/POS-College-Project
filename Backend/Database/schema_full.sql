@@ -272,7 +272,7 @@ CREATE TABLE IF NOT EXISTS stock_batches (
   store_id VARCHAR(64) NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
   grn_id VARCHAR(64) REFERENCES material_inward(id) ON DELETE SET NULL,
   batch_no VARCHAR(64) NOT NULL,
-  expiry_date DATE NOT NULL,
+  expiry_date DATE,
   qty_received NUMERIC(14, 3) NOT NULL CHECK (qty_received >= 0),
   qty_remaining NUMERIC(14, 3) NOT NULL CHECK (qty_remaining >= 0),
   cost_price NUMERIC(14, 2) NOT NULL DEFAULT 0.00,

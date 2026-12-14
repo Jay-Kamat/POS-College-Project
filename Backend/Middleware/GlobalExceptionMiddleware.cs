@@ -50,6 +50,7 @@ public class GlobalExceptionMiddleware
                     "idx_products_barcode_store" => "A product with this barcode/number already exists in this store.",
                     "vendors_vendor_code_key" => "A vendor with this vendor code already exists.",
                     "users_email_key" => "A user account with this email address already exists.",
+                    "label_units_code_key" => "These packet labels already exist. Use a different batch number for this delivery.",
                     _ => "A record with this unique identifier already exists."
                 }
             ),

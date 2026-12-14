@@ -18,74 +18,17 @@ public class PosDbService
 
     public IDbConnection CreateConn() => _connectionFactory.CreateConnection();
 
-    private static string? GetJsonString(JsonElement el, params string[] names)
-    {
-        if (el.ValueKind != JsonValueKind.Object) return null;
-        foreach (var prop in el.EnumerateObject())
-        {
-            foreach (var n in names)
-            {
-                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (prop.Value.ValueKind == JsonValueKind.String)
-                        return prop.Value.GetString();
-                    if (prop.Value.ValueKind == JsonValueKind.Number)
-                        return prop.Value.GetRawText();
-                }
-            }
-        }
-        return null;
-    }
-
-    private static decimal GetJsonDecimal(JsonElement el, params string[] names)
-    {
-        if (el.ValueKind != JsonValueKind.Object) return 0m;
-        foreach (var prop in el.EnumerateObject())
-        {
-            foreach (var n in names)
-            {
-                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (prop.Value.ValueKind == JsonValueKind.Number)
-                        return prop.Value.GetDecimal();
-                    if (prop.Value.ValueKind == JsonValueKind.String && decimal.TryParse(prop.Value.GetString(), out var d))
-                        return d;
-                }
-            }
-        }
-        return 0m;
-    }
-
-    private static int GetJsonInt(JsonElement el, params string[] names)
-    {
-        if (el.ValueKind != JsonValueKind.Object) return 0;
-        foreach (var prop in el.EnumerateObject())
-        {
-            foreach (var n in names)
-            {
-                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (prop.Value.ValueKind == JsonValueKind.Number && prop.Value.TryGetInt32(out var i))
-                        return i;
-                    if (prop.Value.ValueKind == JsonValueKind.Number)
-                        return (int)prop.Value.GetDecimal();
-                    if (prop.Value.ValueKind == JsonValueKind.String && int.TryParse(prop.Value.GetString(), out var parsed))
-                        return parsed;
-                }
-            }
-        }
-        return 0;
-    }
-
-    private static bool TryGetJsonProperty(JsonElement el, out JsonElement value, params string[] names)
+    // Looks up properties case-insensitively, trying `names` in the given priority order
+    // (not the order the properties happen to appear in the JSON).
+    private static bool TryGetPropertyByPriority(JsonElement el, string[] names, Func<JsonElement, bool> usable, out JsonElement value)
     {
         value = default;
         if (el.ValueKind != JsonValueKind.Object) return false;
-        foreach (var prop in el.EnumerateObject())
+        foreach (var n in names)
         {
-            foreach (var n in names)
+            foreach (var prop in el.EnumerateObject())
             {
-                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(prop.Name, n, StringComparison.OrdinalIgnoreCase) && usable(prop.Value))
                 {
                     value = prop.Value;
                     return true;
@@ -94,6 +37,36 @@ public class PosDbService
         }
         return false;
     }
+
+    private static string? GetJsonString(JsonElement el, params string[] names)
+    {
+        if (!TryGetPropertyByPriority(el, names,
+                v => v.ValueKind is JsonValueKind.String or JsonValueKind.Number, out var v))
+            return null;
+        return v.ValueKind == JsonValueKind.String ? v.GetString() : v.GetRawText();
+    }
+
+    private static decimal GetJsonDecimal(JsonElement el, params string[] names)
+    {
+        if (!TryGetPropertyByPriority(el, names,
+                v => v.ValueKind == JsonValueKind.Number
+                     || (v.ValueKind == JsonValueKind.String && decimal.TryParse(v.GetString(), out _)), out var v))
+            return 0m;
+        return v.ValueKind == JsonValueKind.Number ? v.GetDecimal() : decimal.Parse(v.GetString()!);
+    }
+
+    private static int GetJsonInt(JsonElement el, params string[] names)
+    {
+        var d = GetJsonDecimal(el, names);
+        return d is > int.MaxValue or < int.MinValue ? 0 : (int)d;
+    }
+
+    private static bool TryGetJsonProperty(JsonElement el, out JsonElement value, params string[] names)
+        => TryGetPropertyByPriority(el, names, _ => true, out value);
+
+    // Units that can be sold in fractions (loose goods weighed or measured at the counter)
+    public static bool IsWeighedUnit(string? unit) =>
+        (unit ?? "").Trim().ToUpperInvariant() is "KG" or "GM" or "G" or "GRAM" or "LTR" or "L" or "ML";
 
     public static string GetCurrentFinancialYear(DateTime? date = null)
     {
@@ -245,7 +218,8 @@ public class PosDbService
 
     public async Task<Product> CreateProductAsync(Product p)
     {
-        var id = $"prd_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}";
+        // Millisecond timestamp plus a random suffix: two products created in the same millisecond must not collide
+        var id = $"prd_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}{Guid.NewGuid().ToString("N")[..4]}";
         var pNum = string.IsNullOrWhiteSpace(p.ProductNumber) ? $"200100{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds().ToString()[^6..]}" : p.ProductNumber;
         var targetStoreId = string.IsNullOrWhiteSpace(p.StoreId) ? "store_mum_01" : p.StoreId.Trim();
         
@@ -263,13 +237,16 @@ public class PosDbService
             };
         }
 
-        using var conn = CreateConn();
+        var openingStock = p.StockQuantity > 0 ? p.StockQuantity : 0m;
+        using var conn = (NpgsqlConnection)CreateConn();
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
         var sql = @"
             INSERT INTO products (id, product_number, name, cost, unit, ingredients, notes, is_exp_date, days, category_id, tax_rate_id, tax_percent, stock_quantity, store_id, record_status, created_id, updated_id)
             VALUES (@Id, @ProductNumber, @Name, @Cost, COALESCE(@Unit, 'PCS'), @Ingredients, @Notes, @IsExpDate, @Days, @CategoryId, @TaxRateId, @TaxPercent, @StockQuantity, @StoreId, 0, 'user_01', 'user_01')
             RETURNING id as Id, product_number as ProductNumber, name as Name, cost as Cost, COALESCE(unit, 'PCS') as Unit, ingredients as Ingredients, notes as Notes, is_exp_date as IsExpDate, days as Days, category_id as CategoryId, tax_rate_id as TaxRateId, tax_percent as TaxPercent, stock_quantity as StockQuantity, store_id as StoreId, record_status as RecordStatus, created_at as Created, updated_at as Updated;
         ";
-        return await conn.QuerySingleAsync<Product>(sql, new {
+        var created = await conn.QuerySingleAsync<Product>(sql, new {
             Id = id,
             ProductNumber = pNum,
             p.Name,
@@ -277,14 +254,35 @@ public class PosDbService
             Unit = string.IsNullOrWhiteSpace(p.Unit) ? "PCS" : p.Unit.ToUpper(),
             Ingredients = p.Ingredients ?? "",
             Notes = p.Notes ?? "",
-            p.IsExpDate,
-            Days = p.IsExpDate ? p.Days : null,
+            IsExpDate = p.IsExpDate == true,
+            Days = p.IsExpDate == true ? p.Days : null,
             CategoryId = string.IsNullOrEmpty(p.CategoryId) ? "cat_dairy" : p.CategoryId,
             TaxRateId = taxRateId,
             TaxPercent = p.TaxPercent,
-            StockQuantity = p.StockQuantity >= 0 ? p.StockQuantity : 0,
+            StockQuantity = openingStock,
             StoreId = targetStoreId
-        });
+        }, transaction: tx);
+
+        // Opening stock gets its own batch and ledger entry so batches and product stock agree
+        if (openingStock > 0)
+        {
+            var batchId = $"bat_open_{id}";
+            await conn.ExecuteAsync(
+                @"INSERT INTO stock_batches (id, product_id, store_id, batch_no, expiry_date, qty_received, qty_remaining, cost_price)
+                  VALUES (@Id, @ProdId, @StoreId, @BatchNo, CASE WHEN @Tracks THEN CURRENT_DATE + @ShelfDays END, @Qty, @Qty, @Cost)",
+                new { Id = batchId, ProdId = id, StoreId = targetStoreId, BatchNo = $"OPEN-{pNum}",
+                      Tracks = p.IsExpDate == true, ShelfDays = p.Days ?? 90,
+                      Qty = openingStock, Cost = p.Cost },
+                transaction: tx);
+            await conn.ExecuteAsync(
+                @"INSERT INTO stock_movements (id, product_id, store_id, batch_id, movement_type, qty_delta, qty_after, reference_doc, created_by)
+                  VALUES (@Id, @ProdId, @StoreId, @BatchId, 'OPENING', @Qty, @Qty, 'OPENING-STOCK', 'system')",
+                new { Id = $"mvt_open_{id}"[..Math.Min(32, $"mvt_open_{id}".Length)], ProdId = id, StoreId = targetStoreId, BatchId = batchId, Qty = openingStock },
+                transaction: tx);
+        }
+
+        await tx.CommitAsync();
+        return created;
     }
 
     public async Task<Product?> UpdateProductAsync(string id, Product p)
@@ -303,7 +301,13 @@ public class PosDbService
             };
         }
 
-        using var conn = CreateConn();
+        using var conn = (NpgsqlConnection)CreateConn();
+        await conn.OpenAsync();
+        using var tx = await conn.BeginTransactionAsync();
+        var wasTrackingExpiry = await conn.ExecuteScalarAsync<bool?>(
+            "SELECT is_exp_date FROM products WHERE id = @Id FOR UPDATE", new { Id = id }, transaction: tx);
+
+        // Stock is not editable here: it only changes through inward, sales, returns and cancellations
         var sql = @"
             UPDATE products
             SET name = COALESCE(@Name, name),
@@ -311,18 +315,17 @@ public class PosDbService
                 unit = COALESCE(@Unit, unit),
                 ingredients = COALESCE(@Ingredients, ingredients),
                 notes = COALESCE(@Notes, notes),
-                is_exp_date = @IsExpDate,
-                days = @Days,
+                is_exp_date = COALESCE(@IsExpDate, is_exp_date),
+                days = CASE WHEN COALESCE(@IsExpDate, is_exp_date) THEN COALESCE(@Days, days) END,
                 category_id = COALESCE(@CategoryId, category_id),
                 tax_rate_id = COALESCE(@TaxRateId, tax_rate_id),
                 tax_percent = COALESCE(@TaxPercent, tax_percent),
-                stock_quantity = COALESCE(@StockQuantity, stock_quantity),
                 product_number = COALESCE(@ProductNumber, product_number),
                 updated_at = NOW()
             WHERE id = @Id
             RETURNING id as Id, product_number as ProductNumber, name as Name, cost as Cost, COALESCE(unit, 'PCS') as Unit, ingredients as Ingredients, notes as Notes, is_exp_date as IsExpDate, days as Days, category_id as CategoryId, tax_rate_id as TaxRateId, tax_percent as TaxPercent, stock_quantity as StockQuantity, store_id as StoreId, record_status as RecordStatus, created_at as Created, updated_at as Updated;
         ";
-        return await conn.QueryFirstOrDefaultAsync<Product>(sql, new {
+        var updated = await conn.QueryFirstOrDefaultAsync<Product>(sql, new {
             Id = id,
             p.Name,
             p.Cost,
@@ -330,14 +333,32 @@ public class PosDbService
             p.Ingredients,
             p.Notes,
             p.IsExpDate,
-            Days = p.IsExpDate ? p.Days : null,
+            p.Days,
             p.CategoryId,
             TaxRateId = taxRateId,
             p.TaxPercent,
-            p.StockQuantity,
             ProductNumber = string.IsNullOrWhiteSpace(p.ProductNumber) ? null : p.ProductNumber
-        });
+        }, transaction: tx);
+
+        // Keep open batches consistent with the expiry flag
+        // Only when the flag was sent and actually changed; a partial update leaves batches alone
+        if (updated != null && p.IsExpDate.HasValue && wasTrackingExpiry.HasValue && wasTrackingExpiry.Value != p.IsExpDate.Value)
+        {
+            if (p.IsExpDate.Value)
+                await conn.ExecuteAsync(
+                    "UPDATE stock_batches SET expiry_date = CURRENT_DATE + @Days WHERE product_id = @Id AND qty_remaining > 0 AND expiry_date IS NULL",
+                    new { Id = id, Days = updated.Days ?? 90 }, transaction: tx);
+            else
+                await conn.ExecuteAsync(
+                    "UPDATE stock_batches SET expiry_date = NULL WHERE product_id = @Id",
+                    new { Id = id }, transaction: tx);
+        }
+
+        await tx.CommitAsync();
+        return updated;
     }
+
+
 
     public async Task<bool> DeleteProductAsync(string id)
     {
@@ -624,9 +645,11 @@ public class PosDbService
                 cart_data = EXCLUDED.cart_data,
                 timestamp = EXCLUDED.timestamp,
                 store_id = EXCLUDED.store_id,
-                record_status = 0;
+                record_status = 0
+            WHERE staged_buckets.store_id = EXCLUDED.store_id;
         ";
 
+        // A bucket id that belongs to another store is never overwritten
         await conn.ExecuteAsync(sql, new {
             Id = id,
             BucketNumber = bucketNum,
@@ -641,79 +664,70 @@ public class PosDbService
         return new { id, bucketNumber = bucketNum, customerName = custName, itemsCount, total, timestamp = time, storeId = targetStoreId };
     }
 
-    // -------------------------------------------------------------
-    // Stock holds: server-side record of stock taken off the shelf by open carts
-    // -------------------------------------------------------------
-    private static Task AddHeldStockAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string storeId, string productId, decimal qty)
+    // Stock held in POS carts is recorded per store and product in stock_holds, so a
+    // release or a pre-deducted checkout can only return or consume what was actually reserved.
+    private static async Task AddReservationAsync(IDbConnection conn, IDbTransaction tx, string storeId, string productId, decimal qty)
     {
-        return conn.ExecuteAsync(
+        await conn.ExecuteAsync(
             @"INSERT INTO stock_holds (store_id, product_id, held_qty, updated_at)
               VALUES (@StoreId, @ProdId, @Qty, NOW())
-              ON CONFLICT (store_id, product_id)
-              DO UPDATE SET held_qty = stock_holds.held_qty + EXCLUDED.held_qty, updated_at = NOW()",
+              ON CONFLICT (store_id, product_id) DO UPDATE
+              SET held_qty = stock_holds.held_qty + EXCLUDED.held_qty, updated_at = NOW()",
             new { StoreId = storeId, ProdId = productId, Qty = qty },
-            transaction: tx
-        );
+            transaction: tx);
     }
 
-    // Takes up to `wanted` from the product's held stock and returns how much was actually held.
-    private static async Task<decimal> TakeHeldStockAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string storeId, string productId, decimal wanted)
+    // Removes up to `qty` from the reservation and returns how much was actually reserved.
+    private static async Task<decimal> TakeReservationAsync(IDbConnection conn, IDbTransaction tx, string storeId, string productId, decimal qty)
     {
-        if (wanted <= 0m) return 0m;
-        var held = await conn.QueryFirstOrDefaultAsync<decimal?>(
+        var reserved = await conn.QueryFirstOrDefaultAsync<decimal?>(
             "SELECT held_qty FROM stock_holds WHERE store_id = @StoreId AND product_id = @ProdId FOR UPDATE",
             new { StoreId = storeId, ProdId = productId },
-            transaction: tx
-        ) ?? 0m;
-
-        var take = Math.Min(held, wanted);
-        if (take > 0m)
+            transaction: tx) ?? 0m;
+        var taken = Math.Min(Math.Max(qty, 0m), reserved);
+        if (taken > 0)
         {
             await conn.ExecuteAsync(
-                "UPDATE stock_holds SET held_qty = held_qty - @Take, updated_at = NOW() WHERE store_id = @StoreId AND product_id = @ProdId",
-                new { Take = take, StoreId = storeId, ProdId = productId },
-                transaction: tx
-            );
+                "UPDATE stock_holds SET held_qty = held_qty - @Taken, updated_at = NOW() WHERE store_id = @StoreId AND product_id = @ProdId",
+                new { Taken = taken, StoreId = storeId, ProdId = productId },
+                transaction: tx);
         }
-        return take;
+        return taken;
     }
 
-    // Returns one cart line's held stock to the shelf, never more than the server recorded as held.
-    private static async Task<decimal> ReleaseHeldLineAsync(NpgsqlConnection conn, NpgsqlTransaction tx, string pId, string pNum, decimal qty, string storeId, string? labelUnitId, string? labelCode)
+    // Returns reserved stock for one cart line to the shelf (capped at what is reserved) and frees its label.
+    private static async Task<decimal> ReleaseLineAsync(IDbConnection conn, IDbTransaction tx, string storeId, string? productIdOrNumber, string? productNumber, decimal qty, string? labelUnitId, string? labelCode)
     {
-        var prodId = await conn.QueryFirstOrDefaultAsync<string?>(
-            @"SELECT id FROM products
+        var prod = await conn.QueryFirstOrDefaultAsync(
+            @"SELECT id, stock_quantity FROM products
               WHERE (id = @Id OR product_number = @Id OR id = @PNum OR product_number = @PNum)
-                AND (store_id = @StoreId OR store_id IS NULL)
-                AND record_status = 0
-              ORDER BY (store_id IS NULL), id
-              LIMIT 1
+                AND store_id = @StoreId AND record_status = 0
               FOR UPDATE",
-            new { Id = pId, PNum = pNum, StoreId = storeId },
-            transaction: tx
-        );
-        if (prodId == null) return 0m;
+            new { Id = productIdOrNumber ?? "", PNum = productNumber ?? productIdOrNumber ?? "", StoreId = storeId },
+            transaction: tx);
+        if (prod == null) return 0m;
 
-        var released = await TakeHeldStockAsync(conn, tx, storeId, prodId, qty);
-        if (released <= 0m) return 0m;
-
-        await conn.ExecuteAsync(
-            "UPDATE products SET stock_quantity = stock_quantity + @Qty, updated_at = NOW() WHERE id = @Id",
-            new { Qty = released, Id = prodId },
-            transaction: tx
-        );
+        string prodId = (string)prod.id;
+        var taken = await TakeReservationAsync(conn, tx, storeId, prodId, qty);
+        if (taken > 0)
+        {
+            await conn.ExecuteAsync(
+                "UPDATE products SET stock_quantity = stock_quantity + @Qty, updated_at = NOW() WHERE id = @Id",
+                new { Qty = taken, Id = prodId },
+                transaction: tx);
+        }
 
         if (!string.IsNullOrWhiteSpace(labelUnitId) || !string.IsNullOrWhiteSpace(labelCode))
         {
             await conn.ExecuteAsync(
-                @"UPDATE label_units 
-                  SET status = 'InStock' 
-                  WHERE (id = @LblId OR code = @LblCode) AND status = 'Reserved'",
-                new { LblId = labelUnitId ?? "", LblCode = labelCode ?? "" },
-                transaction: tx
-            );
+                @"UPDATE label_units SET status = 'InStock'
+                  WHERE (id = @LblId OR code = @LblCode) AND status = 'Reserved'
+                    AND store_id = @StoreId AND product_id = @ProdId",
+                new { LblId = labelUnitId ?? "", LblCode = labelCode ?? "", StoreId = storeId, ProdId = prodId },
+                transaction: tx);
         }
-        return released;
+
+        return Convert.ToDecimal(prod.stock_quantity ?? 0m) + taken;
     }
 
     public async Task<(bool success, decimal newStock, string message)> ReserveBucketItemAsync(string productId, decimal quantity, string? labelUnitId = null, string? labelCode = null, string? storeId = null)
@@ -732,7 +746,7 @@ public class PosDbService
                 @"SELECT id, name, stock_quantity 
                   FROM products 
                   WHERE (id = @Id OR product_number = @Id) 
-                    AND (store_id = @StoreId OR store_id IS NULL) 
+                    AND store_id = @StoreId 
                     AND record_status = 0 
                   FOR UPDATE",
                 new { Id = pId, StoreId = targetStoreId },
@@ -741,23 +755,11 @@ public class PosDbService
 
             if (prod == null)
             {
-                prod = await conn.QueryFirstOrDefaultAsync(
-                    @"SELECT id, name, stock_quantity 
-                      FROM products 
-                      WHERE (id = @Id OR product_number = @Id) 
-                        AND record_status = 0 
-                      FOR UPDATE",
-                    new { Id = pId },
-                    transaction: tx
-                );
-            }
-
-            if (prod == null)
-            {
                 await tx.RollbackAsync();
                 return (false, 0, "Product not found");
             }
 
+            string prodId = (string)prod.id;
             decimal currentStock = Convert.ToDecimal(prod.stock_quantity ?? 0m);
             if (currentStock < quantity)
             {
@@ -765,28 +767,47 @@ public class PosDbService
                 return (false, currentStock, $"Insufficient stock. Only {currentStock} available in inventory.");
             }
 
-            decimal updatedStock = Math.Max(0m, currentStock - quantity);
+            if (!string.IsNullOrWhiteSpace(labelUnitId) || !string.IsNullOrWhiteSpace(labelCode))
+            {
+                var label = await conn.QueryFirstOrDefaultAsync(
+                    @"SELECT id, product_id, status FROM label_units
+                      WHERE (id = @LblId OR code = @LblCode) AND store_id = @StoreId
+                      FOR UPDATE",
+                    new { LblId = labelUnitId ?? "", LblCode = labelCode ?? "", StoreId = targetStoreId },
+                    transaction: tx
+                );
+                // A label must exist in this store, belong to this product and be on the shelf
+                if (label == null)
+                {
+                    await tx.RollbackAsync();
+                    return (false, currentStock, "This label was not found in this store.");
+                }
+                if ((string)label.product_id != prodId)
+                {
+                    await tx.RollbackAsync();
+                    return (false, currentStock, "This label belongs to a different product.");
+                }
+                if ((string)label.status != "InStock")
+                {
+                    await tx.RollbackAsync();
+                    return (false, currentStock, $"This packet can't be added (status: {(string)label.status}). It may already be in another cart or sold.");
+                }
+                await conn.ExecuteAsync(
+                    "UPDATE label_units SET status = 'Reserved' WHERE id = @Id",
+                    new { Id = (string)label.id },
+                    transaction: tx
+                );
+            }
+
+            decimal updatedStock = currentStock - quantity;
             await conn.ExecuteAsync(
                 @"UPDATE products 
                   SET stock_quantity = @NewStock, updated_at = NOW() 
                   WHERE id = @Id",
-                new { NewStock = updatedStock, Id = (string)prod.id },
+                new { NewStock = updatedStock, Id = prodId },
                 transaction: tx
             );
-
-            // Record the hold so the server can check later releases and checkouts against it
-            await AddHeldStockAsync(conn, tx, targetStoreId, (string)prod.id, quantity);
-
-            if (!string.IsNullOrWhiteSpace(labelUnitId) || !string.IsNullOrWhiteSpace(labelCode))
-            {
-                await conn.ExecuteAsync(
-                    @"UPDATE label_units 
-                      SET status = 'Reserved' 
-                      WHERE (id = @LblId OR code = @LblCode) AND status = 'InStock'",
-                    new { LblId = labelUnitId ?? "", LblCode = labelCode ?? "" },
-                    transaction: tx
-                );
-            }
+            await AddReservationAsync(conn, tx, targetStoreId, prodId, quantity);
 
             await tx.CommitAsync();
             return (true, updatedStock, "Stock reserved in bucket successfully");
@@ -810,70 +831,20 @@ public class PosDbService
         using var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         try
         {
-            var prod = await conn.QueryFirstOrDefaultAsync(
-                @"SELECT id, name, stock_quantity 
-                  FROM products 
-                  WHERE (id = @Id OR product_number = @Id) 
-                    AND (store_id = @StoreId OR store_id IS NULL) 
-                    AND record_status = 0 
-                  FOR UPDATE",
+            var exists = await conn.ExecuteScalarAsync<int>(
+                "SELECT COUNT(*) FROM products WHERE (id = @Id OR product_number = @Id) AND store_id = @StoreId AND record_status = 0",
                 new { Id = pId, StoreId = targetStoreId },
                 transaction: tx
             );
-
-            if (prod == null)
-            {
-                prod = await conn.QueryFirstOrDefaultAsync(
-                    @"SELECT id, name, stock_quantity 
-                      FROM products 
-                      WHERE (id = @Id OR product_number = @Id) 
-                        AND record_status = 0 
-                      FOR UPDATE",
-                    new { Id = pId },
-                    transaction: tx
-                );
-            }
-
-            if (prod == null)
+            if (exists == 0)
             {
                 await tx.RollbackAsync();
                 return (false, 0, "Product not found");
             }
 
-            decimal currentStock = Convert.ToDecimal(prod.stock_quantity ?? 0m);
-
-            // Only stock that a cart actually holds can go back to the shelf
-            decimal released = await TakeHeldStockAsync(conn, tx, targetStoreId, (string)prod.id, quantity);
-            if (released <= 0m)
-            {
-                await tx.RollbackAsync();
-                return (true, currentStock, "No stock is held for this product, so inventory is unchanged");
-            }
-            decimal updatedStock = currentStock + released;
-
-            await conn.ExecuteAsync(
-                @"UPDATE products 
-                  SET stock_quantity = @NewStock, updated_at = NOW() 
-                  WHERE id = @Id",
-                new { NewStock = updatedStock, Id = (string)prod.id },
-                transaction: tx
-            );
-
-            if (!string.IsNullOrWhiteSpace(labelUnitId) || !string.IsNullOrWhiteSpace(labelCode))
-            {
-                await conn.ExecuteAsync(
-                    @"UPDATE label_units 
-                      SET status = 'InStock' 
-                      WHERE (id = @LblId OR code = @LblCode) AND status = 'Reserved'",
-                    new { LblId = labelUnitId ?? "", LblCode = labelCode ?? "" },
-                    transaction: tx
-                );
-            }
-
+            var newStock = await ReleaseLineAsync(conn, tx, targetStoreId, pId, pId, quantity, labelUnitId, labelCode);
             await tx.CommitAsync();
-            return (true, updatedStock, released < quantity
-                ? $"Only {released} was held, so only {released} went back to inventory"
-                : "Stock reverted to inventory successfully");
+            return (true, newStock, "Stock reverted to inventory successfully");
         }
         catch
         {
@@ -892,15 +863,15 @@ public class PosDbService
         using var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         try
         {
-            foreach (var item in items)
+            // Fixed product order so concurrent releases and checkouts can't deadlock
+            foreach (var item in items.OrderBy(i => i.Id ?? i.ProductId ?? "", StringComparer.Ordinal))
             {
                 var pId = !string.IsNullOrWhiteSpace(item.Id) ? item.Id.Trim() : (!string.IsNullOrWhiteSpace(item.ProductId) ? item.ProductId.Trim() : "");
                 var pNum = !string.IsNullOrWhiteSpace(item.ProductNumber) ? item.ProductNumber.Trim() : (!string.IsNullOrWhiteSpace(item.Barcode) ? item.Barcode.Trim() : pId);
                 var qty = item.Quantity > 0 ? item.Quantity : 1m;
 
                 if (string.IsNullOrWhiteSpace(pId) && string.IsNullOrWhiteSpace(pNum)) continue;
-
-                await ReleaseHeldLineAsync(conn, tx, pId, pNum, qty, targetStoreId, item.LabelUnitId, item.LabelCode);
+                await ReleaseLineAsync(conn, tx, targetStoreId, pId, pNum, qty, item.LabelUnitId, item.LabelCode);
             }
 
             await tx.CommitAsync();
@@ -915,17 +886,18 @@ public class PosDbService
 
     public async Task<bool> DeleteBucketAsync(string id, bool revertStock = true, string? storeId = null)
     {
+        var targetStoreId = !string.IsNullOrWhiteSpace(storeId) ? storeId.Trim() : "store_mum_01";
         using var conn = (NpgsqlConnection)CreateConn();
         await conn.OpenAsync();
         using var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadCommitted);
         try
         {
             var bucket = await conn.QueryFirstOrDefaultAsync(
-                @"SELECT id, cart_data, store_id 
+                @"SELECT id, cart_data 
                   FROM staged_buckets 
-                  WHERE id = @Id AND record_status = 0 
+                  WHERE id = @Id AND store_id = @StoreId AND record_status = 0 
                   FOR UPDATE",
-                new { Id = id },
+                new { Id = id, StoreId = targetStoreId },
                 transaction: tx
             );
 
@@ -938,33 +910,27 @@ public class PosDbService
             if (revertStock)
             {
                 string cartDataJson = Convert.ToString(bucket.cart_data) ?? "{}";
-                string bStoreId = Convert.ToString(bucket.store_id) ?? storeId ?? "store_mum_01";
-                try
-                {
-                    using var doc = JsonDocument.Parse(cartDataJson);
-                    var itemsElem = doc.RootElement.ValueKind == JsonValueKind.Array
-                        ? doc.RootElement
-                        : (doc.RootElement.ValueKind == JsonValueKind.Object && doc.RootElement.TryGetProperty("items", out var ie) ? ie : default);
-                    if (itemsElem.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var it in itemsElem.EnumerateArray())
-                        {
-                            var pId = it.TryGetProperty("id", out var idp) ? idp.GetString() : (it.TryGetProperty("productId", out var pidp) ? pidp.GetString() : "");
-                            var pNum = it.TryGetProperty("productNumber", out var pnp) ? pnp.GetString() : (it.TryGetProperty("barcode", out var bp) ? bp.GetString() : pId);
-                            var qty = it.TryGetProperty("quantity", out var qp) ? qp.GetDecimal() : 1m;
-                            var lblId = it.TryGetProperty("labelUnitId", out var lip) ? lip.GetString() : null;
-                            var lblCode = it.TryGetProperty("labelCode", out var lcp) ? lcp.GetString() : null;
+                JsonDocument? doc = null;
+                try { doc = JsonDocument.Parse(cartDataJson); }
+                catch (JsonException) { /* unreadable cart data: nothing to revert */ }
 
-                            if ((!string.IsNullOrWhiteSpace(pId) || !string.IsNullOrWhiteSpace(pNum)) && qty > 0)
-                            {
-                                await ReleaseHeldLineAsync(conn, tx, pId ?? "", pNum ?? "", qty, bStoreId, lblId, lblCode);
-                            }
+                using (doc)
+                {
+                    if (doc != null && doc.RootElement.TryGetProperty("items", out var itemsElem) && itemsElem.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var it in itemsElem.EnumerateArray()
+                                     .OrderBy(e => GetJsonString(e, "id", "productId") ?? "", StringComparer.Ordinal))
+                        {
+                            var pId = GetJsonString(it, "id", "productId");
+                            var pNum = GetJsonString(it, "productNumber", "barcode") ?? pId;
+                            var qty = GetJsonDecimal(it, "quantity");
+                            if (qty <= 0) qty = 1m;
+                            if (string.IsNullOrWhiteSpace(pId) && string.IsNullOrWhiteSpace(pNum)) continue;
+
+                            await ReleaseLineAsync(conn, tx, targetStoreId, pId, pNum, qty,
+                                GetJsonString(it, "labelUnitId"), GetJsonString(it, "labelCode"));
                         }
                     }
-                }
-                catch (Exception ex)
-                {
-                    Console.WriteLine($"Error reverting stock for bucket {id}: {ex.Message}");
                 }
             }
 
@@ -1019,17 +985,17 @@ public class PosDbService
             p.Add("PaymentMode", paymentMode.Value);
         }
 
+        // Filter on the store's calendar day (India time), matching the daily reports
         if (!string.IsNullOrWhiteSpace(startDate) && DateTime.TryParse(startDate, out var parsedStart))
         {
-            sql += " AND date >= @StartDate";
-            p.Add("StartDate", parsedStart.ToUniversalTime());
+            sql += " AND (date AT TIME ZONE 'Asia/Kolkata')::date >= @StartDate";
+            p.Add("StartDate", parsedStart.Date, DbType.Date);
         }
 
         if (!string.IsNullOrWhiteSpace(endDate) && DateTime.TryParse(endDate, out var parsedEnd))
         {
-            if (parsedEnd.TimeOfDay == TimeSpan.Zero) parsedEnd = parsedEnd.AddDays(1).AddTicks(-1);
-            sql += " AND date <= @EndDate";
-            p.Add("EndDate", parsedEnd.ToUniversalTime());
+            sql += " AND (date AT TIME ZONE 'Asia/Kolkata')::date <= @EndDate";
+            p.Add("EndDate", parsedEnd.Date, DbType.Date);
         }
 
         if (!string.IsNullOrWhiteSpace(search))
@@ -1183,13 +1149,22 @@ public class PosDbService
             decimal computedSgst = 0m;
             decimal computedIgst = 0m;
 
+            // Lock every product row up front in a fixed order, so two carts with the same
+            // products in a different order can't deadlock
+            var lockIds = cart.Items
+                .Select(i => !string.IsNullOrWhiteSpace(i.Id) ? i.Id.Trim() : (i.ProductId ?? "").Trim())
+                .Where(x => x.Length > 0).Distinct().OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            await conn.ExecuteAsync(
+                "SELECT id FROM products WHERE id = ANY(@Ids) AND store_id = @StoreId ORDER BY id FOR UPDATE",
+                new { Ids = lockIds, StoreId = targetStoreId }, transaction: tx);
+
             foreach (var item in cart.Items)
             {
                 var pId = !string.IsNullOrWhiteSpace(item.Id) ? item.Id.Trim() : (!string.IsNullOrWhiteSpace(item.ProductId) ? item.ProductId.Trim() : "");
                 var pNum = !string.IsNullOrWhiteSpace(item.ProductNumber) ? item.ProductNumber.Trim() : (!string.IsNullOrWhiteSpace(item.Barcode) ? item.Barcode.Trim() : pId);
-                if (item.Quantity <= 0)
-                    throw new InvalidOperationException($"Quantity for '{item.Name ?? pNum}' must be more than zero.");
                 var qty = item.Quantity;
+                if (qty <= 0)
+                    throw new InvalidOperationException($"Quantity for '{item.Name ?? pNum}' must be more than zero.");
 
                 // 2. Lock product row in DB for concurrency safety (SELECT ... FOR UPDATE)
                 var prodRow = await conn.QueryFirstOrDefaultAsync(
@@ -1212,16 +1187,19 @@ public class PosDbService
                 decimal actualCost = (decimal)prodRow.cost;
                 decimal actualTaxPct = (decimal)(prodRow.tax_percent ?? 5m);
                 string actualUnit = (string)(prodRow.unit ?? "PCS");
+                if (qty != decimal.Truncate(qty) && !IsWeighedUnit(actualUnit))
+                    throw new InvalidOperationException($"'{actualProdName}' is sold in whole {actualUnit}; {qty} isn't allowed.");
                 decimal availableStock = (decimal)(prodRow.stock_quantity ?? 0m);
 
-                // 3. Strict Stock Verification. Stock a cart already holds (recorded by the server when it
-                //    was reserved) is used first; the rest must come from the shelf. The client's
-                //    IsStockPreDeducted flag is ignored so it can't be used to skip this check.
-                decimal heldTake = await TakeHeldStockAsync(conn, tx, targetStoreId, actualProdId, qty);
-                decimal fromShelf = qty - heldTake;
+                // 3. Stock verification. Only what this store actually reserved in POS carts counts as
+                // pre-deducted; anything beyond it must come from shelf stock.
+                decimal fromReservation = cart.IsStockPreDeducted
+                    ? await TakeReservationAsync(conn, tx, targetStoreId, actualProdId, qty)
+                    : 0m;
+                decimal fromShelf = qty - fromReservation;
                 if (availableStock < fromShelf)
                 {
-                    throw new InsufficientStockException(actualProdName, availableStock + heldTake, qty);
+                    throw new InsufficientStockException(actualProdName, availableStock, fromShelf);
                 }
                 decimal shelfLeft = fromShelf;
 
@@ -1257,8 +1235,26 @@ public class PosDbService
                     transaction: tx
                 )).ToList();
 
+                // Expired batches are never sold.
+                // The store's calendar date (the connection runs in Asia/Kolkata), not the UTC date
+                var today = await conn.ExecuteScalarAsync<DateTime>("SELECT CURRENT_DATE", transaction: tx);
+                static DateTime? ExpiryOf(object? v) => v switch
+                {
+                    DateOnly d => d.ToDateTime(TimeOnly.MinValue),
+                    DateTime dt => dt.Date,
+                    _ => null
+                };
+                bool IsExpired(dynamic b) => ExpiryOf((object?)b.expiry_date) is DateTime e && e <= today;
+                decimal expiredQty = batches.Where(b => IsExpired(b)).Sum(b => (decimal)b.qty_remaining);
+                batches = batches.Where(b => !IsExpired(b)).ToList();
+                decimal sellableBatchQty = batches.Sum(b => (decimal)b.qty_remaining);
+                if (expiredQty > 0 && sellableBatchQty < qty)
+                {
+                    throw new InvalidOperationException($"'{actualProdName}': only {sellableBatchQty} unexpired unit(s) left; {expiredQty} are past expiry and can't be sold.");
+                }
+
                 decimal qtyNeeded = qty;
-                decimal runningStockAfter = Convert.ToDecimal(prodRow.stock_quantity ?? 0m);
+                decimal runningStockAfter = availableStock;
                 foreach (var b in batches)
                 {
                     if (qtyNeeded <= 0) break;
@@ -1272,9 +1268,9 @@ public class PosDbService
                         transaction: tx
                     );
 
-                    var shelfPart = Math.Min(take, shelfLeft);
-                    shelfLeft -= shelfPart;
-                    runningStockAfter = Math.Max(0m, runningStockAfter - shelfPart);
+                    decimal fromShelfHere = Math.Min(take, shelfLeft);
+                    shelfLeft -= fromShelfHere;
+                    runningStockAfter -= fromShelfHere;
 
                     string mvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
                     await conn.ExecuteAsync(
@@ -1289,9 +1285,7 @@ public class PosDbService
 
                 if (qtyNeeded > 0)
                 {
-                    var shelfPart = Math.Min(qtyNeeded, shelfLeft);
-                    shelfLeft -= shelfPart;
-                    runningStockAfter = Math.Max(0m, runningStockAfter - shelfPart);
+                    runningStockAfter = availableStock - fromShelf;
 
                     string mvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
                     await conn.ExecuteAsync(
@@ -1302,14 +1296,14 @@ public class PosDbService
                     );
                 }
 
-                // 6. Deduct from the shelf only the part a cart didn't already hold
-                if (fromShelf > 0m)
+                // 6. Deduct the part of the line that was not already reserved in a POS cart
+                if (fromShelf > 0)
                 {
                     await conn.ExecuteAsync(
                         @"UPDATE products 
-                          SET stock_quantity = GREATEST(0, stock_quantity - @Qty), updated_at = NOW() 
-                          WHERE id = @ProdId AND (store_id = @StoreId OR store_id IS NULL)",
-                        new { Qty = fromShelf, ProdId = actualProdId, StoreId = targetStoreId },
+                          SET stock_quantity = stock_quantity - @Qty, updated_at = NOW() 
+                          WHERE id = @ProdId",
+                        new { Qty = fromShelf, ProdId = actualProdId },
                         transaction: tx
                     );
                 }
@@ -1323,8 +1317,9 @@ public class PosDbService
                         @"SELECT id, code, status 
                           FROM label_units 
                           WHERE (id = @LblId OR code = @LblCode) 
+                            AND store_id = @StoreId AND product_id = @ProdId
                           FOR UPDATE",
-                        new { LblId = item.LabelUnitId ?? "", LblCode = item.LabelCode ?? "" },
+                        new { LblId = item.LabelUnitId ?? "", LblCode = item.LabelCode ?? "", StoreId = targetStoreId, ProdId = actualProdId },
                         transaction: tx
                     );
 
@@ -1333,14 +1328,21 @@ public class PosDbService
                         string lStatus = (string)labelRow.status;
                         string lCode = (string)labelRow.code;
                         if (!lStatus.Equals("InStock", StringComparison.OrdinalIgnoreCase) &&
-                            !(heldTake > 0m && lStatus.Equals("Reserved", StringComparison.OrdinalIgnoreCase)))
+                            !(fromReservation > 0m && lStatus.Equals("Reserved", StringComparison.OrdinalIgnoreCase)))
                         {
                             throw new InvalidOperationException($"Scanned label unit '{lCode}' cannot be sold (current status: '{lStatus}').");
                         }
 
                         resolvedLabelId = (string)labelRow.id;
                         resolvedLabelCode = lCode;
+                        if (soldLabelIds.Contains(resolvedLabelId))
+                            throw new InvalidOperationException($"Label '{lCode}' appears more than once in this cart.");
                         soldLabelIds.Add(resolvedLabelId);
+                    }
+                    else
+                    {
+                        // Unknown here, or a label of another product or store: never record it on the bill
+                        throw new InvalidOperationException($"Label '{item.LabelCode ?? item.LabelUnitId}' does not belong to {actualProdName} in this store.");
                     }
                 }
 
@@ -1534,8 +1536,8 @@ public class PosDbService
             var movements = (await conn.QueryAsync(
                 @"SELECT product_id, batch_id, ABS(qty_delta) as quantity 
                   FROM stock_movements 
-                  WHERE reference_doc = @DocNum AND movement_type = 'SALE'",
-                new { DocNum = docNum },
+                  WHERE reference_doc = @DocNum AND store_id = @StoreId AND movement_type = 'SALE'",
+                new { DocNum = docNum, StoreId = invStoreId },
                 transaction: tx
             )).ToList();
 
@@ -1971,15 +1973,16 @@ public class PosDbService
         return await conn.QueryAsync(sql, p);
     }
 
-    public async Task<dynamic?> GetPurchaseOrderByIdAsync(string id)
+    public async Task<dynamic?> GetPurchaseOrderByIdAsync(string id, string? storeId = null)
     {
         using var conn = CreateConn();
         var sql = @"SELECT id as ""Id"", document_number as ""DocumentNumber"", vendor_id as ""VendorId"", 
                            vendor_name as ""VendorName"", store_id as ""StoreId"", date as ""Date"", status as ""Status"", 
                            total_amount as ""TotalAmount"", items as ""Items"", created_at as ""CreatedAt"" 
                     FROM purchase_orders 
-                    WHERE (id = @Id OR document_number = @Id) AND record_status = 0";
-        return await conn.QueryFirstOrDefaultAsync(sql, new { Id = id });
+                    WHERE (id = @Id OR (document_number = @Id AND (@StoreId IS NULL OR store_id = @StoreId))) AND record_status = 0
+            ORDER BY (id = @Id) DESC LIMIT 1";
+        return await conn.QueryFirstOrDefaultAsync(sql, new { Id = id, StoreId = storeId });
     }
 
     public async Task<object> GetPurchaseOrderStatsAsync(string? storeId = null)
@@ -2042,19 +2045,23 @@ public class PosDbService
                     "SELECT name FROM vendors WHERE id = @Id", new { Id = vendorId }, transaction: tx);
                 vendorName = vRow ?? "Supplier";
             }
+            if (await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM vendors WHERE id = @Id AND record_status = 0", new { Id = vendorId }, transaction: tx) == 0)
+                throw new InvalidOperationException($"Vendor '{vendorId}' was not found.");
 
-            decimal totalAmount = GetJsonDecimal(data, "totalAmount", "TotalAmount");
             var hasItems = TryGetJsonProperty(data, out var itms, "items", "Items") && itms.ValueKind == JsonValueKind.Array;
-            var itemsJson = hasItems ? itms.GetRawText() : "[]";
+            if (!hasItems || itms.GetArrayLength() == 0)
+                throw new InvalidOperationException("A purchase order needs at least one item.");
+            var itemsJson = itms.GetRawText();
 
-            if (totalAmount <= 0 && hasItems)
+            // The total is always computed from the lines; a client total is ignored
+            decimal totalAmount = 0m;
+            foreach (var itm in itms.EnumerateArray())
             {
-                foreach (var itm in itms.EnumerateArray())
-                {
-                    var q = GetJsonDecimal(itm, "quantity", "orderedQty", "qty");
-                    var r = GetJsonDecimal(itm, "rate", "cost", "costPrice", "unitCost");
-                    totalAmount += q * r;
-                }
+                var q = GetJsonDecimal(itm, "quantity", "orderedQty", "qty");
+                var r = GetJsonDecimal(itm, "rate", "cost", "costPrice", "unitCost");
+                if (q <= 0 || r < 0)
+                    throw new InvalidOperationException("Every purchase order line needs a quantity above 0 and a rate of 0 or more.");
+                totalAmount += Math.Round(q * r, 2);
             }
 
             var sql = @"
@@ -2090,7 +2097,7 @@ public class PosDbService
         var sql = @"
             UPDATE purchase_orders
             SET status = @Status, updated_at = NOW()
-            WHERE (id = @Id OR document_number = @Id) AND record_status = 0
+            WHERE id = @Id AND record_status = 0
             RETURNING id as ""Id"", document_number as ""DocumentNumber"", vendor_id as ""VendorId"", 
                       vendor_name as ""VendorName"", date as ""Date"", status as ""Status"", 
                       total_amount as ""TotalAmount"", items as ""Items"";
@@ -2197,6 +2204,7 @@ public class PosDbService
             var fy = GetCurrentFinancialYear();
             var grnSeq = await AllocateDocumentSequenceAsync(targetStoreId, "GRN", fy, tx);
             var grnDocNumber = $"GRN-{fy}-{grnSeq:D6}";
+            var storeTag = targetStoreId.Replace("store_", "").Replace("_", "").ToUpperInvariant();
 
             var storeName = GetJsonString(data, "storeName", "StoreName");
             if (string.IsNullOrWhiteSpace(storeName))
@@ -2229,9 +2237,10 @@ public class PosDbService
             // 1. If PO is specified, validate and update it
             if (!string.IsNullOrWhiteSpace(poId))
             {
+                // Lock the PO so two concurrent inwards can't both receive it
                 var poStatus = await conn.QueryFirstOrDefaultAsync<string>(
-                    "SELECT status FROM purchase_orders WHERE id = @PoId AND record_status = 0",
-                    new { PoId = poId }, transaction: tx);
+                    "SELECT status FROM purchase_orders WHERE id = @PoId AND store_id = @StoreId AND record_status = 0 FOR UPDATE",
+                    new { PoId = poId, StoreId = targetStoreId }, transaction: tx);
 
                 if (poStatus == null)
                 {
@@ -2284,6 +2293,7 @@ public class PosDbService
             }, transaction: tx);
 
             // 3. Process inward items, batches, stock movements, and serialized label units
+            int receivedLines = 0;
             if (hasItems)
             {
                 int itemIdx = 1;
@@ -2293,7 +2303,9 @@ public class PosDbService
                     var barcode = GetJsonString(itm, "barcode", "productNumber") ?? "";
                     var prodNumber = GetJsonString(itm, "productNumber", "barcode") ?? "";
                     var prodName = GetJsonString(itm, "productName", "name") ?? "";
-                    var batchNo = GetJsonString(itm, "batchNo", "batchBarcode") ?? $"BAT-{DateTime.UtcNow:yyyyMMdd}-{grnSeq:D4}-{itemIdx}";
+                    // Default batch numbers carry a store tag: GRN sequences are per store, label codes are global
+                    var clientBatchNo = GetJsonString(itm, "batchNo", "batchBarcode");
+                    var batchNo = clientBatchNo ?? $"BAT-{DateTime.UtcNow:yyyyMMdd}-{grnSeq:D4}{storeTag}-{itemIdx}";
                     var expDateStr = GetJsonString(itm, "expiryDate", "expDate");
                     decimal receivedQty = GetJsonDecimal(itm, "receivedQty", "quantity", "orderedQty");
                     decimal costPrice = GetJsonDecimal(itm, "rate", "cost", "unitCost");
@@ -2313,26 +2325,16 @@ public class PosDbService
 
                         if (prodRow == null)
                         {
-                            prodRow = await conn.QueryFirstOrDefaultAsync(
-                                @"SELECT id, product_number, name, cost, days, is_exp_date 
-                                  FROM products 
-                                  WHERE (id = @Id OR product_number = @Id OR id = @Bc OR product_number = @Bc OR id = @Pn OR product_number = @Pn OR (name = @Nm AND @Nm <> ''))
-                                  LIMIT 1",
-                                new { Id = prodId, Bc = barcode, Pn = prodNumber, Nm = prodName },
-                                transaction: tx
-                            );
-                        }
-
-                        if (prodRow == null)
-                        {
                             throw new InvalidOperationException($"Product '{prodName}' (ID: '{prodId}') was not found in catalog. Please ensure product exists before inwarding.");
                         }
 
                         string resolvedProdId = prodId;
                         int days = 90;
+                        bool tracksExpiry = false;
                         if (prodRow != null)
                         {
                             resolvedProdId = (string)prodRow.id;
+                            tracksExpiry = prodRow.is_exp_date == true;
                             if (prodRow.days != null)
                             {
                                 days = Convert.ToInt32(prodRow.days);
@@ -2353,15 +2355,22 @@ public class PosDbService
                             }
                         }
 
-                        DateTime expiryDate = DateTime.UtcNow.Date.AddDays(days);
-                        if (!string.IsNullOrWhiteSpace(expDateStr) && DateTime.TryParse(expDateStr, out var parsedExp))
+                        // Products that don't track expiry get no batch expiry, whatever the client sent.
+                        DateTime? expiryDate = null;
+                        if (tracksExpiry)
                         {
-                            expiryDate = DateTime.SpecifyKind(parsedExp.Date, DateTimeKind.Utc);
-                        }
+                            var indiaToday = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, "Asia/Kolkata").Date;
+                            expiryDate = indiaToday.AddDays(days);
+                            if (!string.IsNullOrWhiteSpace(expDateStr) && DateTime.TryParse(expDateStr, out var parsedExp))
+                            {
+                                expiryDate = DateTime.SpecifyKind(parsedExp.Date, DateTimeKind.Utc);
+                            }
 
-                        if (expiryDate < DateTime.UtcNow.Date)
-                        {
-                            throw new InvalidOperationException($"Cannot inward item '{prodName ?? actualProdNum}': calculated expiry date ({expiryDate:yyyy-MM-dd}) is already in the past.");
+                            // Stock expiring today can't be sold, so it can't be received either
+                            if (expiryDate <= indiaToday)
+                            {
+                                throw new InvalidOperationException($"Cannot inward item '{prodName ?? actualProdNum}': expiry date ({expiryDate:yyyy-MM-dd}) must be after today.");
+                            }
                         }
 
                         // 2. Create Stock Batch for FEFO tracking
@@ -2382,7 +2391,16 @@ public class PosDbService
                             transaction: tx
                         );
 
-                        // 3. Record in Stock Movements Ledger
+                        // 3. Update Product Catalog Stock Quantity
+                        var stockAfterInward = await conn.ExecuteScalarAsync<decimal>(@"
+                            UPDATE products
+                            SET stock_quantity = stock_quantity + @Qty, updated_at = NOW()
+                            WHERE id = @ResolvedId
+                            RETURNING stock_quantity
+                        ", new { Qty = receivedQty, ResolvedId = resolvedProdId }, transaction: tx);
+                        receivedLines++;
+
+                        // 4. Record in Stock Movements Ledger
                         string inwMvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{itemIdx}_{Guid.NewGuid():N}"[..32];
                         await conn.ExecuteAsync(
                             @"INSERT INTO stock_movements (id, product_id, store_id, batch_id, movement_type, qty_delta, qty_after, reference_doc, created_by)
@@ -2393,39 +2411,35 @@ public class PosDbService
                                 StoreId = targetStoreId,
                                 BatchId = batchId,
                                 QtyDelta = receivedQty,
-                                QtyAfter = receivedQty,
+                                QtyAfter = stockAfterInward,
                                 RefDoc = grnDocNumber,
                                 CreatedBy = userId ?? "user_admin_01"
                             },
                             transaction: tx
                         );
 
-                        // 4. Update Product Catalog Stock Quantity
-                        await conn.ExecuteAsync(@"
-                            UPDATE products
-                            SET stock_quantity = stock_quantity + @Qty, updated_at = NOW()
-                            WHERE id = @ResolvedId AND (store_id = @StoreId OR store_id IS NULL)
-                        ", new { Qty = receivedQty, ResolvedId = resolvedProdId, StoreId = targetStoreId }, transaction: tx);
-
                         // 5. Generate Serialized QR Label Units (<ProductNumber>-<BatchNo>-<Serial>)
+                        // One label per whole unit received; a client may ask for fewer, never more
                         int labelsToGenerate = (int)Math.Floor(receivedQty);
                         if (itm.TryGetProperty("labelsCount", out var lcProp) || itm.TryGetProperty("labelsPerLine", out lcProp))
                         {
                             if (lcProp.TryGetInt32(out var customLc) && customLc >= 0)
                             {
-                                labelsToGenerate = customLc;
+                                labelsToGenerate = Math.Min(labelsToGenerate, customLc);
                             }
                         }
                         if (labelsToGenerate > 500) labelsToGenerate = 500;
 
                         for (int s = 1; s <= labelsToGenerate; s++)
                         {
-                            string serialCode = $"{actualProdNum}-{batchNo}-{s:D3}";
+                            // A supplier batch can arrive over several deliveries: tag its labels with this GRN so codes stay unique
+                            string serialCode = clientBatchNo == null
+                                ? $"{actualProdNum}-{batchNo}-{s:D3}"
+                                : $"{actualProdNum}-{batchNo}-G{grnSeq:D4}{storeTag}-{s:D3}";
                             string labelUnitId = $"lbl_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{itemIdx}_{s}";
                             await conn.ExecuteAsync(@"
                                 INSERT INTO label_units (id, store_id, product_id, batch_id, grn_id, code, status, created_at)
-                                VALUES (@Id, @StoreId, @ProdId, @BatchId, @GrnId, @Code, 'InStock', NOW())
-                                ON CONFLICT (code) DO NOTHING",
+                                VALUES (@Id, @StoreId, @ProdId, @BatchId, @GrnId, @Code, 'InStock', NOW())",
                                 new {
                                     Id = labelUnitId,
                                     StoreId = targetStoreId,
@@ -2442,6 +2456,9 @@ public class PosDbService
                     }
                 }
             }
+
+            if (receivedLines == 0)
+                throw new InvalidOperationException("Nothing to receive: every line needs a received quantity above 0.");
 
             await tx.CommitAsync();
             return res;
@@ -2507,7 +2524,7 @@ public class PosDbService
         return await conn.QueryAsync(sql, p);
     }
 
-    public async Task<dynamic?> GetMaterialReturnByIdAsync(string id)
+    public async Task<dynamic?> GetMaterialReturnByIdAsync(string id, string? storeId = null)
     {
         using var conn = CreateConn();
         var sql = @"
@@ -2525,9 +2542,10 @@ public class PosDbService
                 items as ""Items"",
                 created_at as ""CreatedAt""
             FROM material_returns 
-            WHERE (id = @Id OR document_number = @Id) AND record_status = 0
+            WHERE (id = @Id OR (document_number = @Id AND (@StoreId IS NULL OR store_id = @StoreId))) AND record_status = 0
+            ORDER BY (id = @Id) DESC LIMIT 1
         ";
-        return await conn.QueryFirstOrDefaultAsync(sql, new { Id = id });
+        return await conn.QueryFirstOrDefaultAsync(sql, new { Id = id, StoreId = storeId });
     }
 
     public async Task<object> GetMaterialReturnStatsAsync(string? storeId = null)
@@ -2562,6 +2580,17 @@ public class PosDbService
             ExpiredReturns = expiredReturns
         };
     }
+
+    private static Task InsertReturnMovementAsync(IDbConnection conn, IDbTransaction tx, string prodId, string storeId, string? batchId, decimal qty, decimal qtyAfter, string docNum, string? userId) =>
+        conn.ExecuteAsync(
+            @"INSERT INTO stock_movements (id, product_id, store_id, batch_id, movement_type, qty_delta, qty_after, reference_doc, created_by)
+              VALUES (@Id, @ProdId, @StoreId, @BId, 'RETURN_OUTWARD', @QtyDelta, @QtyAfter, @RefDoc, @CreatedBy)",
+            new {
+                Id = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32],
+                ProdId = prodId, StoreId = storeId, BId = batchId,
+                QtyDelta = -qty, QtyAfter = qtyAfter, RefDoc = docNum, CreatedBy = userId ?? "user_admin_01"
+            },
+            transaction: tx);
 
     public async Task<dynamic> CreateMaterialReturnAsync(JsonElement data, string? storeId = null, string? userId = "user_admin_01")
     {
@@ -2598,90 +2627,103 @@ public class PosDbService
                     "SELECT name FROM return_reasons WHERE id = @Id", new { Id = materialReturnId }, transaction: tx) ?? "Expired Goods";
             }
 
-            decimal totalAmount = GetJsonDecimal(data, "totalReturnAmount", "totalAmount");
             var hasItems = TryGetJsonProperty(data, out var itemsArray, "items", "Items") && itemsArray.ValueKind == JsonValueKind.Array;
             var itemsJson = hasItems ? itemsArray.GetRawText() : "[]";
+            if (!hasItems || itemsArray.GetArrayLength() == 0)
+                throw new InvalidOperationException("A return needs at least one item.");
+            if (await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM vendors WHERE id = @Id AND record_status = 0", new { Id = vendorId }, transaction: tx) == 0)
+                throw new InvalidOperationException($"Vendor '{vendorId}' was not found.");
 
-            // Decrement inventory stock and deduct from batches
-            if (hasItems)
+            // The debit-note value is computed from the cost of the batches the stock leaves, never from the client
+            decimal totalAmount = 0m;
+            foreach (var itm in itemsArray.EnumerateArray())
             {
-                foreach (var itm in itemsArray.EnumerateArray())
+                var prodId = GetJsonString(itm, "productId", "id") ?? "";
+                var batchBarcode = GetJsonString(itm, "batchBarcode", "batchNo");
+                decimal qty = GetJsonDecimal(itm, "quantity", "returnQty", "qty");
+                // Client rate is only a fallback for stock whose batch has no recorded cost
+                decimal fallbackRate = Math.Max(0m, GetJsonDecimal(itm, "rate", "cost", "costPrice", "unitCost"));
+                if (string.IsNullOrWhiteSpace(prodId) || qty <= 0)
+                    throw new InvalidOperationException("Every return line needs a product and a quantity above 0.");
+
+                // 1. Resolve and lock the product in this store
+                var prodRow = await conn.QueryFirstOrDefaultAsync(
+                    @"SELECT id, name, unit, stock_quantity FROM products
+                      WHERE (id = @Id OR product_number = @Id) AND store_id = @StoreId AND record_status = 0
+                      FOR UPDATE",
+                    new { Id = prodId, StoreId = targetStoreId },
+                    transaction: tx
+                );
+                if (prodRow == null)
+                    throw new InvalidOperationException($"Product '{prodId}' was not found in this store.");
+
+                string actualProdId = (string)prodRow.id;
+                string prodName = (string)prodRow.name;
+                decimal inStock = Convert.ToDecimal(prodRow.stock_quantity ?? 0m);
+                if (qty != decimal.Truncate(qty) && !IsWeighedUnit((string?)prodRow.unit))
+                    throw new InvalidOperationException($"'{prodName}' is returned in whole units; {qty} isn't allowed.");
+                if (qty > inStock)
+                    throw new InvalidOperationException($"Can't return {qty} of '{prodName}': only {inStock} in stock.");
+
+                // Labels are marked Returned only when the client names the packets sent back;
+                // guessing would block packets still on the shelf and leave returned ones sellable
+                if (TryGetJsonProperty(itm, out var codesEl, "labelCodes", "LabelCodes") && codesEl.ValueKind == JsonValueKind.Array)
                 {
-                    var prodId = GetJsonString(itm, "productId", "id") ?? "";
-                    var batchBarcode = GetJsonString(itm, "batchBarcode", "batchNo");
-                    decimal qty = GetJsonDecimal(itm, "quantity", "returnQty", "qty");
-                    decimal rate = GetJsonDecimal(itm, "rate", "cost", "costPrice", "unitCost");
-                    if (totalAmount <= 0 && qty > 0 && rate > 0)
+                    var codes = codesEl.EnumerateArray().Select(c => c.GetString()).Where(c => !string.IsNullOrWhiteSpace(c)).Distinct().ToArray();
+                    if (codes.Length > Math.Floor(qty))
+                        throw new InvalidOperationException($"{codes.Length} labels were given for {qty} unit(s) of '{prodName}'.");
+                    if (codes.Length > 0)
                     {
-                        totalAmount += qty * rate;
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(prodId) && qty > 0)
-                    {
-                        // 1. Resolve product
-                        var prodRow = await conn.QueryFirstOrDefaultAsync(
-                            "SELECT id FROM products WHERE (id = @Id OR product_number = @Id) AND (store_id = @StoreId OR store_id IS NULL) LIMIT 1",
-                            new { Id = prodId, StoreId = targetStoreId },
-                            transaction: tx
-                        );
-                        string actualProdId = prodRow != null ? (string)prodRow.id : prodId;
-
-                        // 2. Find matching batch or earliest batch
-                        string? targetBatchId = null;
-                        if (!string.IsNullOrWhiteSpace(batchBarcode))
-                        {
-                            targetBatchId = await conn.QueryFirstOrDefaultAsync<string>(
-                                "SELECT id FROM stock_batches WHERE product_id = @ProdId AND store_id = @StoreId AND batch_no = @BNo LIMIT 1",
-                                new { ProdId = actualProdId, StoreId = targetStoreId, BNo = batchBarcode },
-                                transaction: tx
-                            );
-                        }
-
-                        if (targetBatchId == null)
-                        {
-                            targetBatchId = await conn.QueryFirstOrDefaultAsync<string>(
-                                "SELECT id FROM stock_batches WHERE product_id = @ProdId AND store_id = @StoreId AND qty_remaining > 0 ORDER BY expiry_date ASC LIMIT 1",
-                                new { ProdId = actualProdId, StoreId = targetStoreId },
-                                transaction: tx
-                            );
-                        }
-
-                        if (!string.IsNullOrEmpty(targetBatchId))
-                        {
-                            await conn.ExecuteAsync(
-                                "UPDATE stock_batches SET qty_remaining = GREATEST(0, qty_remaining - @Qty) WHERE id = @BId",
-                                new { Qty = qty, BId = targetBatchId },
-                                transaction: tx
-                            );
-                        }
-
-                        // 3. Update products overall stock
-                        var updatedStock = await conn.ExecuteScalarAsync<decimal>(@"
-                            UPDATE products
-                            SET stock_quantity = GREATEST(0, stock_quantity - @Qty), updated_at = NOW()
-                            WHERE id = @Id AND (store_id = @StoreId OR store_id IS NULL)
-                            RETURNING stock_quantity
-                        ", new { Qty = qty, Id = actualProdId, StoreId = targetStoreId }, transaction: tx);
-
-                        // 4. Record in stock_movements
-                        string retMvtId = $"mvt_{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}_{Guid.NewGuid():N}"[..32];
-                        await conn.ExecuteAsync(
-                            @"INSERT INTO stock_movements (id, product_id, store_id, batch_id, movement_type, qty_delta, qty_after, reference_doc, created_by)
-                              VALUES (@Id, @ProdId, @StoreId, @BId, 'RETURN_OUTWARD', @QtyDelta, @QtyAfter, @RefDoc, @CreatedBy)",
-                            new {
-                                Id = retMvtId,
-                                ProdId = actualProdId,
-                                StoreId = targetStoreId,
-                                BId = targetBatchId,
-                                QtyDelta = -qty,
-                                QtyAfter = updatedStock,
-                                RefDoc = docNum,
-                                CreatedBy = userId ?? "user_admin_01"
-                            },
-                            transaction: tx
-                        );
+                        var marked = await conn.ExecuteAsync(
+                            @"UPDATE label_units SET status = 'Returned'
+                              WHERE code = ANY(@Codes) AND product_id = @ProdId AND store_id = @StoreId AND status = 'InStock'",
+                            new { Codes = codes, ProdId = actualProdId, StoreId = targetStoreId }, transaction: tx);
+                        if (marked != codes.Length)
+                            throw new InvalidOperationException($"Some labels for '{prodName}' are not in stock in this store.");
                     }
                 }
+
+                // 2. Take stock from the named batch first, then earliest expiry
+                var batches = (await conn.QueryAsync(
+                    @"SELECT id, qty_remaining, cost_price FROM stock_batches
+                      WHERE product_id = @ProdId AND store_id = @StoreId AND qty_remaining > 0
+                      ORDER BY (batch_no = @BNo) DESC, expiry_date ASC, created_at ASC
+                      FOR UPDATE",
+                    new { ProdId = actualProdId, StoreId = targetStoreId, BNo = batchBarcode ?? "" },
+                    transaction: tx
+                )).ToList();
+
+                decimal left = qty;
+                decimal stockAfter = inStock;
+                foreach (var b in batches)
+                {
+                    if (left <= 0) break;
+                    string bId = (string)b.id;
+                    decimal take = Math.Min((decimal)b.qty_remaining, left);
+                    left -= take;
+                    stockAfter -= take;
+                    decimal batchCost = Convert.ToDecimal(b.cost_price ?? 0m);
+                    totalAmount += Math.Round(take * (batchCost > 0 ? batchCost : fallbackRate), 2);
+
+                    await conn.ExecuteAsync(
+                        "UPDATE stock_batches SET qty_remaining = qty_remaining - @Take WHERE id = @BId",
+                        new { Take = take, BId = bId }, transaction: tx);
+
+
+                    await InsertReturnMovementAsync(conn, tx, actualProdId, targetStoreId, bId, take, stockAfter, docNum, userId);
+                }
+
+                if (left > 0)
+                {
+                    // Stock that predates batch tracking
+                    stockAfter -= left;
+                    totalAmount += Math.Round(left * fallbackRate, 2);
+                    await InsertReturnMovementAsync(conn, tx, actualProdId, targetStoreId, null, left, stockAfter, docNum, userId);
+                }
+
+                await conn.ExecuteAsync(
+                    "UPDATE products SET stock_quantity = stock_quantity - @Qty, updated_at = NOW() WHERE id = @Id",
+                    new { Qty = qty, Id = actualProdId }, transaction: tx);
             }
 
             var sql = @"
@@ -2720,7 +2762,7 @@ public class PosDbService
         var sql = @"
             UPDATE material_returns
             SET status = @Status, updated_at = NOW()
-            WHERE (id = @Id OR document_number = @Id) AND record_status = 0
+            WHERE id = @Id AND record_status = 0
             RETURNING id as ""Id"", document_number as ""DocumentNumber"", date as ""Date"", 
                       vendor_id as ""VendorId"", vendor_name as ""VendorName"",
                       material_return_id as ""MaterialReturnId"", return_reason as ""ReturnReason"",
@@ -3389,6 +3431,8 @@ public class PosDbService
                 p.product_number AS prod_barcode,
                 p.category_id AS prod_category_id,
                 p.is_exp_date AS prod_is_exp_date,
+                p.days AS prod_days,
+                p.stock_quantity AS prod_stock_quantity,
                 sb.id AS batch_id,
                 sb.batch_no AS batch_no,
                 sb.expiry_date AS batch_expiry_date,
@@ -3440,7 +3484,7 @@ public class PosDbService
             return null;
         }
 
-        DateTime expiryDt = DateTime.UtcNow.AddDays(90);
+        DateTime? expiryDt = null;
         object? expObj = (object?)row.batch_expiry_date;
         if (expObj != null)
         {
@@ -3479,7 +3523,10 @@ public class PosDbService
             Cost = Convert.ToDecimal(row.prod_cost ?? 0m),
             TaxPercent = Convert.ToDecimal(row.prod_tax_percent ?? 5m),
             Unit = (string)(row.prod_unit ?? "PCS"),
-            Barcode = (string)(row.prod_barcode ?? row.prod_number)
+            Barcode = (string)(row.prod_barcode ?? row.prod_number),
+            IsExpDate = row.prod_is_exp_date == true,
+            Days = row.prod_days == null ? null : (int?)Convert.ToInt32(row.prod_days),
+            StockQuantity = Convert.ToDecimal(row.prod_stock_quantity ?? 0m)
         };
 
         return new LabelDetailDto
@@ -3491,7 +3538,7 @@ public class PosDbService
             SoldInvoiceId = row.label_sold_invoice_id != null ? (string)row.label_sold_invoice_id : null,
             Product = product,
             Batch = batchDto,
-            ExpiryDate = batchDto?.ExpiryDate.ToString("yyyy-MM-dd"),
+            ExpiryDate = batchDto?.ExpiryDate?.ToString("yyyy-MM-dd"),
             PackedDate = batchDto?.CreatedAt.ToString("yyyy-MM-dd")
         };
     }
@@ -3546,7 +3593,7 @@ public class PosDbService
         var countSql = $"SELECT COUNT(*) FROM label_units lu JOIN products p ON lu.product_id = p.id WHERE {whereSql}";
         var total = await conn.ExecuteScalarAsync<int>(countSql, p);
 
-        var offset = (Math.Max(1, page) - 1) * Math.Max(1, pageSize);
+        var offset = (long)(Math.Max(1, page) - 1) * Math.Max(1, pageSize);
         p.Add("Offset", offset);
         p.Add("Limit", Math.Max(1, pageSize));
 

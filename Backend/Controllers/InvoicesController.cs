@@ -20,6 +20,7 @@ public class InvoicesController : BaseApiController
 
     // Idempotency cache to prevent duplicate checkout requests on retry
     private static readonly ConcurrentDictionary<string, (Invoice Invoice, DateTime Timestamp)> _idempotencyCache = new();
+    private static readonly ConcurrentDictionary<string, byte> _inFlightKeys = new();
 
     public InvoicesController(PosDbService db, ILogger<InvoicesController> logger)
     {
@@ -43,6 +44,7 @@ public class InvoicesController : BaseApiController
         
         // Pagination
         var totalCount = list.Count;
+        pageSize = Math.Clamp(pageSize, 1, 5000);
         var pagedItems = list.Skip((Math.Max(1, page) - 1) * Math.Max(1, pageSize)).Take(Math.Max(1, pageSize)).ToList();
 
         return Ok(new { 
@@ -82,29 +84,28 @@ public class InvoicesController : BaseApiController
         if (req?.Cart == null || req.Cart.Items == null || req.Cart.Items.Count == 0)
             return BadRequest(new { status = "error", message = "Cannot generate invoice for an empty cart." });
 
-        // Idempotency Key check
-        var idempotencyKey = req.IdempotencyKey ?? Request.Headers["X-Idempotency-Key"].FirstOrDefault();
-        if (!string.IsNullOrWhiteSpace(idempotencyKey))
+        var targetStoreId = ResolveStoreId(req.ActiveStore?.Id);
+        // Store name, state (CGST/SGST vs IGST) and invoice prefix always come from the database
+        req.ActiveStore = await _db.GetStoreProfileAsync(targetStoreId);
+
+        // Idempotency key, scoped to this store and user; a key already being processed is refused
+        var rawKey = req.IdempotencyKey ?? Request.Headers["X-Idempotency-Key"].FirstOrDefault();
+        var idempotencyKey = string.IsNullOrWhiteSpace(rawKey) ? null : $"{targetStoreId}:{GetCurrentUserId()}:{rawKey}";
+        if (idempotencyKey != null)
         {
             if (_idempotencyCache.TryGetValue(idempotencyKey, out var cached) && cached.Timestamp > DateTime.UtcNow.AddMinutes(-15))
             {
-                _logger.LogInformation("Returning idempotent response for key {Key}, invoice {Invoice}", idempotencyKey, cached.Invoice.DocumentNumber);
+                _logger.LogInformation("Returning idempotent response for invoice {Invoice}", cached.Invoice.DocumentNumber);
                 return Ok(new { status = "success", message = "Duplicate request detected; returned cached transaction.", data = cached.Invoice });
             }
-        }
-
-        var targetStoreId = ResolveStoreId(req.ActiveStore?.Id);
-        var authoritativeStore = await _db.GetStoreProfileAsync(targetStoreId);
-        if (req.ActiveStore == null)
-        {
-            req.ActiveStore = authoritativeStore;
-        }
-        else
-        {
-            req.ActiveStore.Id = targetStoreId;
-            if (string.IsNullOrWhiteSpace(req.ActiveStore.Name)) req.ActiveStore.Name = authoritativeStore.Name;
-            if (string.IsNullOrWhiteSpace(req.ActiveStore.State)) req.ActiveStore.State = authoritativeStore.State;
-            if (string.IsNullOrWhiteSpace(req.ActiveStore.InvoicePrefix)) req.ActiveStore.InvoicePrefix = authoritativeStore.InvoicePrefix;
+            if (!_inFlightKeys.TryAdd(idempotencyKey, 0))
+                return Conflict(new { status = "error", message = "This bill is already being processed." });
+            // A request that finished between the cache check and TryAdd has cached its invoice by now
+            if (_idempotencyCache.TryGetValue(idempotencyKey, out var justDone) && justDone.Timestamp > DateTime.UtcNow.AddMinutes(-15))
+            {
+                _inFlightKeys.TryRemove(idempotencyKey, out _);
+                return Ok(new { status = "success", message = "Duplicate request detected; returned cached transaction.", data = justDone.Invoice });
+            }
         }
 
         try
@@ -146,15 +147,19 @@ public class InvoicesController : BaseApiController
         {
             return BadRequest(new { status = "error", message = ex.Message });
         }
+        finally
+        {
+            if (idempotencyKey != null) _inFlightKeys.TryRemove(idempotencyKey, out _);
+        }
     }
 
     [HttpPost("{id}/cancel")]
     public async Task<IActionResult> CancelInvoice(string id, [FromBody] CancelInvoiceRequest? req)
     {
         var role = GetCurrentUserRole().ToLowerInvariant();
-        if (role == "cashier")
+        if (role is not ("admin" or "store manager" or "manager"))
         {
-            return StatusCode(403, new { status = "error", message = "Cashier role is not permitted to cancel invoices. Manager or Admin approval required." });
+            return StatusCode(403, new { status = "error", message = "Only a Store Manager or Admin can cancel invoices." });
         }
 
         var existing = await _db.GetInvoiceByIdAsync(id);
@@ -163,6 +168,9 @@ public class InvoicesController : BaseApiController
 
         if (!CanAccessStore(existing.StoreId))
             return Forbid();
+
+        if (existing.RecordStatus == 1)
+            return BadRequest(new { status = "error", message = "This invoice is already cancelled." });
 
         var userId = GetCurrentUserId();
         var cancelled = await _db.CancelInvoiceAsync(id, req?.Reason, userId);

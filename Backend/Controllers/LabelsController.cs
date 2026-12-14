@@ -92,6 +92,8 @@ public class LabelsController : BaseApiController
         [FromQuery] int pageSize = 100)
     {
         var targetStoreId = ResolveStoreId(storeId);
+        page = Math.Clamp(page, 1, 100_000);
+        pageSize = Math.Clamp(pageSize, 1, 1000);
         var (items, total) = await _db.GetLabelsAsync(
             targetStoreId, grnId, batchId, productId, status, search, page, pageSize);
 

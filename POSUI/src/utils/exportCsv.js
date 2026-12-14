@@ -1,3 +1,4 @@
+import { toLocalDateString } from './dateHelper';
 // Client-side CSV Exporter Utility
 export const exportToCsv = (filename, rows, headers) => {
   if (!rows || !rows.length) {
@@ -28,7 +29,7 @@ export const exportToCsv = (filename, rows, headers) => {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.setAttribute('href', url);
-  link.setAttribute('download', `${filename}_${new Date().toISOString().split('T')[0]}.csv`);
+  link.setAttribute('download', `${filename}_${toLocalDateString()}.csv`);
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

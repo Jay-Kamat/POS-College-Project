@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import {
   Box,
@@ -60,6 +60,10 @@ import { printBarcodeLabels, printTestLabel } from '../../../utils/printService'
 import { getUnitMeta } from '../../../utils/uomHelper';
 import labelService from '../../../_api/labelService';
 import { LABEL_SIZES, DEFAULT_LABEL_SIZE } from '../../../utils/labelHelper';
+import { toLocalDateString, localDateAfterDays } from '../../../utils/dateHelper';
+
+// Default batch expiry for a product that tracks expiry: today + its shelf life (local date)
+const defaultExpiryDate = (prod) => localDateAfterDays(prod?.Days ?? prod?.days ?? 7);
 
 const steps = ['Receipt Mode & Vendor', 'Verify Quantities & Expiry', 'Generate & Print Barcodes'];
 
@@ -89,6 +93,8 @@ export default function MaterialInward() {
   const [historyItems, setHistoryItems] = useState([]);
   const [historyTotal, setHistoryTotal] = useState(0);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
   const [historyRefreshKey, setHistoryRefreshKey] = useState(0);
 
   // Wizard state
@@ -274,7 +280,8 @@ export default function MaterialInward() {
         (Array.isArray(itemsList) ? itemsList : []).map((item) => {
           const itemPid = item.ProductId || item.productId;
           const prod = availableProducts.find((p) => (p.Id || p.id) === itemPid || (p.ProductNumber || p.productNumber) === itemPid);
-          const shelfDays = prod?.Days || prod?.days || 4;
+          // Unknown product: keep the field; the server ignores it for products that don't track expiry
+          const tracksExpiry = prod ? Boolean(prod.IsExpDate ?? prod.isExpDate) : true;
           return {
             ProductId: itemPid,
             ProductName: item.ProductName || item.productName || prod?.Name || prod?.name || 'Product',
@@ -282,7 +289,8 @@ export default function MaterialInward() {
             ReceivedQty: Number(item.Quantity || item.quantity || 0),
             Rate: Number(item.Rate || item.rate || item.Cost || item.cost || 0),
             Unit: item.Unit || item.unit || prod?.Unit || prod?.unit || 'PCS',
-            ExpiryDate: new Date(Date.now() + 86400000 * shelfDays).toISOString().split('T')[0],
+            TracksExpiry: tracksExpiry,
+            ExpiryDate: tracksExpiry ? defaultExpiryDate(prod) : '',
             Barcode: prod?.ProductNumber || prod?.productNumber || item.Barcode || item.barcode || `200100${String(Date.now()).slice(-6)}`
           };
         })
@@ -302,7 +310,7 @@ export default function MaterialInward() {
       return;
     }
 
-    const shelfDays = prod.Days || 7;
+    const tracksExpiry = Boolean(prod.IsExpDate ?? prod.isExpDate);
     const newItem = {
       ProductId: prod.Id,
       ProductName: prod.Name,
@@ -310,7 +318,8 @@ export default function MaterialInward() {
       ReceivedQty: Number(newProdQty),
       Rate: Number(prod.Cost || 0),
       Unit: prod.Unit || 'PCS',
-      ExpiryDate: new Date(Date.now() + 86400000 * shelfDays).toISOString().split('T')[0],
+      TracksExpiry: tracksExpiry,
+      ExpiryDate: tracksExpiry ? defaultExpiryDate(prod) : '',
       Barcode: prod.ProductNumber || `200100${String(Date.now()).slice(-6)}`
     };
 
@@ -366,7 +375,10 @@ export default function MaterialInward() {
         return;
       }
 
-      // Create Inward Record and generate barcodes in PostgreSQL
+      // Create Inward Record and generate barcodes in PostgreSQL (once, even on a double-click)
+      if (submittingRef.current) return;
+      submittingRef.current = true;
+      setSubmitting(true);
       try {
         const vendor = vendors.find((v) => v.Id === selectedVendorId);
         const result = await materialInwardService.createInward({
@@ -407,6 +419,9 @@ export default function MaterialInward() {
         setHistoryRefreshKey((k) => k + 1);
       } catch (err) {
         setToast({ open: true, message: 'Inward creation failed: ' + err.message, severity: 'error' });
+      } finally {
+        submittingRef.current = false;
+        setSubmitting(false);
       }
     }
   };
@@ -488,7 +503,7 @@ export default function MaterialInward() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Material_Inward_Register_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Material_Inward_Register_${toLocalDateString()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -1020,6 +1035,11 @@ export default function MaterialInward() {
                             ₹{(Number(item.Rate || 0) * Number(item.ReceivedQty || 0)).toFixed(2)}
                           </TableCell>
                           <TableCell>
+                            {item.TracksExpiry === false ? (
+                              <Typography variant="body2" sx={{ color: '#64748B' }}>
+                                No expiry
+                              </Typography>
+                            ) : (
                             <TextField
                               size="small"
                               type="date"
@@ -1029,8 +1049,11 @@ export default function MaterialInward() {
                                 updated[idx].ExpiryDate = e.target.value;
                                 setInwardItems(updated);
                               }}
+                              // Expiry must be after today; the server rejects anything earlier
+                              inputProps={{ min: localDateAfterDays(1) }}
                               sx={{ width: 160 }}
                             />
+                            )}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -1050,6 +1073,7 @@ export default function MaterialInward() {
                       variant="contained"
                       color="primary"
                       onClick={handleNext}
+                      disabled={submitting}
                       sx={{
                         px: 3,
                         py: 1,
@@ -1059,7 +1083,7 @@ export default function MaterialInward() {
                         '&:hover': { bgcolor: '#059669' }
                       }}
                     >
-                      Confirm inward
+                      {submitting ? 'Saving…' : 'Confirm inward'}
                     </Button>
                   </Box>
                 </Box>
@@ -1228,7 +1252,7 @@ export default function MaterialInward() {
 
                         <Box sx={{ mt: 1.5, pt: 1, borderTop: '1px dashed #CBD5E1' }}>
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: '#475569', fontWeight: 600, mb: 1 }}>
-                            <span>Exp: <strong style={{ color: '#D97706' }}>{unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'N/A'}</strong></span>
+                            <span>Exp: <strong style={{ color: '#D97706' }}>{unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'None'}</strong></span>
                             <span>MRP: <strong style={{ color: '#0F172A' }}>₹{Number(unit.Mrp || 0).toFixed(2)}</strong></span>
                           </Box>
                           <Button
@@ -1389,7 +1413,7 @@ export default function MaterialInward() {
                           <TableCell align="center" sx={{ fontWeight: 700 }}>{itm.ReceivedQty} {itm.Unit || 'PCS'}</TableCell>
                           <TableCell align="right">₹{Number(itm.Rate || 0).toFixed(2)}</TableCell>
                           <TableCell align="right" sx={{ fontWeight: 700 }}>₹{(Number(itm.Rate || 0) * Number(itm.ReceivedQty || 0)).toFixed(2)}</TableCell>
-                          <TableCell sx={{ color: '#D97706', fontWeight: 600 }}>{itm.ExpiryDate || 'N/A'}</TableCell>
+                          <TableCell sx={{ color: '#D97706', fontWeight: 600 }}>{itm.ExpiryDate || 'No expiry'}</TableCell>
                         </TableRow>
                       ))}
                     </TableBody>
@@ -1439,7 +1463,7 @@ export default function MaterialInward() {
                           </Typography>
                           <Divider sx={{ my: 1 }} />
                           <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: 10.5, color: '#475569' }}>
-                            <span>Exp: {unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'N/A'}</span>
+                            <span>Exp: {unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'None'}</span>
                             <span>MRP: ₹{Number(unit.Mrp || 0).toFixed(2)}</span>
                           </Box>
                         </Card>

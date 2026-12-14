@@ -15,14 +15,9 @@ export const bucketService = {
     }
   },
 
+  // Throws on failure: a held bill that only exists in this browser would lose its reserved stock
   saveBucket: async (bucket) => {
-    try {
-      const saved = await apiClient.post('/api/buckets', bucket);
-      return saved;
-    } catch (e) {
-      console.warn('Fallback saving local bucket:', e.message);
-      return bucket;
-    }
+    return await apiClient.post('/api/buckets', bucket);
   },
 
   reserveItem: async ({ productId, quantity = 1, labelUnitId = null, labelCode = null, storeId = null }) => {

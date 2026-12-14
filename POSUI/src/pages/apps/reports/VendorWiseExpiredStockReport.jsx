@@ -399,7 +399,7 @@ export default function VendorWiseExpiredStockReport() {
                         {row.ExpiryDate}
                       </Typography>
                       <Typography variant="caption" sx={{ color: isCritical ? '#DC2626' : '#64748B' }}>
-                        {days <= 0 ? 'Expired Today' : `${days} days left`}
+                        {row.IsOverdue ? 'Expired' : days <= 0 ? 'Expires today' : `${days} days left`}
                       </Typography>
                     </TableCell>
 

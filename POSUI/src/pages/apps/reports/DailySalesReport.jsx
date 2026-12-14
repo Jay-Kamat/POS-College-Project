@@ -45,6 +45,8 @@ export default function DailySalesReport() {
   const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(false);
   const [selectedDate, setSelectedDate] = useState('ALL');
+  // Dates for the filter come from the unfiltered report, so picking one date keeps the others listed
+  const [dateOptions, setDateOptions] = useState([]);
 
   // Day invoices inspection dialog
   const [dayDialog, setDayDialog] = useState(false);
@@ -57,6 +59,7 @@ export default function DailySalesReport() {
     try {
       const res = await reportService.getDailySalesReport({ date: dateParam });
       setData(res || []);
+      if (!dateParam) setDateOptions(res || []);
       if (res?.summary) {
         setSummary(res.summary);
       }
@@ -149,7 +152,7 @@ export default function DailySalesReport() {
               onChange={(e) => setSelectedDate(e.target.value)}
             >
               <MenuItem value="ALL">All Recorded Dates</MenuItem>
-              {data.map((d) => (
+              {dateOptions.map((d) => (
                 <MenuItem key={d.Date} value={d.Date}>
                   {d.Date} ({d.InvoicesCount} bills)
                 </MenuItem>

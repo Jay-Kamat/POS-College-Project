@@ -202,6 +202,9 @@ export default function PosTerminal() {
   const customerInputRef = useRef(null);
   const scannerBufferRef = useRef('');
   const lastKeyTimeRef = useRef(0);
+  const checkoutInFlightRef = useRef(false);
+  const checkoutKeyRef = useRef(null);
+  const holdInFlightRef = useRef(false);
 
   // Fetch customer suggestions
   const fetchCustomers = async (search = '') => {
@@ -532,6 +535,7 @@ export default function PosTerminal() {
           let newStock = undefined;
           const resolvedLabelId = labelData.LabelId || labelData.Id || labelData.id;
           const resolvedLabelCode = labelData.LabelCode || labelData.Code || labelData.code || parsed.rawCode;
+          let reserveMsg = '';
           try {
             const reserveRes = await bucketService.reserveItem({
               productId: prodId,
@@ -544,15 +548,15 @@ export default function PosTerminal() {
             newStock = reserveRes?.newStock;
           } catch (resErr) {
             console.warn('Barcode reservation fallback:', resErr);
-            const msg = resErr.data?.message || resErr.message || '';
-            reserveSuccess = !(resErr.status === 409 || msg.toLowerCase().includes('insufficient'));
+            reserveMsg = resErr.data?.message || resErr.message || '';
+            reserveSuccess = !(resErr.status === 409 || reserveMsg.toLowerCase().includes('insufficient'));
           }
 
           if (!reserveSuccess) {
             posAudio.playErrorBeep();
             setToast({
               open: true,
-              message: `Unit "${parsed.cleanCode}" could not be reserved.`,
+              message: reserveMsg || `Unit "${parsed.cleanCode}" could not be reserved.`,
               severity: 'error'
             });
             setSearchQuery('');
@@ -821,6 +825,7 @@ export default function PosTerminal() {
 
   // Hold Bucket (F8)
   const handleHoldBucket = async () => {
+    if (holdInFlightRef.current) return;
     if (!cart.items || cart.items.length === 0) {
       setToast({ open: true, message: 'Cart is empty. Nothing to hold.', severity: 'warning' });
       return;
@@ -843,19 +848,25 @@ export default function PosTerminal() {
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       storeId: activeStore?.id || 'store_mum_01'
     };
-    dispatch(addHeldBucket(newHold));
-    await bucketService.saveBucket(newHold, activeStore?.id);
-    // Stock is already reserved/deducted in inventory for these items; clear active cart without reverting
-    dispatch(clearCart());
+    holdInFlightRef.current = true;
+    try {
+      // Save first: the held bucket appears locally only once the server has it
+      await bucketService.saveBucket(newHold, activeStore?.id);
+      dispatch(addHeldBucket(newHold));
+      // Stock is already reserved for these items; clear the active cart without releasing it
+      dispatch(clearCart());
+      setToast({ open: true, message: `Bucket held as ${newHold.bucketNumber} for ${custName} (Stock reserved in inventory)`, severity: 'info' });
 
-    // Immediately re-fetch updated catalog so subsequent billings see the reduced stock!
-    const refreshed = await productService.getProducts({
-      categoryId: selectedCategory,
-      searchTerm: searchQuery
-    });
-    setProducts(refreshed);
-
-    setToast({ open: true, message: `Bucket held as ${newHold.bucketNumber} for ${custName} (Stock reserved in inventory)`, severity: 'info' });
+      const refreshed = await productService.getProducts({
+        categoryId: selectedCategory,
+        searchTerm: searchQuery
+      });
+      setProducts(refreshed);
+    } catch (err) {
+      setToast({ open: true, message: `Couldn't hold this bill: ${err.message}. The cart is unchanged.`, severity: 'error' });
+    } finally {
+      holdInFlightRef.current = false;
+    }
   };
 
   // Select / Restore Held Bucket
@@ -882,8 +893,13 @@ export default function PosTerminal() {
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         storeId: activeStore?.id || 'store_mum_01'
       };
+      try {
+        await bucketService.saveBucket(autoHold, activeStore?.id);
+      } catch (err) {
+        setToast({ open: true, message: `Couldn't hold the current cart: ${err.message}`, severity: 'error' });
+        return;
+      }
       dispatch(addHeldBucket(autoHold));
-      await bucketService.saveBucket(autoHold, activeStore?.id);
       setToast({ open: true, message: `Current cart held as ${autoNum}. Switched to ${hb.bucketNumber} (${hb.customerName})`, severity: 'info' });
     } else {
       setToast({ open: true, message: `Loaded ${hb.bucketNumber} (${hb.customerName})`, severity: 'success' });
@@ -897,7 +913,8 @@ export default function PosTerminal() {
 
   // Finalize Checkout (F9)
   const handleCheckout = async () => {
-    if (isCheckingOut) return;
+    // A ref, not state: the keyboard handler can hold a stale isCheckingOut
+    if (checkoutInFlightRef.current) return;
 
     if (cart.items.length === 0) {
       setToast({ open: true, message: 'Cannot generate invoice for an empty cart.', severity: 'error' });
@@ -922,7 +939,12 @@ export default function PosTerminal() {
       effectiveAmountReceived = cart.grandTotal;
     }
 
+    checkoutInFlightRef.current = true;
     setIsCheckingOut(true);
+    // One idempotency key per cart: a retry of the same bill can never create a second invoice
+    if (!checkoutKeyRef.current) {
+      checkoutKeyRef.current = `pos_idemp_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    }
     try {
       const cartToSubmit = {
         ...cart,
@@ -932,7 +954,8 @@ export default function PosTerminal() {
       };
 
       // Create Invoice atomically (with isStockPreDeducted: true to avoid secondary deduction)
-      const invoice = await invoiceService.createInvoiceFromCart(cartToSubmit, activeStore);
+      const invoice = await invoiceService.createInvoiceFromCart(cartToSubmit, activeStore, checkoutKeyRef.current);
+      checkoutKeyRef.current = null;
 
       // Enrich invoice with store metadata for receipt display/print if missing
       const enrichedInvoice = {
@@ -963,6 +986,7 @@ export default function PosTerminal() {
         severity: 'error'
       });
     } finally {
+      checkoutInFlightRef.current = false;
       setIsCheckingOut(false);
     }
   };

@@ -161,7 +161,8 @@ export default function MaterialReturnList() {
           currentStock: prod ? (parseFloat(prod.StockQuantity || prod.Stock) || 0) : 0
         };
       } else if (field === 'quantity') {
-        updated[index].quantity = Math.max(1, parseInt(value, 10) || 1);
+        // Decimals allowed for loose goods (kg, litres); the server rejects them for whole units
+        updated[index].quantity = Math.max(0, parseFloat(value) || 0);
       } else if (field === 'rate') {
         updated[index].rate = Math.max(0, parseFloat(value) || 0);
       }
@@ -184,13 +185,13 @@ export default function MaterialReturnList() {
           productId: products[0].Id,
           productName: products[0].Name,
           batchBarcode: products[0].Barcode || products[0].ProductNumber || 'BATCH-01',
-          quantity: 10,
+          quantity: 1,
           rate: parseFloat(products[0].Cost) || 0,
           currentStock: parseFloat(products[0].StockQuantity || products[0].Stock) || 0
         }
       ]);
     } else {
-      setFormItems([{ productId: '', productName: '', batchBarcode: '', quantity: 10, rate: 0, currentStock: 0 }]);
+      setFormItems([{ productId: '', productName: '', batchBarcode: '', quantity: 1, rate: 0, currentStock: 0 }]);
     }
     setCreateDialogOpen(true);
   };
@@ -207,6 +208,11 @@ export default function MaterialReturnList() {
     const invalidItems = formItems.some(it => !it.productId || it.quantity <= 0);
     if (invalidItems) {
       setToast({ open: true, message: 'Please complete all items with valid product and return quantity.', severity: 'warning' });
+      return;
+    }
+    const overStock = formItems.find(it => it.quantity > it.currentStock);
+    if (overStock) {
+      setToast({ open: true, message: `Can't return ${overStock.quantity} of ${overStock.productName}: only ${overStock.currentStock} in stock.`, severity: 'warning' });
       return;
     }
 
@@ -867,7 +873,8 @@ export default function MaterialReturnList() {
                           fullWidth
                           value={item.quantity}
                           onChange={(e) => handleItemChange(index, 'quantity', e.target.value)}
-                          InputProps={{ inputProps: { min: 1 } }}
+                          InputProps={{ inputProps: { min: 0, step: 'any', max: item.currentStock } }}
+                          error={item.quantity > item.currentStock}
                           helperText={`Available: ${item.currentStock}`}
                           sx={{ '& .MuiOutlinedInput-root': { borderRadius: 1.5 } }}
                         />

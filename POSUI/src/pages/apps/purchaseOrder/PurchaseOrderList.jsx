@@ -53,6 +53,7 @@ import {
 import purchaseOrderService from '../../../_api/purchaseOrderService';
 import vendorService from '../../../_api/vendorService';
 import productService from '../../../_api/productService';
+import { toLocalDateString } from '../../../utils/dateHelper';
 
 export default function PurchaseOrderList() {
   const { activeStore } = useSelector(state => state.auth);
@@ -86,7 +87,7 @@ export default function PurchaseOrderList() {
   const [formDeliveryDate, setFormDeliveryDate] = useState(() => {
     const d = new Date();
     d.setDate(d.getDate() + 5);
-    return d.toISOString().split('T')[0];
+    return toLocalDateString(d);
   });
   const [formNotes, setFormNotes] = useState('');
   const [formItems, setFormItems] = useState([
@@ -181,7 +182,7 @@ export default function PurchaseOrderList() {
     }
     const d = new Date();
     d.setDate(d.getDate() + 5);
-    setFormDeliveryDate(d.toISOString().split('T')[0]);
+    setFormDeliveryDate(toLocalDateString(d));
     setFormNotes('Standard delivery instructions. Quality inspection upon receiving.');
 
     if (products.length > 0) {

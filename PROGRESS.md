@@ -1,7 +1,7 @@
 # Project Execution Progress Tracker: POS & Billing System
 
 **Current Phase:** Phase 4 Complete — Ready for Phase 5 (Free-Tier Cloud Deployment)  
-**Last Updated:** 2026-10-21  
+**Last Updated:** 2026-12-14  
 
 ---
 
@@ -310,5 +310,11 @@ All 12 modules requested by the user have been systematically audited, enhanced,
 - **Validation:** `dotnet test` 60/60, `npm test` 20/20, `vite build` clean.
 - **Cold starts (2026-11-30):** the frontend retries reads and sign-in on 502/503/504 while the idle Render API starts, and the login page wakes the API early. Verified against a simulated cold start (3× HTML 502, then success). `npm test` 25/25, `vite build` clean.
 - **Inward history & scanning (2026-11-30):** history paged and searched in SQL; all 55 local dockets reachable (3 pages, oldest `inw_01` found by search). A scan now makes 1 server call instead of 2 (about 10 when typed into the box), and the product grid is memoized (about 27 → 9 ms per character, production build). `dotnet test` 61/61, `npm test` 25/25, `vite build` clean.
+- **Optional expiry & stock integrity (2026-12-14):**
+  - Inward no longer asks for or stores an expiry for products without "Has expiry date". Verified in the browser: "No expiry" in step 2, null batch expiry via the API, and the label sold at the POS.
+  - Multi-agent QA (black-box API tests, white-box backend review, frontend review) found about 30 bugs; fixes and migrations 009/010 are listed in CHANGELOG 2.3.0.
+  - Browser checks: triple F9 created one invoice; F8 twice held one bill; discarding it restored stock exactly; invoice list shows all bills.
+  - Retest rounds 2 and 3: the white-box re-review found 10 regressions, and black-box API rounds confirmed fixes for 16 + 9 targeted checks; all were fixed except the known limitations in CHANGELOG 2.3.0. The product edit form loads values again.
+  - `dotnet test` 79/79, `npm test` 25/25, `vite build` clean.
 - **Full test pass (2026-12-12):** black-box sweep of 306 API calls across 4 roles plus edge cases (quantities, tampered prices, tokens, WhatsApp numbers), white-box review, and phone/desktop layout checks. Fixed 500s on overlong text, zero/negative checkout quantities, WhatsApp fallback number, HTML injection in printing, phone layout, and demo logins on the live sign-in page. `dotnet test` 63/63, `npm test` 26/26, `vite build` clean.
 - **Stock holds on the server (2026-12-12):** new `stock_holds` table (migration 008) records stock held by carts; releases are capped at what is held and checkout no longer trusts `isStockPreDeducted`. Verified over HTTP as a cashier: a release of 50 with nothing held left stock at 28, and an oversell with the flag set got 409. `dotnet test` 66/66.

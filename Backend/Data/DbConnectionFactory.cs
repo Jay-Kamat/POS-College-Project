@@ -14,13 +14,22 @@ public class NpgsqlConnectionFactory : IDbConnectionFactory
 
     public NpgsqlConnectionFactory(IConfiguration configuration)
     {
-        _connectionString = configuration.GetConnectionString("DefaultConnection") 
-            ?? "Host=localhost;Port=5432;Database=pos_billing_db;Username=postgres;Password=root;Include Error Detail=true";
+        _connectionString = WithIndiaTimeZone(configuration.GetConnectionString("DefaultConnection")
+            ?? throw new InvalidOperationException("ConnectionStrings:DefaultConnection is not configured."));
     }
 
     public IDbConnection CreateConnection()
     {
         var connection = new NpgsqlConnection(_connectionString);
         return connection;
+    }
+
+    // Stores bill in India: CURRENT_DATE, ::date and TO_CHAR on timestamps use IST, so a sale at
+    // 01:00 IST lands in that day's reports. Timestamps are still stored and returned in UTC.
+    internal static string WithIndiaTimeZone(string connectionString)
+    {
+        var builder = new NpgsqlConnectionStringBuilder(connectionString);
+        if (string.IsNullOrWhiteSpace(builder.Timezone)) builder.Timezone = "Asia/Kolkata";
+        return builder.ConnectionString;
     }
 }

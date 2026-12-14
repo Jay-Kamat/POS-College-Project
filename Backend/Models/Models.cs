@@ -45,14 +45,15 @@ public class Product
     public string? Barcode { get; set; }
     public string Ingredients { get; set; } = "";
     public string Notes { get; set; } = "";
-    public bool IsExpDate { get; set; }
+    // Null on an update means "leave unchanged"
+    public bool? IsExpDate { get; set; }
     public int? Days { get; set; }
     public string? CategoryId { get; set; }
     public string? CategoryName { get; set; }
     public string? TaxRateId { get; set; }
     public decimal TaxPercent { get; set; } = 5;
     public string Unit { get; set; } = "PCS";
-    public decimal StockQuantity { get; set; } = 50;
+    public decimal StockQuantity { get; set; }
     public string StoreId { get; set; } = "store_mum_01";
     public string? StoreName { get; set; }
     public int RecordStatus { get; set; }
@@ -336,7 +337,7 @@ public class StockBatch
     public string StoreId { get; set; } = "store_mum_01";
     public string? GrnId { get; set; }
     public string BatchNo { get; set; } = "";
-    public DateTime ExpiryDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
     public decimal QtyReceived { get; set; }
     public decimal QtyRemaining { get; set; }
     public decimal? CostPrice { get; set; }
@@ -481,7 +482,7 @@ public class StockBatchDto
     public string StoreId { get; set; } = "";
     public string? GrnId { get; set; }
     public string BatchNo { get; set; } = "";
-    public DateTime ExpiryDate { get; set; }
+    public DateTime? ExpiryDate { get; set; }
     public decimal QtyReceived { get; set; }
     public decimal QtyRemaining { get; set; }
     public decimal CostPrice { get; set; }

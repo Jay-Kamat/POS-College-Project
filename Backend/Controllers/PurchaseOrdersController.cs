@@ -8,7 +8,7 @@ namespace PosBackend.Controllers;
 [Authorize(Roles = "Admin,admin,Inventory,inventory,Inventory Manager,Store Manager,Manager")]
 [Route("api/purchase-orders")]
 [Route("api/purchase_orders")]
-public class PurchaseOrdersController : BaseApiController
+public partial class PurchaseOrdersController : BaseApiController
 {
     private readonly PosDbService _db;
 
@@ -54,7 +54,7 @@ public class PurchaseOrdersController : BaseApiController
     [HttpGet("{id}")]
     public async Task<IActionResult> GetPurchaseOrderById(string id)
     {
-        var item = await _db.GetPurchaseOrderByIdAsync(id);
+        var item = await _db.GetPurchaseOrderByIdAsync(id, ResolveStoreId(null));
         if (item == null)
             return NotFound(new { status = "error", message = "Purchase Order not found" });
 
@@ -75,18 +75,40 @@ public class PurchaseOrdersController : BaseApiController
     [HttpPut("{id}/status")]
     public async Task<IActionResult> UpdatePurchaseOrderStatus(string id, [FromBody] StatusUpdateRequest body)
     {
-        var existing = await _db.GetPurchaseOrderByIdAsync(id);
+        var existing = await _db.GetPurchaseOrderByIdAsync(id, ResolveStoreId(null));
         if (existing == null)
             return NotFound(new { status = "error", message = "Purchase Order not found" });
         if (!CanAccessStore((string?)existing.StoreId))
             return Forbid();
 
         var status = !string.IsNullOrWhiteSpace(body?.Status) ? body.Status : "Received";
-        var updated = await _db.UpdatePurchaseOrderStatusAsync(id, status);
+        var current = (string?)existing.Status ?? "Sent";
+        if (!IsAllowedPoTransition(current, status))
+            return BadRequest(new { status = "error", message = $"A '{current}' purchase order can't be changed to '{status}'." });
+
+        var updated = await _db.UpdatePurchaseOrderStatusAsync((string)existing.Id, status);
         if (updated == null)
             return NotFound(new { status = "error", message = "Purchase Order not found" });
 
         return Ok(updated);
+    }
+}
+
+public partial class PurchaseOrdersController
+{
+    // Received and Cancelled are final; re-sending the current status is a no-op.
+    private static readonly HashSet<string> KnownPoStatuses = new(StringComparer.OrdinalIgnoreCase) { "Sent", "Partially Received", "Received", "Cancelled" };
+
+    public static bool IsAllowedPoTransition(string current, string next)
+    {
+        if (!KnownPoStatuses.Contains(next)) return false;
+        if (string.Equals(current, next, StringComparison.OrdinalIgnoreCase)) return true;
+        return current.ToLowerInvariant() switch
+        {
+            "sent" => !next.Equals("Sent", StringComparison.OrdinalIgnoreCase),
+            "partially received" => next.Equals("Received", StringComparison.OrdinalIgnoreCase) || next.Equals("Cancelled", StringComparison.OrdinalIgnoreCase),
+            _ => false
+        };
     }
 }
 

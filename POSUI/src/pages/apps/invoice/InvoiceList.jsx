@@ -52,6 +52,7 @@ import invoiceService from '../../../_api/invoiceService';
 import whatsappService from '../../../_api/whatsappService';
 import { printThermalReceipt, printA4Invoice } from '../../../utils/printService';
 import { formatQtyWithUnit } from '../../../utils/uomHelper';
+import { toLocalDateString } from '../../../utils/dateHelper';
 
 export default function InvoiceList() {
   const navigate = useNavigate();
@@ -92,21 +93,21 @@ export default function InvoiceList() {
   const computedDates = useMemo(() => {
     const now = new Date();
     if (dateRangePreset === 'today') {
-      const todayStr = now.toISOString().split('T')[0];
+      const todayStr = toLocalDateString(now);
       return { start: todayStr, end: todayStr };
     }
     if (dateRangePreset === 'yesterday') {
       const yest = new Date(now.getTime() - 86400000);
-      const yestStr = yest.toISOString().split('T')[0];
+      const yestStr = toLocalDateString(yest);
       return { start: yestStr, end: yestStr };
     }
     if (dateRangePreset === 'week') {
       const weekAgo = new Date(now.getTime() - 7 * 86400000);
-      return { start: weekAgo.toISOString().split('T')[0], end: now.toISOString().split('T')[0] };
+      return { start: toLocalDateString(weekAgo), end: toLocalDateString(now) };
     }
     if (dateRangePreset === 'month') {
       const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
-      return { start: firstDay.toISOString().split('T')[0], end: now.toISOString().split('T')[0] };
+      return { start: toLocalDateString(firstDay), end: toLocalDateString(now) };
     }
     if (dateRangePreset === 'custom') {
       return { start: startDate, end: endDate };
@@ -123,7 +124,9 @@ export default function InvoiceList() {
           status: statusFilter,
           paymentMode: paymentFilter,
           startDate: computedDates.start,
-          endDate: computedDates.end
+          endDate: computedDates.end,
+          // The table pages and exports in the browser, so load every invoice in the range
+          pageSize: 5000
         }),
         invoiceService.getInvoiceStats()
       ]);
@@ -228,7 +231,7 @@ export default function InvoiceList() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute('href', encodedUri);
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = toLocalDateString();
     link.setAttribute('download', `DailyMart_Sales_Invoices_${todayStr}.csv`);
     document.body.appendChild(link);
     link.click();

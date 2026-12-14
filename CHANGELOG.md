@@ -4,6 +4,61 @@ All notable changes to the POS & Billing System are documented in this file in a
 
 ---
 
+## [2.3.0] - 2026-12-14 (Optional Expiry & Stock Integrity)
+
+### Changed
+- **Expiry is optional per product.** A product with "Has expiry date" off gets no expiry on inward: step 2 shows "No expiry", the batch is saved with a null expiry (migration 009 makes `stock_batches.expiry_date` nullable and clears it for those products), and labels print "NONE". Turning the flag off on a product clears its batch expiries; turning it on dates open batches today + shelf life.
+- Product stock can only change through opening stock, inward, sales and returns. The stock field is read-only when editing, and new products start at 0 instead of 50.
+
+### Fixed (found by black-box API tests and white-box review)
+- **Stock could be created or skipped from the client.** Builds on the 2.2.5 `stock_holds` ledger: reserve, release, release-all, bucket discard and checkout all go through it, with labels checked against store and product.
+- **Labels:** reserving checks that the label is in this store, matches the product and is in stock (else 409), and the same label can't be in a cart twice.
+- **Checkout** uses the store profile from the database, rejects zero, negative and fractional piece quantities, and never sells an expired batch.
+- **Idempotency:** keys are scoped per store and user, and a concurrent repeat gets 409.
+- **Inward** recorded the ordered quantity instead of the received quantity. JSON field lookup now follows the caller's priority.
+  - Empty inwards and unknown vendors are rejected, and a PO can't be received twice concurrently.
+  - Label count can't exceed received units, and label code clashes surface as 409 instead of being skipped.
+- **Purchase orders:** totals are computed on the server and lines are validated. Status changes are whitelisted (Received and Cancelled are final).
+- **Material returns** check stock, take from batches FEFO, mark labels Returned and value the return at batch cost.
+- **Cancellation** needs Admin, Store Manager or Manager. A second cancel returns 400.
+- **Document numbers** are unique per store, not globally (migration 010).
+- **Database errors:** foreign-key, check and length errors return 400 without database detail.
+- **Dates:** database dates use India time (`Timezone=Asia/Kolkata`), and the frontend no longer uses UTC dates for "today", ranges and file names.
+- **POS:**
+  - pressing F9 or F8 repeatedly creates one invoice or one held bill (verified: triple F9 → 1 invoice);
+  - one idempotency key per cart;
+  - a held bill is only shown once the server saved it;
+  - reserve errors show the server's reason.
+- **Inward** "Confirm inward" can't be submitted twice.
+- **Invoices:** the list loads every invoice in the range instead of the latest 50.
+- **Returns:** decimal quantities for loose goods, and the quantity can't exceed stock.
+- **Reports:** Daily Sales keeps all dates in the filter after one is picked, and the expiry report says "Expired" for overdue batches.
+- **Config:** the hard-coded fallback database connection string was removed.
+- **Round 2/3 retest fixes:**
+  - PO and MRN lookups by document number stay within the user's store, and status updates act on the resolved row only.
+  - A product update that leaves out `IsExpDate` keeps it (and its batch expiries).
+  - Checkout uses the database's India date, and stock expiring today counts as expired. Inward rejects an expiry of today or earlier, and the date picker starts tomorrow.
+  - Checkout and reserve reject unknown labels and labels of other products.
+  - Product rows are locked in a fixed order (no deadlock between carts).
+  - The invoice date filter uses India calendar days.
+  - The idempotency check runs again after claiming the key.
+  - A return marks only the labels it names, never more than the units returned.
+  - Repeated supplier batch numbers get per-GRN label codes.
+  - Product ids no longer collide when two are created in the same millisecond.
+  - The product edit form no longer opens blank (Formik `enableReinitialize` was undoing the loaded values).
+
+### Tests
+- 18 new regression tests (`StockIntegrityTests`): 84 backend tests with the 2.2.5 hold tests.
+
+### Known limitations
+- Stock holds are pooled per store and product, not per cart. Stock totals stay correct, but one cart's checkout can use another cart's hold.
+- Reserving doesn't check expiry; checkout does.
+- Customers are shared across stores.
+- `%` and `_` in some searches act as wildcards.
+- A tax rate outside the slabs is saved as 5%.
+
+---
+
 ## [2.2.5] - 2026-12-12 (Stock Holds Checked on the Server)
 
 ### Security

@@ -54,6 +54,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import productService from '../../../_api/productService';
 import { printBarcodeLabels } from '../../../utils/printService';
 import { UNITS, getUnitMeta, formatRatePerUnit, formatQtyWithUnit } from '../../../utils/uomHelper';
+import { toLocalDateString, localDateAfterDays } from '../../../utils/dateHelper';
 
 const validationSchema = Yup.object({
   Name: Yup.string().required('Product name is required'),
@@ -134,10 +135,10 @@ export default function ProductList() {
       Notes: '',
       IsExpDate: false,
       Days: 3,
-      StockQuantity: 50
+      StockQuantity: 0
     },
     validationSchema,
-    enableReinitialize: true,
+    // No enableReinitialize: the drawer loads values through resetForm, which reinitialising would undo
     onSubmit: async (values, { resetForm }) => {
       try {
         if (editingProduct) {
@@ -184,7 +185,7 @@ export default function ProductList() {
         Notes: '',
         IsExpDate: false,
         Days: 3,
-        StockQuantity: 50
+        StockQuantity: 0
       }
     });
     setDrawerOpen(true);
@@ -270,7 +271,7 @@ export default function ProductList() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', `Product_Catalog_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.setAttribute('download', `Product_Catalog_${toLocalDateString()}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -286,7 +287,7 @@ export default function ProductList() {
       Barcode: labelProduct.ProductNumber || labelProduct.Id,
       Rate: labelProduct.Cost || 0,
       Mrp: labelProduct.Cost || 0,
-      ExpiryDate: labelProduct.IsExpDate ? new Date(Date.now() + (labelProduct.Days || 3) * 86400000).toISOString().slice(0, 10) : 'Non-perishable',
+      ExpiryDate: labelProduct.IsExpDate ? localDateAfterDays(labelProduct.Days || 3) : 'Non-perishable',
       Unit: getUnitMeta(labelProduct.Unit).short || 'PCS',
       QrPayload: JSON.stringify({
         barcode: labelProduct.ProductNumber || labelProduct.Id,
@@ -754,14 +755,16 @@ export default function ProductList() {
                 <TextField
                   fullWidth
                   name="StockQuantity"
-                  label={`Stock (${getUnitMeta(formik.values.Unit).short}) *`}
+                  label={editingProduct ? `Stock (${getUnitMeta(formik.values.Unit).short})` : `Opening stock (${getUnitMeta(formik.values.Unit).short}) *`}
                   type="number"
                   inputProps={{ step: getUnitMeta(formik.values.Unit).allowDecimal ? "0.01" : "1" }}
                   margin="dense"
                   value={formik.values.StockQuantity}
                   onChange={formik.handleChange}
+                  // Stock changes only through inward, sales and returns once a product exists
+                  disabled={Boolean(editingProduct)}
                   error={formik.touched.StockQuantity && Boolean(formik.errors.StockQuantity)}
-                  helperText={formik.touched.StockQuantity && formik.errors.StockQuantity}
+                  helperText={editingProduct ? 'Changes through inward, sales and returns' : (formik.touched.StockQuantity && formik.errors.StockQuantity)}
                 />
               </Grid>
             </Grid>

@@ -828,7 +828,7 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
         ProductName: item.productName || item.ProductName || item.name || item.Name || 'Product',
         Mrp: item.mrp || item.Mrp || item.cost || item.Cost || item.rate || item.Rate || 0,
         BatchNo: item.batchNo || item.BatchNo || parsed.batchNo || 'B0001',
-        ExpiryDate: item.expiryDate || item.ExpiryDate || 'N/A',
+        ExpiryDate: item.expiryDate || item.ExpiryDate || null,
         UnitIndex: item.unitIndex || item.UnitIndex || (itemIdx + 1),
         TotalUnits: item.totalUnits || item.TotalUnits || itemsOrUnits.length
       });
@@ -841,7 +841,7 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
         ProductName: item.ProductName || item.name || 'Product',
         Mrp: item.Mrp || item.Rate || 0,
         BatchNo: parsed.batchNo || item.BatchNo || 'B0001',
-        ExpiryDate: item.ExpiryDate || 'N/A',
+        ExpiryDate: item.ExpiryDate || null,
         UnitIndex: item.UnitIndex || 1,
         TotalUnits: item.TotalUnits || 1
       });
@@ -856,7 +856,7 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
           ProductName: item.ProductName || item.name || 'Product',
           Mrp: u.Mrp || item.Mrp || item.Rate || 0,
           BatchNo: parsed.batchNo || item.BatchNo || 'B0001',
-          ExpiryDate: u.ExpiryDate || item.ExpiryDate || 'N/A',
+          ExpiryDate: u.ExpiryDate || item.ExpiryDate || null,
           UnitIndex: u.UnitIndex || (uIdx + 1),
           TotalUnits: u.TotalUnits || item.UnitBarcodes.length
         });
@@ -874,7 +874,7 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
           ProductName: item.ProductName || item.name || 'Product',
           Mrp: item.Mrp || item.mrp || item.Rate || item.Cost || 0,
           BatchNo: batchNo,
-          ExpiryDate: item.ExpiryDate || item.expiryDate || 'N/A',
+          ExpiryDate: item.ExpiryDate || item.expiryDate || null,
           UnitIndex: i,
           TotalUnits: qty
         });
@@ -913,7 +913,7 @@ export async function printBarcodeLabels(rawItemsOrUnits, rawOptions = {}) {
 
     const mrp = Number(unit.Mrp || 0).toFixed(2);
     const unitBadge = unit.TotalUnits > 1 ? `${unit.UnitIndex}/${unit.TotalUnits}` : '1/1';
-    const cleanExp = unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'N/A';
+    const cleanExp = unit.ExpiryDate ? String(unit.ExpiryDate).split('T')[0] : 'NONE';
 
     return `
       <div class="${isThermal ? 'label-card' : 'sheet-card'}">
